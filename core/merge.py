@@ -76,6 +76,7 @@ _TAG_LEAF = b"\x00"
 _TAG_NODE = b"\x01"
 _TAG_HOLE = b"\x02"
 _TAG_DECO = b"\x03"
+_TAG_PLANAR = b"\x04"
 
 
 def _u64(x: int) -> bytes:
@@ -562,14 +563,14 @@ def so_from_json(j: Sequence) -> SO:
 # 6. DEPENDENCY → MERGE CONVERSION (deterministic, regenerated, not stored)
 # ==============================================================================
 
-# Frozen head-first slot frame (README §3.A, §4.2): the head merges with its dependents
-# closest slot first, so the first-merged dependent sits deepest, adjacent to the head.
-# The README names the eight lattice slots VERB ADV OBJ ADJ_O SUBJ ADJ_S OBL DET; ADJ_O
-# and ADJ_S collapse to one ADJ priority here because the noun they modify is already
-# the head they attach to. UD labels the frame does not name get the trailing priorities
-# AUX (T/v functional heads, after the subject), CASE/MARK/CC (P and C, after DET),
-# OTHER and PUNCT. This table is a Phase-1 freeze decision; override it per config,
-# never silently.
+# Head-first slot frame (README §3.A, §4.2), applied projectively: on each side of the head,
+# dependents merge innermost first (surface adjacency); these priorities decide how the left
+# and right sequences interleave (lower first). The README names the eight lattice slots
+# VERB ADV OBJ ADJ_O SUBJ ADJ_S OBL DET; ADJ_O and ADJ_S collapse to one ADJ priority here
+# because the noun they modify is already the head they attach to. UD labels the frame does
+# not name get the trailing priorities AUX (T/v functional heads, after the subject),
+# CASE/MARK/CC (P and C, after DET), OTHER and PUNCT. This table is a Phase-1 freeze decision;
+# override it per config, never silently.
 DEFAULT_SLOT_PRIORITY: Dict[str, int] = {
     "advmod": 1, "neg": 1,
     "obj": 2, "iobj": 2, "xcomp": 2, "ccomp": 2,
@@ -602,9 +603,12 @@ def dependency_to_merge(
     """Dependency tree → unordered binary Merge tree(s), one per root (a forest if several).
 
     heads[i]  0-based index of token i's head, or -1 for a root
-    Dependents of a head are merged closest slot first; ties within a slot go to the
-    dependent nearest the head in the surface string, then to surface order. Leaves
-    carry inst = surface index.
+    Binarization (projective slot frame): on each side of a head, dependents merge innermost
+    first; between the next left and the next right candidate, the lower slot priority merges
+    first, ties to the nearer one, then to the right. Innermost-first per side makes the surface
+    order of every projective sentence one of the tree's 2^(n-1) planar embeddings (MCB
+    Lemma 1.13.5), i.e. exactly recoverable from one order bit per vertex. Leaves carry
+    inst = surface index.
     """
     n = len(heads)
     if not (len(deprels) == len(lemma_ids) == len(feats_ids) == n):
@@ -619,11 +623,96 @@ def dependency_to_merge(
         else:
             children[h].append(i)
 
+    def prio(d: int) -> int:
+        return pr.get(base_deprel(deprels[d]), unk)
+
     def build(i: int) -> SO:
         so: SO = Leaf(lemma_ids[i], feats_ids[i], inst=i)
-        deps = sorted(children[i], key=lambda d: (pr.get(base_deprel(deprels[d]), unk), abs(d - i), d))
-        for d in deps:
+        left = sorted((d for d in children[i] if d < i), key=lambda d: i - d)     # innermost first
+        right = sorted((d for d in children[i] if d > i), key=lambda d: d - i)
+        li = ri = 0
+        while li < len(left) or ri < len(right):
+            take_left = ri >= len(right) or (
+                li < len(left) and (prio(left[li]), i - left[li]) < (prio(right[ri]), right[ri] - i))
+            if take_left:
+                d, li = left[li], li + 1
+            else:
+                d, ri = right[ri], ri + 1
             so = Node(so, build(d))
         return so
 
     return [build(r) for r in roots]
+
+
+# ==============================================================================
+# 7. PLANARIZATION: externalization as one order bit per vertex (MCB §1.12–1.13, §3.4)
+# ==============================================================================
+
+# A planar embedding of a binary tree is one left/right choice per internal vertex, so a tree
+# with n leaves has 2^(n-1) word orders (MCB Lemmas 1.13.4–1.13.5). Here the bit says where
+# the dependent's block goes relative to the head's block.
+DEP_BEFORE, DEP_AFTER = 0, 1
+
+
+def leaf_spans(root: SO) -> Dict[int, Tuple[int, int]]:
+    """id(node) → (min, max) surface position of its leaves, for every node of an
+    occurrence-indexed tree (one pass; used to compute order bits without re-walking yields)."""
+    spans: Dict[int, Tuple[int, int]] = {}
+    stack: List[Tuple[SO, bool]] = [(root, False)]
+    while stack:
+        s, expanded = stack.pop()
+        if s.is_leaf:
+            if s.inst is None:
+                raise ValueError("leaf_spans needs occurrence-indexed leaves (Leaf.inst)")
+            spans[id(s)] = (s.inst, s.inst)
+        elif expanded:
+            a, b = spans[id(s.left)], spans[id(s.right)]
+            spans[id(s)] = (min(a[0], b[0]), max(a[1], b[1]))
+        else:
+            stack.extend([(s, True), (s.right, False), (s.left, False)])
+    return spans
+
+
+def _span(s: SO, spans: Optional[Dict[int, Tuple[int, int]]]) -> Tuple[int, int]:
+    sp = spans.get(id(s)) if spans is not None else None
+    if sp is None:
+        pos = [l.inst for l in leaves(s) if not l.is_hole]
+        if not pos or any(p is None for p in pos):
+            raise ValueError("order bits need occurrence-indexed leaves (Leaf.inst)")
+        sp = (min(pos), max(pos))
+    return sp
+
+
+def order_bit(node: Node, spans: Optional[Dict[int, Tuple[int, int]]] = None) -> int:
+    """DEP_BEFORE if every leaf of the dependent precedes every leaf of the head, DEP_AFTER if
+    every one follows, −1 if they interleave (no planar embedding gives this order: residue)."""
+    h, d = _span(node.head, spans), _span(node.dep, spans)
+    if d[1] < h[0]:
+        return DEP_BEFORE
+    if d[0] > h[1]:
+        return DEP_AFTER
+    return -1
+
+
+def planar_bits(node: SO, spans: Optional[Dict[int, Tuple[int, int]]] = None,
+                exclude: Optional[SO] = None) -> Tuple[int, ...]:
+    """Order bits of `node`'s internal vertices in head-first post-order (the order fragments are
+    instantiated in), skipping the subtree `exclude` (the hole of a context)."""
+    out: List[int] = []
+
+    def rec(s: SO) -> None:
+        if s is exclude or s.is_leaf:
+            return
+        rec(s.head)
+        rec(s.dep)
+        out.append(order_bit(s, spans))
+
+    rec(node)
+    return tuple(out)
+
+
+def planar_key(dhash: int, bits: Sequence[int]) -> int:
+    """128-bit identity of an ordered fragment: decorated hash plus its order bits (each 0 or 1)."""
+    if any(b not in (DEP_BEFORE, DEP_AFTER) for b in bits):
+        raise ValueError("planar keys take order bits 0/1 only")
+    return _h128(_TAG_PLANAR + _u128(dhash) + bytes(bits))

@@ -30,8 +30,9 @@ Action classes (one softmax over all of them, valid-action masks keep outputs we
     IM(k)       Internal Merge on the top component with its k-th movable term
                 (canonical enumeration of core.merge.movable_terms: proper descendants of the
                 root's children; moving a root child is a content no-op), head = remainder
-    FRAG(f)     push closed fragment f (a stored subtree T_v, left side of Δ)
-    CTX(c)      wrap the top component in context c (a stored T/^c T_v, right side of Δ)
+    FRAG(f)     push ordered fragment f (a stored subtree T_v with its planar embedding)
+    CTX(c)      wrap the top component in ordered context c (a stored T/^c T_v with its
+                planar embedding, the hole included)
     NEXT        close the completed statement and start the next one of the same story; the
                 workspace resets, the preceding actions stay as discourse context
     END         stop (NEXT and END are valid exactly when a statement is complete: with
@@ -40,11 +41,12 @@ Action classes (one softmax over all of them, valid-action masks keep outputs we
 Head-first linearization makes the head function implicit: in every REDUCE the head is
 the element pushed earlier, so no head bit is spent.
 
-Externalization is a separate head on the same model (README §3.E): for every internal
-node an action creates, an insertion index i ∈ [0, len(yield(head))] says where the
-dependent's yield goes into the head's yield. Nodes whose true surface order is not
-expressible that way are residue (counted, target −1). Fragment actions create several
-nodes at once; their decisions are taken in `core.merge.internal_postorder` order.
+Externalization (README §3.E; MCB §1.12–1.13, §3.4) is a planar embedding of the Merge tree:
+one bit per internal vertex, placing the dependent's block before or after the head's block.
+REDUCE and IM create one vertex each, and the model's externalization head predicts its bit.
+Fragments are stored ORDERED (planar), so FRAG/CTX carry their own bits and need no decision —
+the locality of word order that Marcolli–Skigin assume ("σ_L determined on small accessible and
+quotient terms"). Vertices whose surface order interleaves the two blocks are residue (bit −1).
 
 Masks are tensors: `class_of_action` [V] and `class_valid` [n_states, n_classes]; the
 per-token mask is one gather, no per-step Python (README §3.E).
@@ -62,9 +64,9 @@ import numpy as np
 import torch
 
 from .merge import (
-    SO, Leaf, Node, accessible_terms, internal_postorder, leaves, movable_terms, n_movable, pair_hash,
-    positions, quotient_contraction, quotient_deletion, so_from_json, so_to_json, substitute,
-    subtree_at,
+    DEP_AFTER, DEP_BEFORE, SO, Leaf, Node, accessible_terms, internal_postorder, leaf_spans, leaves,
+    movable_terms, n_movable, order_bit, pair_hash, planar_bits, planar_key, quotient_contraction,
+    quotient_deletion, so_from_json, so_to_json, substitute, subtree_at,
 )
 from .phi import CompositionPlan
 
@@ -82,7 +84,6 @@ class ActionSpaceConfig:
     max_spell_bytes: int = 32             # Lmax: UTF-8 bytes of a spelled-out lemma
     allow_internal_merge: bool = True
     require_single_tree: bool = True      # END only with one component (False: forests)
-    max_insert_index: int = 32            # externalization insertion indices 0..I_max
     max_nodes_per_action: int = 8         # J_max: internal nodes a fragment may create
 
 
@@ -251,47 +252,50 @@ def build_class_valid_table(cfg: ActionSpaceConfig, layout: ActionLayout) -> tor
 
 
 # ==============================================================================
-# 3. FRAGMENT INVENTORY (capped DOP extraction; README §3.B)
+# 3. FRAGMENT INVENTORY (capped DOP extraction over ORDERED fragments; README §3.B)
 # ==============================================================================
 
+Planar = Tuple[SO, Tuple[int, ...]]   # (fragment template, order bits in head-first post-order)
+
+
 class _ExactCounter:
-    """Exact fragment counting: every distinct key keeps its count and one representative object."""
+    """Exact fragment counting: every distinct key keeps its count and one representative."""
 
     def __init__(self):
         self.counts: Counter = Counter()
-        self.objs: Dict[int, SO] = {}
+        self.objs: Dict[int, Planar] = {}
 
-    def add(self, key: int, so: SO, min_count: int) -> None:
+    def add(self, key: int, item: Planar, min_count: int) -> None:
         self.counts[key] += 1
-        self.objs.setdefault(key, so)
+        self.objs.setdefault(key, item)
 
     def frequent(self, min_count: int):
         return [(h, c) for h, c in self.counts.items() if c >= min_count]
 
-    def obj(self, key: int) -> SO:
+    def obj(self, key: int) -> Planar:
         return self.objs[key]
 
 
 class _SketchCounter:
     """Two-row count-min sketch over 128-bit keys (rows indexed by disjoint bit ranges of the xxh3
-    hash); an object is kept only once its estimate reaches min_count. Deterministic."""
+    hash); a representative is kept only once its estimate reaches min_count. Deterministic."""
 
     def __init__(self, bits: int):
         self.bits = bits
         self.mask = (1 << bits) - 1
         self.rows = (np.zeros(1 << bits, dtype=np.uint32), np.zeros(1 << bits, dtype=np.uint32))
-        self.objs: Dict[int, SO] = {}
+        self.objs: Dict[int, Planar] = {}
 
     def _idx(self, key: int) -> Tuple[int, int]:
         return key & self.mask, (key >> 64) & self.mask
 
-    def add(self, key: int, so: SO, min_count: int) -> None:
+    def add(self, key: int, item: Planar, min_count: int) -> None:
         i, j = self._idx(key)
         r0, r1 = self.rows
         r0[i] += 1
         r1[j] += 1
         if key not in self.objs and min(int(r0[i]), int(r1[j])) >= min_count:
-            self.objs[key] = so
+            self.objs[key] = item
 
     def estimate(self, key: int) -> int:
         i, j = self._idx(key)
@@ -300,28 +304,36 @@ class _SketchCounter:
     def frequent(self, min_count: int):
         return [(h, self.estimate(h)) for h in self.objs]
 
-    def obj(self, key: int) -> SO:
+    def obj(self, key: int) -> Planar:
         return self.objs[key]
 
+
 class FragmentInventory:
-    """Closed fragments (subtrees T_v) and one-hole contexts (T/^c T_v), keyed by decorated hash."""
+    """Ordered closed fragments (subtrees T_v) and ordered one-hole contexts (T/^c T_v), each a
+    template plus its order bits, keyed by `planar_key(decorated hash, bits)`. The same unordered
+    fragment in two different word orders is two entries."""
 
     def __init__(self, closed: Sequence[SO] = (), contexts: Sequence[SO] = (),
+                 closed_bits: Sequence[Sequence[int]] = (), context_bits: Sequence[Sequence[int]] = (),
                  closed_counts: Optional[Sequence[int]] = None, context_counts: Optional[Sequence[int]] = None):
         self.closed: List[SO] = list(closed)
         self.contexts: List[SO] = list(contexts)
+        self.closed_bits: List[Tuple[int, ...]] = [tuple(b) for b in closed_bits]
+        self.context_bits: List[Tuple[int, ...]] = [tuple(b) for b in context_bits]
+        if len(self.closed_bits) != len(self.closed) or len(self.context_bits) != len(self.contexts):
+            raise ValueError("every fragment needs its order bits")
         self.closed_counts = list(closed_counts) if closed_counts is not None else [0] * len(self.closed)
         self.context_counts = list(context_counts) if context_counts is not None else [0] * len(self.contexts)
-        self._closed_ids = {f.dhash: i for i, f in enumerate(self.closed)}
-        self._ctx_ids = {c.dhash: i for i, c in enumerate(self.contexts)}
+        for f, b in zip(self.closed, self.closed_bits):
+            if f.n_holes != 0 or f.n_internal < 1 or len(b) != f.n_internal:
+                raise ValueError("closed fragments must be hole-free internal nodes with one bit per internal vertex")
+        for c, b in zip(self.contexts, self.context_bits):
+            if c.n_holes != 1 or c.n_internal < 1 or len(b) != c.n_internal:
+                raise ValueError("contexts must have exactly one hole, internal nodes, and one bit per internal vertex")
+        self._closed_ids = {planar_key(f.dhash, b): i for i, (f, b) in enumerate(zip(self.closed, self.closed_bits))}
+        self._ctx_ids = {planar_key(c.dhash, b): i for i, (c, b) in enumerate(zip(self.contexts, self.context_bits))}
         self.max_depth = max((f.depth for f in self.closed + self.contexts), default=0)
-        self._cover_cache: Dict[int, Optional[Tuple]] = {}   # node dhash → best_cover result
-        for c in self.contexts:
-            if c.n_holes != 1 or c.n_internal < 1:
-                raise ValueError("context fragments must have exactly one hole and one or more internal nodes")
-        for f in self.closed:
-            if f.n_holes != 0 or f.n_internal < 1:
-                raise ValueError("closed fragments must be hole-free internal nodes")
+        self._cover_cache: Dict[Tuple[int, Tuple[int, ...]], Optional[Tuple]] = {}
 
     def __len__(self) -> int:
         return len(self.closed) + len(self.contexts)
@@ -329,8 +341,11 @@ class FragmentInventory:
     @classmethod
     def build(cls, trees: Iterable[SO], max_depth: int = 3, min_count: int = 5, max_closed: int = 8192,
               max_contexts: int = 8192, max_internal: int = 8, sketch_bits: int = 0) -> "FragmentInventory":
-        """Capped DOP extraction: subtrees of depth ≤ max_depth and their one-hole contexts, seen at
-        least min_count times, most frequent first (ties by hash, so the result is reproducible).
+        """Capped DOP extraction over ordered fragments: subtrees of depth ≤ max_depth and their
+        one-hole contexts, keyed with their order bits, seen at least min_count times, most
+        frequent first (ties by key, so the result is reproducible). Occurrences whose order is not
+        a planar embedding (any bit −1) are not counted; those nodes stay compositional and residue.
+        Trees must carry occurrence indices (corpus trees from `dependency_to_merge`).
 
         sketch_bits = 0 counts exactly (one Python object per distinct key: fine for thousands of
         sentences). sketch_bits = b counts in a two-row count-min sketch of 2^b buckets per row
@@ -341,31 +356,32 @@ class FragmentInventory:
         counters = (_ExactCounter(), _ExactCounter()) if sketch_bits <= 0 else (_SketchCounter(sketch_bits), _SketchCounter(sketch_bits))
         closed_c, ctx_c = counters
         for root in trees:
+            spans = leaf_spans(root)
             for node in internal_postorder(root):
                 if node.depth > max_depth or node.n_internal > max_internal:
                     continue
-                closed_c.add(node.dhash, node, min_count)
-                for path, _ in accessible_terms(node):
+                bits = planar_bits(node, spans)
+                if -1 not in bits:
+                    closed_c.add(planar_key(node.dhash, bits), (node, bits), min_count)
+                for path, sub in accessible_terms(node):
                     ctx = quotient_contraction(node, path)
-                    if 1 <= ctx.n_internal <= max_internal:
-                        ctx_c.add(ctx.dhash, ctx, min_count)
+                    if not 1 <= ctx.n_internal <= max_internal:
+                        continue
+                    cbits = planar_bits(node, spans, exclude=sub)
+                    if -1 not in cbits:
+                        ctx_c.add(planar_key(ctx.dhash, cbits), (ctx, cbits), min_count)
 
         def select(counter, cap: int):
             items = [(h, c) for h, c in counter.frequent(min_count)]
             items.sort(key=lambda hc: (-hc[1], hc[0]))
             items = items[:cap]
-            # strip occurrence indices so templates are pure content
-            return [so_from_json(so_to_json(counter.obj(h))) for h, _ in items], [c for _, c in items]
+            # strip occurrence indices so templates are pure content; bits carry the order
+            templates = [so_from_json(so_to_json(counter.obj(h)[0])) for h, _ in items]
+            return templates, [counter.obj(h)[1] for h, _ in items], [c for _, c in items]
 
-        closed, cc = select(closed_c, max_closed)
-        contexts, xc = select(ctx_c, max_contexts)
-        return cls(closed, contexts, cc, xc)
-
-    def closed_id(self, so: SO) -> Optional[int]:
-        return self._closed_ids.get(so.dhash)
-
-    def context_id(self, so: SO) -> Optional[int]:
-        return self._ctx_ids.get(so.dhash)
+        closed, cb, cc = select(closed_c, max_closed)
+        contexts, xb, xc = select(ctx_c, max_contexts)
+        return cls(closed, contexts, cb, xb, cc, xc)
 
     @staticmethod
     def _hole_candidates(s: SO, path: Tuple[int, ...], budget: int) -> List[Tuple[int, ...]]:
@@ -381,27 +397,31 @@ class FragmentInventory:
                 out.extend(FragmentInventory._hole_candidates(c, path + (idx,), budget - 1))
         return out
 
-    def best_cover(self, node: SO) -> Optional[Tuple]:
-        """("FRAG", f) if the node is a stored closed fragment; else the stored context covering
-        the most internal nodes as ("CTX", c, hole_path); else None. Deterministic; memoized by
-        decorated hash (identical nodes have identical covers)."""
+    def best_cover(self, node: SO, spans: Dict[int, Tuple[int, int]]) -> Optional[Tuple]:
+        """For an occurrence-indexed corpus node: ("FRAG", f) if the node in its surface order is a
+        stored ordered fragment; else the stored ordered context covering the most internal nodes
+        as ("CTX", c, hole_path); else None. `spans` = leaf_spans of the node's sentence tree.
+        Deterministic; memoized by (decorated hash, all order bits of the node)."""
         if node.is_leaf:
             return None
-        key = node.dhash
+        key = (node.dhash, planar_bits(node, spans))
         if key in self._cover_cache:
             return self._cover_cache[key]
         if len(self._cover_cache) > 500_000:
             self._cover_cache.clear()
         result = None
-        if node.depth <= self.max_depth:
-            f = self._closed_ids.get(key)
+        if node.depth <= self.max_depth and -1 not in key[1]:
+            f = self._closed_ids.get(planar_key(node.dhash, key[1]))
             if f is not None:
                 result = ("FRAG", f)
         if result is None and self._ctx_ids:
             best = None
             for path in self._hole_candidates(node, (), self.max_depth):
+                cbits = planar_bits(node, spans, exclude=subtree_at(node, path))
+                if -1 in cbits:
+                    continue
                 ctx = quotient_contraction(node, path)
-                c = self._ctx_ids.get(ctx.dhash)
+                c = self._ctx_ids.get(planar_key(ctx.dhash, cbits))
                 if c is not None and (best is None or ctx.n_internal > best[3]):
                     best = ("CTX", c, path, ctx.n_internal)
             result = best[:3] if best is not None else None
@@ -413,6 +433,8 @@ class FragmentInventory:
             json.dump({
                 "closed": [so_to_json(f) for f in self.closed],
                 "contexts": [so_to_json(c) for c in self.contexts],
+                "closed_bits": [list(b) for b in self.closed_bits],
+                "context_bits": [list(b) for b in self.context_bits],
                 "closed_counts": self.closed_counts,
                 "context_counts": self.context_counts,
             }, fh)
@@ -421,15 +443,17 @@ class FragmentInventory:
     def load(cls, path: Union[str, Path]) -> "FragmentInventory":
         with open(path, encoding="utf-8") as fh:
             d = json.load(fh)
+        if "closed_bits" not in d:
+            raise ValueError(f"{path} is an unordered (pre-planarization) inventory; rebuild it")
         return cls([so_from_json(j) for j in d["closed"]], [so_from_json(j) for j in d["contexts"]],
-                   d.get("closed_counts"), d.get("context_counts"))
+                   d["closed_bits"], d["context_bits"], d.get("closed_counts"), d.get("context_counts"))
 
 
 # ==============================================================================
 # 4. TRANSITION SYSTEM
 # ==============================================================================
 
-Chooser = Callable[[int, Node, int], int]            # (j, node, head_len) -> insertion index
+Chooser = Callable[[Node], int]                      # node -> order bit (DEP_BEFORE / DEP_AFTER)
 AfterStructure = Callable[[Optional[SO]], None]      # called once per action with the new stack top
 
 
@@ -507,12 +531,16 @@ class TransitionState:
         self._next_inst += 1
         return i
 
-    def _choose(self, chooser: Optional[Chooser], j: int, node: Node, head_len: int) -> int:
-        cap = min(head_len, self.cfg.max_insert_index)
-        idx = cap if chooser is None else int(chooser(j, node, head_len))
-        if not 0 <= idx <= cap:
-            raise ValueError(f"insertion index {idx} outside 0..{cap}")
-        return idx
+    @staticmethod
+    def _choose(chooser: Optional[Chooser], node: Node) -> int:
+        bit = DEP_AFTER if chooser is None else int(chooser(node))
+        if bit not in (DEP_BEFORE, DEP_AFTER):
+            raise ValueError(f"order bit {bit} is not DEP_BEFORE/DEP_AFTER")
+        return bit
+
+    @staticmethod
+    def _place(o_head: List[int], o_dep: List[int], bit: int) -> List[int]:
+        return o_dep + o_head if bit == DEP_BEFORE else o_head + o_dep
 
     @staticmethod
     def _after(hook: Optional[AfterStructure], top: Optional[SO]) -> None:
@@ -521,20 +549,22 @@ class TransitionState:
 
     def apply(self, a: int, chooser: Optional[Chooser] = None, after_structure: Optional[AfterStructure] = None,
               leaf_override: Optional[Tuple[int, int, int]] = None, instance: Optional[SO] = None,
-              ) -> List[Tuple[Node, int, int]]:
-        """Apply one action. Returns the created internal nodes as (node, head_len, insertion index).
+              ) -> List[Tuple[Node, int]]:
+        """Apply one action. Returns the created internal nodes as (node, order bit).
 
-        after_structure(top) runs after the structural update and before any externalization
-        decision, so callers can compute φ(top) and the hidden state the chooser needs.
-        leaf_override=(lemma rank, feats rank, inst) and instance=<corpus node> let the
-        linearizer run the real corpus objects through the same machinery.
+        REDUCE and IM ask `chooser(node)` for the new vertex's order bit (default DEP_AFTER);
+        FRAG and CTX take their bits from the stored ordered fragment. after_structure(top) runs
+        after the structural update and before the chooser, so callers can compute φ(top) and the
+        hidden state the chooser needs. leaf_override=(lemma rank, feats rank, inst) and
+        instance=<corpus node> let the linearizer run the real corpus objects through the same
+        machinery.
         """
         if self.done:
             raise RuntimeError("derivation already ended")
         if not self.is_valid(a):
             raise ValueError(f"invalid action {self.layout.describe(a)} in state (mode={self.mode}, depth={self.depth}, acc={self.acc_top}, spell={len(self._spell)})")
         kind, arg = self.layout.kind(a)
-        created: List[Tuple[Node, int, int]] = []
+        created: List[Tuple[Node, int]] = []
         if kind == "LEMMA":
             self._pending = (arg, None)
             self.mode = MODE_FEATS
@@ -573,9 +603,9 @@ class TransitionState:
             self.stack.append(node)
             self.orders.append(oH)
             self._after(after_structure, node)
-            idx = self._choose(chooser, 0, node, len(oH))
-            self.orders[-1] = oH[:idx] + oX + oH[idx:]
-            created = [(node, len(oH), idx)]
+            bit = self._choose(chooser, node)
+            self.orders[-1] = self._place(oH, oX, bit)
+            created = [(node, bit)]
         elif kind == "IM":
             T, oT = self.stack.pop(), self.orders.pop()
             path, tv = movable_terms(T)[arg - 1]
@@ -586,16 +616,16 @@ class TransitionState:
             self.stack.append(node)
             self.orders.append(oR)
             self._after(after_structure, node)
-            idx = self._choose(chooser, 0, node, len(oR))
-            self.orders[-1] = oR[:idx] + oV + oR[idx:]
-            created = [(node, len(oR), idx)]
+            bit = self._choose(chooser, node)
+            self.orders[-1] = self._place(oR, oV, bit)
+            created = [(node, bit)]
         elif kind == "FRAG":
-            template = self.fragments.closed[arg]
-            _, _, created = self._build(template, None, None, chooser, after_structure, instance)
+            created = self._build(self.fragments.closed[arg], self.fragments.closed_bits[arg], None, None,
+                                  after_structure, instance)
         elif kind == "CTX":
             X, oX = self.stack.pop(), self.orders.pop()
-            template = self.fragments.contexts[arg]
-            _, _, created = self._build(template, X, oX, chooser, after_structure, instance)
+            created = self._build(self.fragments.contexts[arg], self.fragments.context_bits[arg], X, oX,
+                                  after_structure, instance)
         elif kind == "NEXT":
             self.statements.append(list(self.stack))
             self.statement_orders.append(list(self.orders))
@@ -610,10 +640,11 @@ class TransitionState:
         self.n_actions += 1
         return created
 
-    def _build(self, template: SO, filler: Optional[SO], filler_order: Optional[List[int]],
-               chooser: Optional[Chooser], after_structure: Optional[AfterStructure], instance: Optional[SO]):
-        """Instantiate a fragment (fresh leaves) or re-walk a corpus `instance` of it, filling the
-        hole with `filler`; then take the externalization decisions in head-first post-order."""
+    def _build(self, template: SO, bits: Sequence[int], filler: Optional[SO], filler_order: Optional[List[int]],
+               after_structure: Optional[AfterStructure], instance: Optional[SO]) -> List[Tuple[Node, int]]:
+        """Instantiate an ordered fragment (fresh leaves) or re-walk a corpus `instance` of it,
+        filling the hole with `filler`; word order comes from the fragment's stored bits, aligned
+        with the head-first post-order of its internal vertices."""
         fresh = instance is None
         src = template if fresh else instance
         post: List[Tuple[Node, SO, SO]] = []
@@ -635,11 +666,8 @@ class TransitionState:
             return node
 
         root = rec(src, template)
-        if not post or len(post) > self.cfg.max_nodes_per_action:
-            raise ValueError(f"fragment creates {len(post)} nodes; allowed 1..{self.cfg.max_nodes_per_action}")
-        self.stack.append(root)
-        self.orders.append([])
-        self._after(after_structure, root)
+        if not post or len(post) > self.cfg.max_nodes_per_action or len(post) != len(bits):
+            raise ValueError(f"fragment creates {len(post)} nodes with {len(bits)} bits; allowed 1..{self.cfg.max_nodes_per_action}")
         orders: Dict[int, List[int]] = {}
 
         def order_of(x: SO) -> List[int]:
@@ -649,14 +677,14 @@ class TransitionState:
                 return [x.inst]
             return orders[id(x)]
 
-        created: List[Tuple[Node, int, int]] = []
-        for j, (node, hs, ds) in enumerate(post):
-            oH, oD = order_of(hs), order_of(ds)
-            idx = self._choose(chooser, j, node, len(oH))
-            orders[id(node)] = oH[:idx] + oD + oH[idx:]
-            created.append((node, len(oH), idx))
-        self.orders[-1] = order_of(root)
-        return root, self.orders[-1], created
+        created: List[Tuple[Node, int]] = []
+        for (node, hs, ds), bit in zip(post, bits):
+            orders[id(node)] = self._place(order_of(hs), order_of(ds), bit)
+            created.append((node, bit))
+        self.stack.append(root)
+        self.orders.append(order_of(root))
+        self._after(after_structure, root)
+        return created
 
 
 # ==============================================================================
@@ -671,47 +699,37 @@ class LinearizationError(ValueError):
 class ActionSequence:
     actions: List[int] = field(default_factory=list)
     state_ids: List[int] = field(default_factory=list)       # state before each action
-    ext: List[List[Tuple[int, int]]] = field(default_factory=list)  # per action: [(target or -1, head_len)]
+    ext: List[Optional[int]] = field(default_factory=list)   # per action: order bit to predict, −1 residue, None no decision
     top: List[Optional[SO]] = field(default_factory=list)    # stack top after each action
-    n_nodes: int = 0
-    n_inexpressible: int = 0
+    n_nodes: int = 0                  # internal nodes created (REDUCE + fragment nodes)
+    n_fragment_nodes: int = 0         # of which created by ordered FRAG / CTX actions
+    n_inexpressible: int = 0          # REDUCE vertices whose order is not a planar embedding (residue)
     n_spell_truncated: int = 0
     n_feats_overflow: int = 0
     n_statements: int = 0
+    n_statements_exact: int = 0       # statements whose rebuilt order equals the surface order
 
     def __len__(self) -> int:
         return len(self.actions)
 
 
-def insertion_target(node: Node, max_insert_index: int) -> int:
-    """Index at which the dependent's yield sits inside the head's yield in the surface
-    string, or −1 when the dependent is discontinuous there (residue) or past the cap."""
-    hp, dp = positions(node.head), positions(node.dep)
-    if not hp or not dp:
-        return -1
-    merged = sorted(hp + dp)
-    i0 = merged.index(dp[0])
-    if merged[i0:i0 + len(dp)] != dp:
-        return -1
-    return i0 if i0 <= max_insert_index else -1
-
-
 def linearize(roots: Union[SO, Sequence[SO]], cfg: ActionSpaceConfig, layout: ActionLayout, lexicon=None,
               fragments: Optional[FragmentInventory] = None) -> ActionSequence:
     """Deterministic derivation of one tree, or of a story given as a sequence of trees
-    (statements separated by NEXT, the last closed by END): head-first, largest stored fragment first."""
+    (statements separated by NEXT, the last closed by END): head-first, largest stored fragment
+    first. Trees must carry occurrence indices. Every statement's word order is rebuilt through the
+    transition system and compared with the surface order (`n_statements_exact`)."""
     state = TransitionState(cfg, layout, fragments=fragments)
     seq = ActionSequence()
-    pending: List[Tuple[int, int]] = []
+    pending: List[int] = []
 
-    def teacher(j: int, node: Node, head_len: int) -> int:
-        t = insertion_target(node, cfg.max_insert_index)
-        pending.append((t, head_len))
-        seq.n_nodes += 1
-        if t < 0:
+    def teacher(node: Node) -> int:
+        bit = order_bit(node)
+        pending.append(bit)
+        if bit < 0:
             seq.n_inexpressible += 1
-            return min(head_len, cfg.max_insert_index)
-        return t
+            return DEP_AFTER
+        return bit
 
     def emit(a: int, **kw) -> None:
         pending.clear()
@@ -719,8 +737,11 @@ def linearize(roots: Union[SO, Sequence[SO]], cfg: ActionSpaceConfig, layout: Ac
             raise LinearizationError(f"{layout.describe(a)} invalid at depth {state.depth} (max_stack_depth={cfg.max_stack_depth})")
         seq.state_ids.append(state.state_id())
         seq.actions.append(a)
-        state.apply(a, chooser=teacher, **kw)
-        seq.ext.append(list(pending))
+        created = state.apply(a, chooser=teacher, **kw)
+        seq.n_nodes += len(created)
+        if layout.kind(a)[0] in ("FRAG", "CTX"):
+            seq.n_fragment_nodes += len(created)
+        seq.ext.append(pending[0] if pending else None)
         seq.top.append(state.top)
 
     def emit_leaf(leaf: Leaf) -> None:
@@ -746,29 +767,33 @@ def linearize(roots: Union[SO, Sequence[SO]], cfg: ActionSpaceConfig, layout: Ac
             seq.n_feats_overflow += 1
         emit(layout.feats(feats_action), leaf_override=(rank, leaf.feats, leaf.inst))
 
-    def build(node: SO) -> None:
+    def build(node: SO, spans: Dict[int, Tuple[int, int]]) -> None:
         if node.is_leaf:
             emit_leaf(node)
             return
-        cov = fragments.best_cover(node) if fragments is not None else None
+        cov = fragments.best_cover(node, spans) if fragments is not None else None
         if cov is not None and cov[0] == "FRAG":
             emit(layout.frag(cov[1]), instance=node)
             return
         if cov is not None and cov[0] == "CTX":
             _, cid, path = cov
-            build(subtree_at(node, path))
+            build(subtree_at(node, path), spans)
             emit(layout.ctx(cid), instance=node)
             return
-        build(node.head)
-        build(node.dep)
+        build(node.head, spans)
+        build(node.dep, spans)
         emit(layout.REDUCE)
 
     roots_list = [roots] if isinstance(roots, SO) else list(roots)
     if not roots_list:
         raise LinearizationError("nothing to linearize")
     for i, root in enumerate(roots_list):
-        build(root)
-        emit(layout.NEXT if i < len(roots_list) - 1 else layout.END)
+        build(root, leaf_spans(root))
+        last = i == len(roots_list) - 1
+        emit(layout.END if last else layout.NEXT)
+        rebuilt = state.orders if last else state.statement_orders[-1]
+        if [p for o in rebuilt for p in o] == sorted(l.inst for l in leaves(root)):
+            seq.n_statements_exact += 1
     seq.n_statements = len(roots_list)
     return seq
 
@@ -787,7 +812,7 @@ def split_at_statements(seq: ActionSequence, max_len: int) -> Tuple[List[ActionS
     boundaries (after NEXT / END). Every piece starts in the fresh state (empty workspace), so it
     trains and evaluates on its own; the discourse context before a cut is lost. A single statement
     longer than `max_len` is dropped. Returns (pieces, number of dropped statements). Per-story
-    counters (n_nodes, residue counts) stay on the first piece."""
+    counters (nodes, residue, exact statements) stay on the first piece."""
     layout_end = {ActionLayout.NEXT, ActionLayout.END}
     bounds: List[Tuple[int, int]] = []
     start = 0
@@ -806,8 +831,9 @@ def split_at_statements(seq: ActionSequence, max_len: int) -> Tuple[List[ActionS
         p = ActionSequence(actions=seq.actions[cur_start:cur_end], state_ids=seq.state_ids[cur_start:cur_end],
                            ext=seq.ext[cur_start:cur_end], top=seq.top[cur_start:cur_end], n_statements=cur_n)
         if not pieces:
-            p.n_nodes, p.n_inexpressible = seq.n_nodes, seq.n_inexpressible
+            p.n_nodes, p.n_fragment_nodes, p.n_inexpressible = seq.n_nodes, seq.n_fragment_nodes, seq.n_inexpressible
             p.n_spell_truncated, p.n_feats_overflow = seq.n_spell_truncated, seq.n_feats_overflow
+            p.n_statements_exact = seq.n_statements_exact
         pieces.append(p)
 
     for s, e in bounds:
@@ -828,31 +854,23 @@ def split_at_statements(seq: ActionSequence, max_len: int) -> Tuple[List[ActionS
     return pieces, dropped
 
 
-def sequence_to_arrays(seq: ActionSequence, max_nodes_per_action: int) -> Dict[str, np.ndarray]:
+def sequence_to_arrays(seq: ActionSequence) -> Dict[str, np.ndarray]:
     """Compact φ-less storage of one sequence (what the trainer keeps for a whole corpus):
-    actions int32 [L], state_ids int16 [L], ext_targets int16 [L, J] (−1 = none or residue),
-    ext_head_len int16 [L, J]; all aligned to the ACTION index, shifted by `collate_arrays`."""
-    L, J = len(seq.actions), max_nodes_per_action
-    ext_t = np.full((L, J), -1, dtype=np.int16)
-    ext_l = np.zeros((L, J), dtype=np.int16)
-    for i, ext in enumerate(seq.ext):
-        for j, (tgt, hl) in enumerate(ext[:J]):
-            ext_t[i, j] = tgt
-            ext_l[i, j] = hl
+    actions int32 [L], state_ids int16 [L], ext_targets int8 [L] (order bit 0/1; −1 = no decision
+    or residue); all aligned to the ACTION index, shifted by `collate_arrays`."""
+    ext = np.array([-1 if e is None or e < 0 else e for e in seq.ext], dtype=np.int8)
     return {"actions": np.asarray(seq.actions, dtype=np.int32), "state_ids": np.asarray(seq.state_ids, dtype=np.int16),
-            "ext_targets": ext_t, "ext_head_len": ext_l}
+            "ext_targets": ext}
 
 
 def collate_arrays(items: Sequence[Dict[str, np.ndarray]], layout: ActionLayout) -> Dict[str, torch.Tensor]:
     """Batch of `sequence_to_arrays` records → the same tensors as `collate` (without φ)."""
     B = len(items)
     T = max(int(it["actions"].shape[0]) for it in items)
-    J = int(items[0]["ext_targets"].shape[1])
     x = torch.full((B, T), layout.PAD, dtype=torch.long)
     y = torch.full((B, T), -100, dtype=torch.long)
     state_ids = torch.zeros((B, T), dtype=torch.long)
-    ext_targets = torch.full((B, T, J), -100, dtype=torch.long)
-    ext_head_len = torch.zeros((B, T, J), dtype=torch.long)
+    ext_targets = torch.full((B, T), -100, dtype=torch.long)
     for b, it in enumerate(items):
         a = torch.from_numpy(it["actions"].astype(np.int64))
         n = a.shape[0]
@@ -863,8 +881,7 @@ def collate_arrays(items: Sequence[Dict[str, np.ndarray]], layout: ActionLayout)
         if n > 1:
             et = torch.from_numpy(it["ext_targets"][:n - 1].astype(np.int64))
             ext_targets[b, 1:n] = torch.where(et >= 0, et, torch.full_like(et, -100))
-            ext_head_len[b, 1:n] = torch.from_numpy(it["ext_head_len"][:n - 1].astype(np.int64))
-    return {"x": x, "y": y, "state_ids": state_ids, "ext_targets": ext_targets, "ext_head_len": ext_head_len}
+    return {"x": x, "y": y, "state_ids": state_ids, "ext_targets": ext_targets}
 
 
 def collate(seqs: Sequence[ActionSequence], cfg: ActionSpaceConfig, layout: ActionLayout,
@@ -872,17 +889,15 @@ def collate(seqs: Sequence[ActionSequence], cfg: ActionSpaceConfig, layout: Acti
     """Pad action sequences into model tensors.
 
     x [B,T] inputs (BOS + actions[:-1]), y [B,T] targets (−100 pad), state_ids [B,T] state before
-    each target, ext_targets/ext_head_len [B,T,J] aligned to the INPUT position holding the
-    creating action, phi_top [B,T] row of the stack top after the input action (−1: none).
+    each target, ext_targets [B,T] order bit aligned to the INPUT position holding the creating
+    action (−100 none), phi_top [B,T] row of the stack top after the input action (−1: none).
     """
     B = len(seqs)
     T = max(len(s.actions) for s in seqs)
-    J = cfg.max_nodes_per_action
     x = torch.full((B, T), layout.PAD, dtype=torch.long)
     y = torch.full((B, T), -100, dtype=torch.long)
     state_ids = torch.zeros((B, T), dtype=torch.long)
-    ext_targets = torch.full((B, T, J), -100, dtype=torch.long)
-    ext_head_len = torch.zeros((B, T, J), dtype=torch.long)
+    ext_targets = torch.full((B, T), -100, dtype=torch.long)
     phi_top = torch.full((B, T), -1, dtype=torch.long)
     for b, s in enumerate(seqs):
         n = len(s.actions)
@@ -891,12 +906,11 @@ def collate(seqs: Sequence[ActionSequence], cfg: ActionSpaceConfig, layout: Acti
         y[b, :n] = torch.tensor(s.actions)
         state_ids[b, :n] = torch.tensor(s.state_ids)
         for i in range(n - 1):
-            t = i + 1
-            for j, (tgt, hl) in enumerate(s.ext[i][:J]):
-                ext_targets[b, t, j] = tgt if tgt >= 0 else -100
-                ext_head_len[b, t, j] = hl
+            e = s.ext[i]
+            if e is not None and e >= 0:
+                ext_targets[b, i + 1] = e
     out: Dict[str, object] = {"x": x, "y": y, "state_ids": state_ids, "ext_targets": ext_targets,
-                              "ext_head_len": ext_head_len, "phi_top": phi_top, "phi_plan": None}
+                              "phi_top": phi_top, "phi_plan": None}
     if build_phi:
         tops = [t for s in seqs for t in s.top if t is not None]
         plan = CompositionPlan.build(tops, cfg.n_lemma_actions, n_feats_actions or cfg.n_feats_actions)

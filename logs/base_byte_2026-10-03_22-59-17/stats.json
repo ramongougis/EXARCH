@@ -1,0 +1,15 @@
+{
+  "run": "base_byte_2026-10-03_22-59-17",
+  "tokenizer": "byte",
+  "params_total": 8170480,
+  "params_non_embedding": 7750312,
+  "matched_target": 8254753,
+  "valid_chars": 1591942,
+  "valid_bytes": 1593917,
+  "valid_nats": 1132410.0539245605,
+  "valid_tokens": 1595917,
+  "valid_bits_per_char": 1.0262449065668016,
+  "valid_bits_per_byte": 1.0249733010249387,
+  "train_time_s": 2885.4938163757324,
+  "total_steps": 4639
+}

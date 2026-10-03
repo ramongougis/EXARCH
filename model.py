@@ -24,8 +24,9 @@ Per statement, given discourse state D (Phase 4; here a conditioning tag slot):
 * derivation       one causal transformer (nanoGPT layout) over the action sequence of
                    `core/actions.py`, with valid-action masks applied to the logits so every
                    sample is a well-formed tree (or forest); masks are tensor gathers.
-* externalization  an insertion-index head on the same hidden states, one decision per
-                   created internal node (fragments: several per step).
+* externalization  a planar embedding (MCB §1.12–1.13): one order bit per vertex created by
+                   REDUCE / IM, predicted by a 2-way head on the same hidden states; ordered
+                   fragments carry their own bits.
 * residue          not modeled here; it is the text-side receipt layer of Phase 0.
 * discourse        a story is one sequence: each statement ends with NEXT (workspace reset,
                    context kept) and the story with END, so D is the preceding derivation.
@@ -75,8 +76,7 @@ class EXARCHConfig:
     max_spell_bytes: int = 32
     allow_internal_merge: bool = True
     require_single_tree: bool = True
-    # externalization head
-    max_insert_index: int = 32
+    # externalization: one order bit per created vertex; fragments carry their own bits
     max_nodes_per_action: int = 8
     ext_loss_weight: float = 1.0
     # fragment inventory (capped DOP extraction, README §3.B)
@@ -107,8 +107,7 @@ class EXARCHConfig:
             n_closed_fragments=self.n_closed_fragments, n_context_fragments=self.n_context_fragments,
             max_internal_merge_index=self.max_internal_merge_index, max_stack_depth=self.max_stack_depth,
             max_spell_bytes=self.max_spell_bytes, allow_internal_merge=self.allow_internal_merge,
-            require_single_tree=self.require_single_tree, max_insert_index=self.max_insert_index,
-            max_nodes_per_action=self.max_nodes_per_action,
+            require_single_tree=self.require_single_tree, max_nodes_per_action=self.max_nodes_per_action,
         )
 
     @classmethod
@@ -156,8 +155,7 @@ class EXARCH(nn.Module):
         self.ln_f = LayerNorm(C, cfg.bias)
         self.lm_head = nn.Linear(C, V, bias=False)
         self.lm_head.weight = self.wte.weight  # tied action embedding / action head
-        self.node_pos = nn.Embedding(cfg.max_nodes_per_action, C)
-        self.ext_head = nn.Linear(C, cfg.max_insert_index + 1, bias=True)
+        self.ext_head = nn.Linear(C, 2, bias=True)  # order bit: dependent before / after the head's block
         if cfg.use_phi:
             self.lexical = LexicalWavelets(cfg.n_lemma_actions + 1, cfg.n_feats_actions, cfg.phi_dim, cfg.phi_init_std)
             self.combiner = MergeCombiner(cfg.phi_combiner, cfg.phi_dim, cfg.phi_beta, cfg.phi_learn_beta)
@@ -217,9 +215,8 @@ class EXARCH(nn.Module):
             return compose(plan, self.lexical, self.combiner)
 
     def forward(self, x: torch.Tensor, state_ids: torch.Tensor, y: Optional[torch.Tensor] = None,
-                ext_targets: Optional[torch.Tensor] = None, ext_head_len: Optional[torch.Tensor] = None,
-                cond: Optional[torch.Tensor] = None, phi_plan: Optional[CompositionPlan] = None,
-                phi_top: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
+                ext_targets: Optional[torch.Tensor] = None, cond: Optional[torch.Tensor] = None,
+                phi_plan: Optional[CompositionPlan] = None, phi_top: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
         cfg = self.cfg
         phi_table = self._phi_table(phi_plan)
         phi_feats = None
@@ -242,18 +239,13 @@ class EXARCH(nn.Module):
         nats_action = F.cross_entropy(logits.view(-1, logits.size(-1)).float(), y.view(-1), ignore_index=-100, reduction="sum")
         n_action = has_t.sum()
         loss_action = nats_action / n_action.clamp(min=1)
-        # externalization code length
+        # externalization code length: one order bit per vertex created by REDUCE / IM
         nats_ext, n_ext, loss_ext = zero, torch.zeros((), dtype=torch.long, device=x.device), zero
         if ext_targets is not None:
             sel = ext_targets >= 0
             if sel.any():
-                b_i, t_i, j_i = sel.nonzero(as_tuple=True)
-                hsel = h[b_i, t_i] + self.node_pos(j_i)
-                el = self.ext_head(hsel).float()
-                cap = torch.minimum(ext_head_len[b_i, t_i, j_i], torch.full_like(j_i, cfg.max_insert_index))
-                ar = torch.arange(cfg.max_insert_index + 1, device=x.device)
-                el = el.masked_fill(ar[None] > cap[:, None], float("-inf"))
-                nats_ext = F.cross_entropy(el, ext_targets[b_i, t_i, j_i], reduction="sum")
+                el = self.ext_head(h[sel]).float()
+                nats_ext = F.cross_entropy(el, ext_targets[sel], reduction="sum")
                 n_ext = sel.sum()
                 loss_ext = nats_ext / n_ext
         # φ bracketing margin
@@ -278,10 +270,11 @@ class EXARCH(nn.Module):
     def generate(self, fragments: Optional[FragmentInventory] = None, lexicon=None, max_steps: int = 512,
                  temperature: float = 1.0, top_k: Optional[int] = None, cond: Optional[int] = None,
                  novelty_penalty: float = 0.0, known_hashes: Optional[Set[int]] = None, novelty_top_k: int = 32,
-                 seed: Optional[int] = None) -> GenerationResult:
+                 seed: Optional[int] = None, ext_temperature: Optional[float] = None) -> GenerationResult:
         """Sample one derivation. Masks guarantee well-formedness; `novelty_penalty` lowers the
         logit of any structural action whose resulting content hash is in `known_hashes`
-        (README operating mode "Generation")."""
+        (README operating mode "Generation"). Order bits are sampled at `ext_temperature`
+        (default: `temperature`; 0 = most likely side), independently of the structure."""
         was_training = self.training
         self.eval()
         cfg, layout = self.cfg, self.layout
@@ -295,6 +288,7 @@ class EXARCH(nn.Module):
         cache: Dict[int, torch.Tensor] = {}
         cond_t = torch.tensor([cond], device=device) if (cond is not None and self.cond_emb is not None) else None
         temp = max(float(temperature), 1e-6)
+        ext_temp = temperature if ext_temperature is None else ext_temperature
 
         def last_hidden() -> torch.Tensor:
             x = torch.tensor([tokens[-cfg.block_size:]], device=device)
@@ -312,11 +306,11 @@ class EXARCH(nn.Module):
                         if (cfg.use_phi and top is not None) else None)
             h = last_hidden()
 
-        def chooser(j: int, node, head_len: int) -> int:
-            el = self.ext_head(h + self.node_pos.weight[j]).float()
-            cap = min(head_len, cfg.max_insert_index)
-            el[cap + 1:] = float("-inf")
-            p = F.softmax(el / temp, dim=-1).cpu()
+        def chooser(node) -> int:
+            el = self.ext_head(h).float()
+            if ext_temp <= 0:
+                return int(el.argmax())
+            p = F.softmax(el / ext_temp, dim=-1).cpu()
             return int(torch.multinomial(p, 1, generator=gen))
 
         for _ in range(max_steps):

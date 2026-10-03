@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,7 +37,7 @@ from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, Un
 from .merge import SO, dependency_to_merge
 
 
-@dataclass
+@dataclass(slots=True)   # millions of tokens per corpus: no per-instance __dict__
 class Token:
     idx: int          # 0-based position in the sentence
     form: str
@@ -121,12 +122,13 @@ def read_conllu(source: Union[str, Path, Iterable[str]]) -> Iterator[Sentence]:
         head = int(cols[6]) if cols[6] not in ("_", "") else 0
         sent.tokens.append(Token(
             idx=int(tid) - 1,
-            form=cols[1],
-            lemma=cols[2] if cols[2] != "_" else cols[1],
-            upos=cols[3],
-            feats=normalize_feats(cols[5]),
+            # interned: a corpus repeats a few thousand distinct strings millions of times
+            form=sys.intern(cols[1]),
+            lemma=sys.intern(cols[2] if cols[2] != "_" else cols[1]),
+            upos=sys.intern(cols[3]),
+            feats=sys.intern(normalize_feats(cols[5])),
             head=head - 1,
-            deprel=cols[7],
+            deprel=sys.intern(cols[7]),
         ))
     if sent.tokens:
         yield sent

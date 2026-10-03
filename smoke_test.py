@@ -28,9 +28,10 @@ from pathlib import Path
 import torch
 
 from core.merge import (
-    HOLE, Dag, Leaf, Node, Workspace, accessible_terms, bracket, coproduct, dependency_to_merge, hole_path,
-    internal_merge, internal_postorder, leaves, merge, movable_terms, n_accessible, n_movable, pair_hash,
-    quotient_contraction, quotient_deletion, so_from_json, so_to_json, substitute,
+    DEP_AFTER, DEP_BEFORE, HOLE, Dag, Leaf, Node, Workspace, accessible_terms, bracket, coproduct,
+    dependency_to_merge, hole_path, internal_merge, internal_postorder, leaf_spans, leaves, merge, movable_terms,
+    n_accessible, n_movable, order_bit, pair_hash, planar_bits, planar_key, quotient_contraction, quotient_deletion,
+    so_from_json, so_to_json, substitute,
 )
 from core.corpus import Lexicon, RealizationTable, Sentence, Token, read_conllu, realize_tokens, sentence_to_trees
 from core.phi import (
@@ -39,8 +40,7 @@ from core.phi import (
 )
 from core.actions import (
     MODE_TREE, ActionLayout, ActionSpaceConfig, FragmentInventory, TransitionState, build_class_valid_table,
-    collate, collate_arrays, encode_state, insertion_target, linearize, replay, sequence_to_arrays,
-    split_at_statements,
+    collate, collate_arrays, encode_state, linearize, replay, sequence_to_arrays, split_at_statements,
 )
 from core.baseline import TokenLM, TokenLMConfig, body_params, pick_width
 from core.corpus import group_by_document, open_text
@@ -171,7 +171,7 @@ def test_algebra():
     assert so_from_json(so_to_json(ctx)).dhash == ctx.dhash
     ok("hash-consed DAG dedup ratio and JSON round trip")
 
-    # dependency conversion: head-first slot frame
+    # dependency conversion: projective slot frame (innermost first per side, slot priorities interleave)
     # "the big dog chased the cat quickly ."  heads (0-based): the→dog, big→dog, dog→chased, chased root, the→cat, cat→chased, quickly→chased, .→chased
     heads = [2, 2, 3, -1, 5, 3, 3, 3]
     rels = ["det", "amod", "nsubj", "root", "det", "obj", "advmod", "punct"]
@@ -180,16 +180,33 @@ def test_algebra():
     roots = dependency_to_merge(heads, rels, lem, fe)
     assert len(roots) == 1
     r = roots[0]
-    # verb merges ADV first, then OBJ, then SUBJ, then PUNCT (outermost)
+    # right of the verb, innermost first: object, then adverb, then punct; the subject (left) interleaves by priority
     assert r.dep.lemma == 16                                   # punct outermost
     assert r.head.dep.head.head.lemma == 12                    # subject NP {{dog big} the}: its head's head is the noun
-    assert r.head.head.dep.head.lemma == 14                    # object NP
-    assert r.head.head.head.dep.lemma == 15 and r.head.head.head.head.lemma == 13   # {chased quickly}
+    assert r.head.head.dep.lemma == 15                         # adverb after the object ("chased the cat quickly")
+    assert r.head.head.head.head.lemma == 13 and r.head.head.head.dep.head.lemma == 14   # {chased {cat the}}
     subj = r.head.dep
     assert subj.head.head.lemma == 12 and subj.head.dep.lemma == 11 and subj.dep.lemma == 10  # {{dog big*} the}
+    # the surface order is a planar embedding: one bit per vertex, none residue
+    bits = planar_bits(r, leaf_spans(r))
+    assert len(bits) == r.n_internal and -1 not in bits
+    assert order_bit(r) == DEP_AFTER and order_bit(r.head) == DEP_BEFORE       # punct after, subject before
+    # innermost-first is what makes this planar: "she will go" — the closer aux must merge before the subject
+    sw = dependency_to_merge([2, 2, -1], ["nsubj", "aux", "root"], [1, 2, 3], [0, 0, 0])[0]
+    assert sw.dep.lemma == 1 and sw.head.dep.lemma == 2 and -1 not in planar_bits(sw, leaf_spans(sw))
+    # a crossing (non-projective) sentence leaves a residue vertex: arcs 0→2 and 1→3 cross
+    cr = dependency_to_merge([2, 3, -1, 2], ["obj", "obj", "root", "obj"], [1, 2, 3, 4], [0, 0, 0, 0])[0]
+    assert -1 in planar_bits(cr, leaf_spans(cr))
+    # planar keys separate word orders of one unordered tree: "dog barks" vs "barks dog"
+    a1 = dependency_to_merge([1, -1], ["nsubj", "root"], [7, 8], [0, 0])[0]
+    a2 = dependency_to_merge([-1, 0], ["root", "nsubj"], [8, 7], [0, 0])[0]
+    b1, b2 = planar_bits(a1, leaf_spans(a1)), planar_bits(a2, leaf_spans(a2))
+    assert a1.dhash == a2.dhash and b1 == (DEP_BEFORE,) and b2 == (DEP_AFTER,)
+    assert planar_key(a1.dhash, b1) != planar_key(a2.dhash, b2)
     assert [l.inst for l in leaves(r) if l.inst is not None] and sorted(l.inst for l in leaves(r)) == list(range(8))
     assert dependency_to_merge(heads, rels, lem, fe)[0].dhash == r.dhash
-    ok("dependency → Merge: ADV < OBJ < SUBJ < PUNCT around the verb, ADJ < DET around the noun, deterministic")
+    ok("dependency → Merge: innermost first per side (OBJ, ADV | SUBJ interleaved, PUNCT outermost), deterministic; "
+       "surface order = planar embedding (one bit per vertex); crossing arcs → residue; planar keys separate orders")
 
 
 # ------------------------------------------------------------------------------
@@ -315,7 +332,7 @@ def test_phi():
 def small_action_cfg(**kw) -> ActionSpaceConfig:
     base = dict(n_lemma_actions=16, n_feats_actions=8, n_closed_fragments=32, n_context_fragments=32,
                 max_internal_merge_index=4, max_stack_depth=16, max_spell_bytes=12, allow_internal_merge=True,
-                require_single_tree=True, max_insert_index=8, max_nodes_per_action=8)
+                require_single_tree=True, max_nodes_per_action=8)
     base.update(kw)
     return ActionSpaceConfig(**base)
 
@@ -351,49 +368,46 @@ def test_actions():
     ok(f"linearize → replay round trip on 200 trees ({n_unk_exact} with exact UNK spell-out, {n_trunc} truncated = residue); "
        f"inexpressible nodes {n_inexp}/{n_nodes}")
 
-    # surface order check: re-run the actions with corpus leaf ids and teacher insertion indices
-    checked = 0
-    for root in trees[:200]:
-        seq = linearize(root, cfg, layout, lexicon=lex)
-        if seq.n_inexpressible:
-            continue
-        st = TransitionState(cfg, layout)
-        pos_iter = iter(_leaves_in_action_order(root))
-        teacher = lambda j, node, head_len: insertion_target(node, cfg.max_insert_index)
-        for a in seq.actions:
-            if layout.kind(a)[0] == "FEATS":
-                lf = next(pos_iter)
-                st.apply(a, chooser=teacher, leaf_override=(lf.lemma, lf.feats, lf.inst))
-            else:
-                st.apply(a, chooser=teacher)
-        assert st.orders[0] == sorted(l.inst for l in leaves(root))
-        checked += 1
-    assert checked > 0
-    ok(f"teacher insertion indices rebuild the exact surface order on {checked} fully expressible trees")
+    # word order: one bit per vertex rebuilds every (projective) toy sentence exactly
+    exact = sum(linearize(root, cfg, layout, lexicon=lex).n_statements_exact for root in trees[:200])
+    assert exact == 200, exact
+    bits_seen = [e for root in trees[:50] for e in linearize(root, cfg, layout, lexicon=lex).ext if e is not None]
+    assert set(bits_seen) == {DEP_BEFORE, DEP_AFTER}
+    # a crossing sentence is residue: counted, and its order is not rebuilt exactly (arcs 0→2 and 1→3 cross)
+    cr = dependency_to_merge([2, 3, -1, 2], ["obj", "obj", "root", "obj"], [1, 2, 3, 4], [0, 0, 0, 0])[0]
+    cr_seq = linearize(cr, cfg, layout)
+    assert cr_seq.n_inexpressible >= 1 and cr_seq.n_statements_exact == 0 and -1 in cr_seq.ext
+    ok(f"order bits rebuild the exact surface order of all 200 toy statements; crossing arcs counted as residue")
 
     # fragments: build, cover, linearize with FRAG/CTX, replay, save/load
     inv = FragmentInventory.build(trees, max_depth=2, min_count=3, max_closed=32, max_contexts=32, max_internal=8)
     assert len(inv.closed) > 0 and len(inv.contexts) > 0
-    used_frag = used_ctx = 0
+    assert all(len(b) == f.n_internal for f, b in zip(inv.closed + inv.contexts, inv.closed_bits + inv.context_bits))
+    used_frag = used_ctx = frag_nodes = exact = 0
     for root in trees[:200]:
         seq = linearize(root, cfg, layout, lexicon=lex, fragments=inv)
         kinds = [layout.kind(a)[0] for a in seq.actions]
         used_frag += kinds.count("FRAG")
         used_ctx += kinds.count("CTX")
+        frag_nodes += seq.n_fragment_nodes
+        exact += seq.n_statements_exact
+        assert all(e is None for a, e in zip(seq.actions, seq.ext) if layout.kind(a)[0] in ("FRAG", "CTX"))
         st = replay(seq.actions, cfg, layout, fragments=inv, lexicon=lex)
         assert st.done and (seq.n_spell_truncated or st.stack[0].dhash == root.dhash)
-    assert used_frag > 0 and used_ctx > 0
+    assert used_frag > 0 and used_ctx > 0 and exact == 200   # ordered fragments rebuild the order exactly too
     with tempfile.TemporaryDirectory() as td:
         p = Path(td) / "frags.json"
         inv.save(p)
         inv2 = FragmentInventory.load(p)
-        assert [f.dhash for f in inv2.closed] == [f.dhash for f in inv.closed]
-        assert [c.dhash for c in inv2.contexts] == [c.dhash for c in inv.contexts]
+        assert [f.dhash for f in inv2.closed] == [f.dhash for f in inv.closed] and inv2.closed_bits == inv.closed_bits
+        assert [c.dhash for c in inv2.contexts] == [c.dhash for c in inv.contexts] and inv2.context_bits == inv.context_bits
     # the count-min sketch selects the same inventory as exact counting when buckets are plentiful
     inv_sk = FragmentInventory.build(trees, max_depth=2, min_count=3, max_closed=32, max_contexts=32, max_internal=8, sketch_bits=20)
     assert [f.dhash for f in inv_sk.closed] == [f.dhash for f in inv.closed] and inv_sk.closed_counts == inv.closed_counts
     assert [c.dhash for c in inv_sk.contexts] == [c.dhash for c in inv.contexts] and inv_sk.context_counts == inv.context_counts
-    ok(f"fragments: {len(inv.closed)} closed + {len(inv.contexts)} contexts; FRAG used {used_frag}×, CTX {used_ctx}×; replay exact; save/load")
+    assert inv_sk.closed_bits == inv.closed_bits and inv_sk.context_bits == inv.context_bits
+    ok(f"ordered fragments: {len(inv.closed)} closed + {len(inv.contexts)} contexts; FRAG used {used_frag}×, CTX {used_ctx}×, "
+       f"{frag_nodes} nodes placed by stored bits; content replay exact; order exact on 200/200; save/load")
 
     # Internal Merge through the transition system
     root = trees[0]
@@ -403,12 +417,14 @@ def test_actions():
     before = (st.depth, n_accessible(st.top))
     path2, moved = movable_terms(st.top)[1]
     expect_head = quotient_deletion(st.top, path2)
-    st.apply(layout.im(2), chooser=lambda j, node, hl: 0)
+    st.apply(layout.im(2), chooser=lambda node: DEP_BEFORE)
     assert (st.depth, n_accessible(st.top)) == before
     assert st.top.dep.dhash == moved.dhash and st.top.head.dhash == expect_head.dhash
     assert sorted(st.orders[0]) == sorted(l.inst for l in leaves(root))
+    moved_ids = {l.inst for l in leaves(st.top.dep)}
+    assert set(st.orders[0][:len(moved_ids)]) == moved_ids
     assert st.is_valid(layout.END)
-    ok("IM(k) via the transition system preserves b0 and #Acc; moved yield re-placed at index 0")
+    ok("IM(k) via the transition system preserves b0 and #Acc; the moved term's yield is placed before the remainder")
 
     # stories: statements separated by NEXT; NEXT is valid exactly where END is
     story = [t for t in trees if linearize(t, cfg, layout, lexicon=lex).n_spell_truncated == 0][:3]
@@ -437,8 +453,8 @@ def test_actions():
 
     # compact array storage reproduces the list collate exactly (φ-less fields)
     ref = collate(pieces, cfg, layout)
-    arr = collate_arrays([sequence_to_arrays(p, cfg.max_nodes_per_action) for p in pieces], layout)
-    for k in ("x", "y", "state_ids", "ext_targets", "ext_head_len"):
+    arr = collate_arrays([sequence_to_arrays(p) for p in pieces], layout)
+    for k in ("x", "y", "state_ids", "ext_targets"):
         assert torch.equal(ref[k], arr[k]), k
     ok("sequence_to_arrays + collate_arrays match collate on every tensor")
 
@@ -457,21 +473,6 @@ def test_actions():
     return sents, lex, trees, inv, cfg, layout
 
 
-def _leaves_in_action_order(root):
-    """Leaves in the order the head-first linearizer emits them (head subtree first)."""
-    out = []
-
-    def rec(s):
-        if s.is_leaf:
-            out.append(s)
-            return
-        rec(s.head)
-        rec(s.dep)
-
-    rec(root)
-    return out
-
-
 # ------------------------------------------------------------------------------
 # 5. model: forward/backward, masking, generation, toy training
 # ------------------------------------------------------------------------------
@@ -482,8 +483,7 @@ def model_cfg(acfg: ActionSpaceConfig, use_phi=True) -> EXARCHConfig:
         n_closed_fragments=acfg.n_closed_fragments, n_context_fragments=acfg.n_context_fragments,
         max_internal_merge_index=acfg.max_internal_merge_index, max_stack_depth=acfg.max_stack_depth,
         max_spell_bytes=acfg.max_spell_bytes, allow_internal_merge=acfg.allow_internal_merge,
-        require_single_tree=acfg.require_single_tree, max_insert_index=acfg.max_insert_index,
-        max_nodes_per_action=acfg.max_nodes_per_action,
+        require_single_tree=acfg.require_single_tree, max_nodes_per_action=acfg.max_nodes_per_action,
         n_layer=2, n_head=2, n_embd=64, block_size=160, dropout=0.0, bias=False, n_cond_tags=0,
         use_phi=use_phi, phi_dim=64, phi_combiner="renyi2", phi_beta=1.0, phi_margin=0.1, phi_margin_weight=0.1,
     )
@@ -496,7 +496,7 @@ def test_model(sents, lex, trees, inv, acfg, layout, train: bool):
     assert model.layout.vocab_size == layout.vocab_size
     seqs = [linearize(r, acfg, layout, lexicon=lex, fragments=inv) for r in trees[:32]]
     batch = collate(seqs, acfg, layout, build_phi=True)
-    out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"], batch["ext_head_len"],
+    out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"],
                 phi_plan=batch["phi_plan"], phi_top=batch["phi_top"])
     assert torch.isfinite(out["loss"]) and out["n_action_targets"] > 0 and out["n_ext_targets"] > 0
     out["loss"].backward()
@@ -544,14 +544,17 @@ def test_model(sents, lex, trees, inv, acfg, layout, train: bool):
     known = {t.hash for t in trees}
     g = model.generate(fragments=inv, lexicon=lex, max_steps=200, novelty_penalty=5.0, known_hashes=known, seed=7)
     assert all(c.n_holes == 0 for c in g.workspace)
-    ok(f"untrained sampler: 3 seeds give well-formed workspaces ({n_ended} reached END within 200 steps); replay matches; novelty path runs")
+    g = model.generate(fragments=inv, lexicon=lex, max_steps=200, ext_temperature=0.0, seed=8)
+    assert all(c.n_holes == 0 for c in g.workspace)
+    ok(f"untrained sampler: 3 seeds give well-formed workspaces ({n_ended} reached END within 200 steps); replay matches; "
+       f"novelty and most-likely-order paths run")
 
     # an action space larger than the inventory must never expose empty FRAG/CTX slots
     model.set_fragment_counts(len(inv.closed) - 5, len(inv.contexts) - 3)
     m = model.valid_mask(torch.tensor([encode_state(acfg, MODE_TREE, 1, 0, 0)]))[0]
     L = model.layout
     assert not m[L.FRAG_BASE + len(inv.closed) - 5:L.CTX_BASE].any() and m[L.FRAG_BASE] and not m[L.CTX_BASE + len(inv.contexts) - 3:].any() and m[L.CTX_BASE]
-    small_inv = FragmentInventory(inv.closed[:-5], inv.contexts[:-3])
+    small_inv = FragmentInventory(inv.closed[:-5], inv.contexts[:-3], inv.closed_bits[:-5], inv.context_bits[:-3])
     for seed in range(2):
         model.generate(fragments=small_inv, lexicon=lex, max_steps=150, seed=seed)       # would IndexError without the mask
     model.set_fragment_counts(len(inv.closed), len(inv.contexts))
@@ -571,7 +574,7 @@ def test_model(sents, lex, trees, inv, acfg, layout, train: bool):
     for step in range(steps):
         bs = rng.sample(all_seqs, 16)
         batch = collate(bs, acfg, layout, build_phi=True)
-        out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"], batch["ext_head_len"],
+        out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"],
                     phi_plan=batch["phi_plan"], phi_top=batch["phi_top"])
         opt.zero_grad(set_to_none=True)
         out["loss"].backward()
@@ -590,7 +593,7 @@ def test_model(sents, lex, trees, inv, acfg, layout, train: bool):
     with torch.no_grad():
         for i in range(0, len(all_seqs), 64):
             batch = collate(all_seqs[i:i + 64], acfg, layout, build_phi=True)
-            out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"], batch["ext_head_len"],
+            out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"],
                         phi_plan=batch["phi_plan"], phi_top=batch["phi_top"])
             nats += float(out["nats_action"] + out["nats_ext"])
     ok(f"toy training: action loss {first:.3f} → {last:.3f} in {steps} steps ({time.time()-t0:.0f}s); "

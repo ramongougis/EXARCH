@@ -9,7 +9,6 @@
   "max_stack_depth": 64,
   "max_spell_bytes": 24,
 
-  "max_insert_index": 32,
   "max_nodes_per_action": 8,
 
   "fragment_max_depth": 3,

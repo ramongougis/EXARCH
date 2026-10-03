@@ -226,8 +226,9 @@ def main() -> None:
         scaler.update()
         if step % 50 == 0 or step == total_steps - 1:
             el = time.time() - t_start
+            mem = f" | peak {torch.cuda.max_memory_allocated() / 2**30:.2f}G" if device.type == "cuda" else ""
             print(f"step {step:5d}/{total_steps} | loss {float(out['loss'].detach()):.4f} | lr {lr_at(step):.2e} | {el:,.0f}s | "
-                  f"eta {el / (step + 1) * (total_steps - step - 1):,.0f}s", flush=True)
+                  f"eta {el / (step + 1) * (total_steps - step - 1):,.0f}s{mem}", flush=True)
         if args.eval_every and step > 0 and step % args.eval_every == 0:
             report_eval(step)
 

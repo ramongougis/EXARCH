@@ -16,6 +16,7 @@
 # generate.py — sample stories from a trained run and inspect their derivations
 #
 #   python generate.py --run logs/<run> --n 5 --temperature 0.8 --trees
+#   python generate.py --run logs/<run> --n 5 --ext-temperature 0 --out logs/<run>/samples.txt
 #   python generate.py --run logs/<run> --novelty 3 --novelty-store data/tinystories/train.conllu.zst
 #
 # Loads the run's config.json, ckpt.pt, lexicon.json, realization.json and fragments.json, samples
@@ -75,6 +76,8 @@ def main() -> None:
     ap.add_argument("--run", required=True, help="logs/<run> directory of train.py")
     ap.add_argument("--n", type=int, default=3)
     ap.add_argument("--temperature", type=float, default=0.8)
+    ap.add_argument("--ext-temperature", type=float, default=None,
+                    help="temperature for the order bits (default: --temperature; 0 = most likely side)")
     ap.add_argument("--top-k", type=int, default=None)
     ap.add_argument("--max-steps", type=int, default=900)
     ap.add_argument("--seed", type=int, default=0)
@@ -83,8 +86,19 @@ def main() -> None:
     ap.add_argument("--novelty-store", default=None, help="CoNLL-U (.zst) whose constituent hashes form the store")
     ap.add_argument("--store-limit", type=int, default=0, help="only the first N sentences of the store (RAM)")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    ap.add_argument("--out", default=None, help="also write everything printed to this UTF-8 file")
     args = ap.parse_args()
 
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    out_fh = open(ROOT / args.out, "w", encoding="utf-8") if args.out else None
+
+    def say(line: str = "") -> None:
+        print(line, flush=True)
+        if out_fh is not None:
+            out_fh.write(line + "\n")
+            out_fh.flush()
+
+    say(f"generate.py {' '.join(sys.argv[1:])}")
     run = ROOT / args.run
     cfg = EXARCHConfig.from_json(run / "config.json")
     lexicon = Lexicon.load(run / "lexicon.json")
@@ -96,36 +110,38 @@ def main() -> None:
     model.load_state_dict(state["model"])
     model.set_fragment_counts(len(inventory.closed), len(inventory.contexts))
     model.eval()
-    print(f"run {run.name}: {model.num_params(False):,} params, vocab {model.layout.vocab_size}, "
-          f"{len(lexicon.lemmas)} lemmas, {len(inventory.closed)} closed + {len(inventory.contexts)} context fragments")
+    say(f"run {run.name}: {model.num_params(False):,} params, vocab {model.layout.vocab_size}, "
+        f"{len(lexicon.lemmas)} lemmas, {len(inventory.closed)} closed + {len(inventory.contexts)} context fragments")
 
     store = None
     if args.novelty_store:
         t0 = time.time()
         store = HashStore.from_conllu(ROOT / args.novelty_store, lexicon, args.store_limit)
-        print(f"novelty store: {len(store):,} distinct constituents from {args.novelty_store} ({time.time() - t0:.0f}s)")
+        say(f"novelty store: {len(store):,} distinct constituents from {args.novelty_store} ({time.time() - t0:.0f}s)")
 
     layout = model.layout
     for i in range(args.n):
         t0 = time.time()
         g = model.generate(fragments=inventory, lexicon=lexicon, max_steps=args.max_steps, temperature=args.temperature,
                            top_k=args.top_k, novelty_penalty=args.novelty if store is not None else 0.0,
-                           known_hashes=store, seed=args.seed + i)
+                           known_hashes=store, seed=args.seed + i, ext_temperature=args.ext_temperature)
         statements = [(trees, ys) for trees, ys in zip(g.statements, g.statement_yields)] + ([(g.workspace, g.yields)] if g.workspace else [])
         kinds = [layout.kind(a)[0] for a in g.actions]
         n_frag = kinds.count("FRAG") + kinds.count("CTX")
         nodes = [n for trees, _ in statements for t in trees for n in internal_postorder(t)]
         seen = sum(1 for n in nodes if n.hash in store) if store is not None else None
-        print(f"\n=== sample {i} | {len(g.actions)} actions, {len(statements)} statements, ended={g.ended}, "
-              f"{n_frag} fragment actions, {len(nodes)} constituents"
-              + (f", {seen / max(1, len(nodes)):.0%} already in the store" if seen is not None else "")
-              + f", {time.time() - t0:.1f}s")
+        say(f"\n=== sample {i} | {len(g.actions)} actions, {len(statements)} statements, ended={g.ended}, "
+            f"{n_frag} fragment actions, {len(nodes)} constituents"
+            + (f", {seen / max(1, len(nodes)):.0%} already in the store" if seen is not None else "")
+            + f", {time.time() - t0:.1f}s")
         for trees, ys in statements:
             text = " ".join(" ".join(realize_tokens(y, lexicon, realization)) for y in ys)
-            print(f"  {text}")
+            say(f"  {text}")
             if args.trees:
                 for t in trees:
-                    print(f"      {bracket(t, lexicon.lemma_string)}")
+                    say(f"      {bracket(t, lexicon.lemma_string)}")
+    if out_fh is not None:
+        out_fh.close()
 
 
 if __name__ == "__main__":

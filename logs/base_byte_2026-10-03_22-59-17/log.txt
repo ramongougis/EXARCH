@@ -1,0 +1,111 @@
+EXARCH train_baseline.py | 2026-10-03T22:59:17 | run base_byte_2026-10-03_22-59-17
+args: {"data": "data/tinystories", "train_name": "train", "valid_name": "valid", "tokenizer": "byte", "match_stats": "logs/tinystories_1pct_2026-10-03_22-09-32/stats.json", "match_params": null, "n_layer": 6, "n_head": 8, "block_size": 1024, "dropout": 0.1, "run": "base_byte", "epochs": 3.0, "batch_size": 4, "grad_accum": 3, "lr": 0.0006, "min_lr_ratio": 0.1, "warmup_frac": 0.1, "weight_decay": 0.1, "grad_clip": 1.0, "eval_every": 500, "eval_batch_size": 16, "seed": 1337, "device": "cuda"}
+tokenizer byte: vocab 257, EOT 256; train 21197 stories → 18,999,961 tokens; valid 2000 stories, 1,591,942 chars, 1,593,917 tokens (2s)
+matching E run tinystories_1pct_2026-10-03_22-09-32: total 8,254,753, non-embedding 4,732,449 → target total 8,254,753
+baseline: 6L × 328 × 8h, block 1024; params total 8,170,480, non-embedding 7,750,312 (target 8,254,753, predicted 8,170,480)
+training: 4639 steps × 12,288 tokens (3.0 epochs), warmup 463, lr 0.0006 cosine → 6e-05
+step     0/4639 | loss 5.6928 | lr 1.30e-06 | 1s | eta 6,161s | peak 2.31G
+step    50/4639 | loss 3.2651 | lr 6.61e-05 | 22s | eta 2,021s | peak 2.38G
+step   100/4639 | loss 2.5541 | lr 1.31e-04 | 44s | eta 1,982s | peak 2.38G
+step   150/4639 | loss 2.3645 | lr 1.96e-04 | 81s | eta 2,412s | peak 2.38G
+step   200/4639 | loss 2.3498 | lr 2.60e-04 | 141s | eta 3,115s | peak 2.38G
+step   250/4639 | loss 2.3426 | lr 3.25e-04 | 176s | eta 3,083s | peak 2.38G
+step   300/4639 | loss 2.3392 | lr 3.90e-04 | 237s | eta 3,414s | peak 2.38G
+step   350/4639 | loss 2.3182 | lr 4.55e-04 | 282s | eta 3,446s | peak 2.38G
+step   400/4639 | loss 2.3466 | lr 5.20e-04 | 323s | eta 3,417s | peak 2.38G
+step   450/4639 | loss 2.2791 | lr 5.84e-04 | 349s | eta 3,237s | peak 2.38G
+step   500/4639 | loss 2.2201 | lr 6.00e-04 | 374s | eta 3,087s | peak 2.38G
+eval step 500 | valid nats/token 2.2186 | bits/char 3.2088 (bits/byte 3.2048) complete
+step   550/4639 | loss 2.2350 | lr 5.99e-04 | 674s | eta 4,998s | peak 2.38G
+step   600/4639 | loss 2.1327 | lr 5.99e-04 | 698s | eta 4,686s | peak 2.38G
+step   650/4639 | loss 2.0350 | lr 5.97e-04 | 722s | eta 4,422s | peak 2.38G
+step   700/4639 | loss 1.8122 | lr 5.96e-04 | 748s | eta 4,201s | peak 2.38G
+step   750/4639 | loss 1.7920 | lr 5.94e-04 | 773s | eta 4,002s | peak 2.38G
+step   800/4639 | loss 1.7098 | lr 5.91e-04 | 797s | eta 3,820s | peak 2.38G
+step   850/4639 | loss 1.7472 | lr 5.89e-04 | 823s | eta 3,663s | peak 2.38G
+step   900/4639 | loss 1.5200 | lr 5.86e-04 | 848s | eta 3,520s | peak 2.38G
+step   950/4639 | loss 1.5655 | lr 5.82e-04 | 872s | eta 3,380s | peak 2.38G
+step  1000/4639 | loss 1.3545 | lr 5.78e-04 | 895s | eta 3,254s | peak 2.38G
+eval step 1000 | valid nats/token 1.3691 | bits/char 1.9802 (bits/byte 1.9777) complete
+step  1050/4639 | loss 1.4176 | lr 5.74e-04 | 943s | eta 3,220s | peak 2.38G
+step  1100/4639 | loss 1.4685 | lr 5.70e-04 | 967s | eta 3,107s | peak 2.38G
+step  1150/4639 | loss 1.3122 | lr 5.65e-04 | 991s | eta 3,004s | peak 2.38G
+step  1200/4639 | loss 1.2228 | lr 5.60e-04 | 1,015s | eta 2,905s | peak 2.38G
+step  1250/4639 | loss 1.3075 | lr 5.54e-04 | 1,038s | eta 2,812s | peak 2.38G
+step  1300/4639 | loss 1.3021 | lr 5.48e-04 | 1,062s | eta 2,724s | peak 2.38G
+step  1350/4639 | loss 1.1765 | lr 5.42e-04 | 1,086s | eta 2,642s | peak 2.38G
+step  1400/4639 | loss 1.2629 | lr 5.36e-04 | 1,109s | eta 2,564s | peak 2.38G
+step  1450/4639 | loss 1.1925 | lr 5.29e-04 | 1,133s | eta 2,490s | peak 2.38G
+step  1500/4639 | loss 1.0897 | lr 5.22e-04 | 1,157s | eta 2,418s | peak 2.38G
+eval step 1500 | valid nats/token 1.0624 | bits/char 1.5366 (bits/byte 1.5347) complete
+step  1550/4639 | loss 1.0586 | lr 5.15e-04 | 1,203s | eta 2,395s | peak 2.38G
+step  1600/4639 | loss 1.1069 | lr 5.07e-04 | 1,226s | eta 2,327s | peak 2.38G
+step  1650/4639 | loss 1.1223 | lr 4.99e-04 | 1,250s | eta 2,262s | peak 2.38G
+step  1700/4639 | loss 1.0796 | lr 4.91e-04 | 1,273s | eta 2,199s | peak 2.38G
+step  1750/4639 | loss 1.0410 | lr 4.83e-04 | 1,296s | eta 2,138s | peak 2.38G
+step  1800/4639 | loss 1.0715 | lr 4.75e-04 | 1,323s | eta 2,085s | peak 2.38G
+step  1850/4639 | loss 1.1348 | lr 4.66e-04 | 1,352s | eta 2,036s | peak 2.38G
+step  1900/4639 | loss 0.9693 | lr 4.57e-04 | 1,376s | eta 1,982s | peak 2.38G
+step  1950/4639 | loss 1.0472 | lr 4.48e-04 | 1,400s | eta 1,928s | peak 2.38G
+step  2000/4639 | loss 0.9476 | lr 4.39e-04 | 1,424s | eta 1,878s | peak 2.38G
+eval step 2000 | valid nats/token 0.8942 | bits/char 1.2933 (bits/byte 1.2917) complete
+step  2050/4639 | loss 1.0403 | lr 4.29e-04 | 1,473s | eta 1,858s | peak 2.38G
+step  2100/4639 | loss 0.9306 | lr 4.20e-04 | 1,497s | eta 1,808s | peak 2.38G
+step  2150/4639 | loss 0.9529 | lr 4.10e-04 | 1,520s | eta 1,759s | peak 2.38G
+step  2200/4639 | loss 0.9578 | lr 4.00e-04 | 1,544s | eta 1,710s | peak 2.38G
+step  2250/4639 | loss 0.9508 | lr 3.91e-04 | 1,568s | eta 1,663s | peak 2.38G
+step  2300/4639 | loss 0.8554 | lr 3.81e-04 | 1,592s | eta 1,617s | peak 2.38G
+step  2350/4639 | loss 1.0124 | lr 3.71e-04 | 1,615s | eta 1,572s | peak 2.38G
+step  2400/4639 | loss 0.9232 | lr 3.61e-04 | 1,642s | eta 1,530s | peak 2.38G
+step  2450/4639 | loss 0.9165 | lr 3.50e-04 | 1,665s | eta 1,486s | peak 2.38G
+step  2500/4639 | loss 0.9343 | lr 3.40e-04 | 1,688s | eta 1,443s | peak 2.38G
+eval step 2500 | valid nats/token 0.8196 | bits/char 1.1854 (bits/byte 1.1840) complete
+step  2550/4639 | loss 0.9055 | lr 3.30e-04 | 1,734s | eta 1,419s | peak 2.38G
+step  2600/4639 | loss 0.9335 | lr 3.20e-04 | 1,757s | eta 1,377s | peak 2.38G
+step  2650/4639 | loss 0.8311 | lr 3.10e-04 | 1,781s | eta 1,336s | peak 2.38G
+step  2700/4639 | loss 0.9247 | lr 3.00e-04 | 1,805s | eta 1,295s | peak 2.38G
+step  2750/4639 | loss 0.8876 | lr 2.90e-04 | 1,829s | eta 1,255s | peak 2.38G
+step  2800/4639 | loss 0.8725 | lr 2.80e-04 | 1,852s | eta 1,215s | peak 2.38G
+step  2850/4639 | loss 0.8135 | lr 2.70e-04 | 1,875s | eta 1,176s | peak 2.38G
+step  2900/4639 | loss 0.8650 | lr 2.60e-04 | 1,900s | eta 1,139s | peak 2.38G
+step  2950/4639 | loss 0.7732 | lr 2.50e-04 | 1,924s | eta 1,101s | peak 2.38G
+step  3000/4639 | loss 0.7690 | lr 2.41e-04 | 1,947s | eta 1,063s | peak 2.38G
+eval step 3000 | valid nats/token 0.7765 | bits/char 1.1231 (bits/byte 1.1217) complete
+step  3050/4639 | loss 0.8753 | lr 2.31e-04 | 1,994s | eta 1,038s | peak 2.38G
+step  3100/4639 | loss 0.8060 | lr 2.22e-04 | 2,018s | eta 1,001s | peak 2.38G
+step  3150/4639 | loss 0.7935 | lr 2.12e-04 | 2,042s | eta 964s | peak 2.38G
+step  3200/4639 | loss 0.8246 | lr 2.03e-04 | 2,065s | eta 928s | peak 2.38G
+step  3250/4639 | loss 0.8476 | lr 1.94e-04 | 2,089s | eta 892s | peak 2.38G
+step  3300/4639 | loss 0.8048 | lr 1.86e-04 | 2,113s | eta 856s | peak 2.38G
+step  3350/4639 | loss 0.7396 | lr 1.77e-04 | 2,137s | eta 821s | peak 2.38G
+step  3400/4639 | loss 0.8545 | lr 1.69e-04 | 2,161s | eta 786s | peak 2.38G
+step  3450/4639 | loss 0.7851 | lr 1.61e-04 | 2,184s | eta 752s | peak 2.38G
+step  3500/4639 | loss 0.8363 | lr 1.53e-04 | 2,208s | eta 718s | peak 2.38G
+eval step 3500 | valid nats/token 0.7449 | bits/char 1.0773 (bits/byte 1.0760) complete
+step  3550/4639 | loss 0.7924 | lr 1.46e-04 | 2,254s | eta 691s | peak 2.38G
+step  3600/4639 | loss 0.8176 | lr 1.38e-04 | 2,279s | eta 657s | peak 2.38G
+step  3650/4639 | loss 0.7212 | lr 1.31e-04 | 2,302s | eta 623s | peak 2.38G
+step  3700/4639 | loss 0.8417 | lr 1.25e-04 | 2,326s | eta 590s | peak 2.38G
+step  3750/4639 | loss 0.7839 | lr 1.18e-04 | 2,351s | eta 557s | peak 2.38G
+step  3800/4639 | loss 0.7092 | lr 1.12e-04 | 2,376s | eta 524s | peak 2.38G
+step  3850/4639 | loss 0.7392 | lr 1.06e-04 | 2,400s | eta 491s | peak 2.38G
+step  3900/4639 | loss 0.7945 | lr 1.01e-04 | 2,428s | eta 459s | peak 2.38G
+step  3950/4639 | loss 0.7898 | lr 9.55e-05 | 2,453s | eta 427s | peak 2.38G
+step  4000/4639 | loss 0.7298 | lr 9.06e-05 | 2,477s | eta 395s | peak 2.38G
+eval step 4000 | valid nats/token 0.7232 | bits/char 1.0460 (bits/byte 1.0447) complete
+step  4050/4639 | loss 0.6633 | lr 8.61e-05 | 2,530s | eta 367s | peak 2.38G
+step  4100/4639 | loss 0.8333 | lr 8.19e-05 | 2,554s | eta 335s | peak 2.38G
+step  4150/4639 | loss 0.7461 | lr 7.81e-05 | 2,580s | eta 303s | peak 2.38G
+step  4200/4639 | loss 0.8258 | lr 7.46e-05 | 2,612s | eta 272s | peak 2.38G
+step  4250/4639 | loss 0.7769 | lr 7.15e-05 | 2,636s | eta 241s | peak 2.38G
+step  4300/4639 | loss 0.7894 | lr 6.87e-05 | 2,662s | eta 209s | peak 2.38G
+step  4350/4639 | loss 0.7997 | lr 6.64e-05 | 2,692s | eta 178s | peak 2.38G
+step  4400/4639 | loss 0.8017 | lr 6.44e-05 | 2,715s | eta 147s | peak 2.38G
+step  4450/4639 | loss 0.7344 | lr 6.27e-05 | 2,745s | eta 116s | peak 2.38G
+step  4500/4639 | loss 0.7601 | lr 6.15e-05 | 2,771s | eta 85s | peak 2.38G
+eval step 4500 | valid nats/token 0.7134 | bits/char 1.0318 (bits/byte 1.0305) complete
+step  4550/4639 | loss 0.7731 | lr 6.06e-05 | 2,820s | eta 55s | peak 2.38G
+step  4600/4639 | loss 0.7829 | lr 6.01e-05 | 2,843s | eta 23s | peak 2.38G
+step  4638/4639 | loss 0.7712 | lr 6.00e-05 | 2,862s | eta 0s | peak 2.38G
+eval step 4639 | valid nats/token 0.7096 | bits/char 1.0262 (bits/byte 1.0250) complete
+saved C:\Users\Tippy\OneDrive\Desktop\AI\EXARCH\logs\base_byte_2026-10-03_22-59-17\stats.json; training took 48.1 min

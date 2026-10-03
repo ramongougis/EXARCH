@@ -24,6 +24,8 @@
 #     The residue (surface forms the realization lookup misses, spacing, segmentation) is NOT coded,
 #     so this number is a LOWER BOUND and not comparable to a token model until the residue is coded;
 #     the residue share and a crude 8-bits-per-byte upper bound for the misses are reported beside it.
+#   - word order as a planar embedding (one order bit per vertex, MCB §1.12–1.13): the share of
+#     statements whose surface order is rebuilt exactly from the bits, and the residue vertices.
 #   - Phase 1 statistics: fragment coverage, deduplication ratio, hash reproducibility, residue counts.
 # Writes logs/<run>_<timestamp>/{log.txt, config.json, stats.json, lexicon.json, realization.json,
 # fragments.json, ckpt.pt}; only log.txt, config.json and stats.json are meant to be committed.
@@ -110,25 +112,29 @@ def build_sequences(stories, lexicon, inventory, acfg, layout, block_size, split
             continue
         st["stories"] += 1
         st["statements"] += seq.n_statements
+        st["statements_exact_order"] += seq.n_statements_exact
         st["actions"] += len(seq)
         st["nodes"] += seq.n_nodes
+        st["nodes_covered_by_fragments"] += seq.n_fragment_nodes
         st["inexpressible_nodes"] += seq.n_inexpressible
         st["spell_truncated"] += seq.n_spell_truncated
         st["feats_overflow"] += seq.n_feats_overflow
-        for a, ext in zip(seq.actions, seq.ext):
+        for a, e in zip(seq.actions, seq.ext):
             kind = layout.kind(a)[0]
             if kind in ("FRAG", "CTX"):
-                st["nodes_covered_by_fragments"] += len(ext)
                 st[f"{kind}_actions"] += 1
             elif kind == "UNK":
                 st["unk_leaves"] += 1
             elif kind == "FEATS":
                 st["leaves"] += 1
+            if e is not None and e >= 0:
+                st["order_bits"] += 1
+                st["order_bits_dep_after"] += e
         lengths.append(len(seq))
         pieces, dropped = split_at_statements(seq, block_size)
         st["statements_dropped"] += dropped
         st["pieces"] += len(pieces)
-        arrays.extend(sequence_to_arrays(p, acfg.max_nodes_per_action) for p in pieces)
+        arrays.extend(sequence_to_arrays(p) for p in pieces)
         if k % 2000 == 0:
             print(f"  {split}: {k}/{len(stories)} stories linearized ({time.time() - t0:.0f}s)", flush=True)
     return arrays, st, lengths
@@ -144,7 +150,7 @@ def evaluate(model, arrays, layout, device, batch_size, use_amp):
         batch = collate_arrays([arrays[j] for j in order[i:i + batch_size]], layout)
         batch = {k: v.to(device, non_blocking=True) for k, v in batch.items()}
         with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=use_amp):
-            out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"], batch["ext_head_len"])
+            out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"])
         nats_a += float(out["nats_action"])
         nats_e += float(out["nats_ext"])
         n_a += int(out["n_action_targets"])
@@ -258,6 +264,9 @@ def main() -> None:
               f"internal nodes {st['nodes']}: inexpressible {st['inexpressible_nodes']} = {st['inexpressible_nodes'] / max(1, st['nodes']):.2%}, "
               f"covered by fragments {st['nodes_covered_by_fragments']} = {st['nodes_covered_by_fragments'] / max(1, st['nodes']):.1%} "
               f"({st['FRAG_actions']} FRAG + {st['CTX_actions']} CTX actions)")
+        print(f"  word order: {st['statements_exact_order']}/{st['statements']} statements = "
+              f"{st['statements_exact_order'] / max(1, st['statements']):.2%} rebuilt exactly from one bit per vertex; "
+              f"{st['order_bits']} bits for the model to predict ({st['order_bits_dep_after'] / max(1, st['order_bits']):.1%} dependent-after)")
 
     v_tokens, v_miss, v_miss_bytes = realization.misses(valid_sents)
     valid_chars = sum(valid_meta[k]["n_chars"] for k in valid_stories)
@@ -321,7 +330,7 @@ def main() -> None:
         for g in opt.param_groups:
             g["lr"] = lr_at(step)
         with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=use_amp):
-            out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"], batch["ext_head_len"])
+            out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"])
         opt.zero_grad(set_to_none=True)
         scaler.scale(out["loss"]).backward()
         scaler.unscale_(opt)
@@ -331,8 +340,9 @@ def main() -> None:
         if step % 50 == 0 or step == total_steps - 1:
             el = time.time() - t_start
             m = {k: float(out[k].detach()) for k in ("loss", "loss_action", "loss_ext")}
+            mem = f" | peak {torch.cuda.max_memory_allocated() / 2**30:.2f}G" if device.type == "cuda" else ""
             print(f"step {step:5d}/{total_steps} | loss {m['loss']:.4f} action {m['loss_action']:.4f} "
-                  f"ext {m['loss_ext']:.4f} | lr {lr_at(step):.2e} | {el:,.0f}s | eta {el / (step + 1) * (total_steps - step - 1):,.0f}s", flush=True)
+                  f"ext {m['loss_ext']:.4f} | lr {lr_at(step):.2e} | {el:,.0f}s | eta {el / (step + 1) * (total_steps - step - 1):,.0f}s{mem}", flush=True)
         if args.eval_every and step > 0 and step % args.eval_every == 0:
             report_eval(step)
 
@@ -345,6 +355,7 @@ def main() -> None:
         "valid_bits_per_char_lower_bound": bpc, "valid_bits_per_byte_lower_bound": bits_per_char(na + ne, valid_bytes),
         "residue_tokens": v_tokens, "residue_misses": v_miss, "residue_miss_bytes": v_miss_bytes,
         "residue_upper_bound_bits_per_char": residue_bits_ub / valid_chars,
+        "valid_statements_exact_order": vst["statements_exact_order"] / max(1, vst["statements"]),
         "dedup_ratio_first_2000_stories": dag.dedup_ratio, "hash_reproducible": h1 == h2,
         "train_time_s": train_time, "total_steps": total_steps, "lexicon_lemmas": len(lexicon.lemmas), "lexicon_feats": len(lexicon.feats),
     }
