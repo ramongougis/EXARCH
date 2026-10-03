@@ -1,0 +1,26 @@
+{
+  "_comment": "Test recipe: 1% of TinyStories (21,197 stories) on a laptop GPU. Applied on top of config.json by train.py --override. Lemma/feature caps are further clamped to the counts seen in training.",
+
+  "n_lemma_actions": 8192,
+  "n_feats_actions": 256,
+  "n_closed_fragments": 2048,
+  "n_context_fragments": 2048,
+  "max_internal_merge_index": 8,
+  "max_stack_depth": 64,
+  "max_spell_bytes": 24,
+
+  "max_insert_index": 32,
+  "max_nodes_per_action": 8,
+
+  "fragment_max_depth": 3,
+  "fragment_min_count": 5,
+
+  "n_layer": 6,
+  "n_head": 8,
+  "n_embd": 256,
+  "block_size": 1024,
+  "dropout": 0.1,
+  "bias": false,
+
+  "use_phi": false
+}

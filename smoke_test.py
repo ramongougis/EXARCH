@@ -38,9 +38,12 @@ from core.phi import (
     haar_synthesis, interior_fraction, renyi2_add, scale_band_energy, shannon_add,
 )
 from core.actions import (
-    ActionLayout, ActionSpaceConfig, FragmentInventory, TransitionState, build_class_valid_table, collate,
-    insertion_target, linearize, replay,
+    MODE_TREE, ActionLayout, ActionSpaceConfig, FragmentInventory, TransitionState, build_class_valid_table,
+    collate, collate_arrays, encode_state, insertion_target, linearize, replay, sequence_to_arrays,
+    split_at_statements,
 )
+from core.baseline import TokenLM, TokenLMConfig, body_params, pick_width
+from core.corpus import group_by_document, open_text
 from model import EXARCH, EXARCHConfig, bits_per_char
 
 torch.set_num_threads(max(1, torch.get_num_threads()))
@@ -218,7 +221,18 @@ def test_corpus():
         assert lex2.lemmas == lex.lemmas and lex2.feats == lex.feats
     tab = RealizationTable().build(sents)
     assert tab.realize("bark", "Mood=Ind|Tense=Past|VerbForm=Fin") == "barked" and tab.coverage(sents) == 1.0
-    ok("CoNLL-U → lexicon → trees; lexicon save/load; realization lookup")
+    assert tab.realize("the", "Definite=Def|PronType=Art", sentence_initial=True) == "The"
+    assert tab.realize("the", "Definite=Def|PronType=Art") == "the"
+    # story boundaries and zstd records
+    two = "# newdoc id = story_a\n" + CONLLU + "# newdoc id = story_b\n" + CONLLU.replace("sent_id = 1", "sent_id = 2")
+    docs = group_by_document(read_conllu(two))
+    assert list(docs) == ["story_a", "story_b"] and all(len(v) == 1 for v in docs.values())
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "x.conllu.zst"
+        with open_text(p, "w") as fh:
+            fh.write(two)
+        assert [s.doc_id for s in read_conllu(p)] == ["story_a", "story_b"]
+    ok("CoNLL-U → lexicon → trees; lexicon save/load; realization lookup + sentence-initial rule; newdoc ids; .zst round trip")
 
 
 # ------------------------------------------------------------------------------
@@ -311,7 +325,7 @@ def test_actions():
     layout = ActionLayout(cfg)
     table = build_class_valid_table(cfg, layout)
     assert table.shape == (len(table), layout.n_classes) and table.any(dim=1).all(), "every state must allow some action"
-    assert layout.vocab_size == 6 + 4 + 16 + 8 + 256 + 32 + 32
+    assert layout.vocab_size == 7 + 4 + 16 + 8 + 256 + 32 + 32      # specials + IM(1..4) + lemmas + feats + bytes + frags + ctxs
     ok(f"layout V={layout.vocab_size}, {layout.n_classes} classes, {len(table)} states, no dead state")
 
     # plain linearization (no fragments): replay reproduces the tree, states are consistent
@@ -388,6 +402,38 @@ def test_actions():
     assert st.is_valid(layout.END)
     ok("IM(k) via the transition system preserves b0 and #Acc; moved yield re-placed at index 0")
 
+    # stories: statements separated by NEXT; NEXT is valid exactly where END is
+    story = [t for t in trees if linearize(t, cfg, layout, lexicon=lex).n_spell_truncated == 0][:3]
+    seq = linearize(story, cfg, layout, lexicon=lex, fragments=inv)
+    kinds = [layout.kind(a)[0] for a in seq.actions]
+    assert kinds.count("NEXT") == 2 and kinds[-1] == "END" and seq.n_statements == 3
+    st = replay(seq.actions, cfg, layout, fragments=inv, lexicon=lex)
+    assert st.done and len(st.statements) == 2 and all(len(s) == 1 for s in st.statements) and len(st.stack) == 1
+    assert [s[0].dhash for s in st.statements] + [st.stack[0].dhash] == [t.dhash for t in story]
+    assert sorted(i for o in st.statement_orders[0] for i in o) == sorted(l.inst for l in leaves(story[0]))
+    for depth, valid in ((0, False), (1, True), (2, False)):
+        assert bool(table[encode_state(cfg, MODE_TREE, depth, 0, 0), layout.C_NEXT]) is valid
+    pieces, dropped = split_at_statements(seq, max_len=len(seq.actions) - 1)
+    assert dropped == 0 and len(pieces) >= 2 and sum(len(p.actions) for p in pieces) == len(seq.actions)
+    assert all(len(p.actions) <= len(seq.actions) - 1 and p.state_ids[0] == encode_state(cfg, MODE_TREE, 0, 0, 0) for p in pieces)
+    assert sum(p.n_statements for p in pieces) == 3
+    for p in pieces:
+        replay(p.actions, cfg, layout, fragments=inv, lexicon=lex)      # each piece is a valid fresh derivation
+    longest = max(e - s for s, e in zip([0] + [i + 1 for i, k in enumerate(kinds) if k in ("NEXT", "END")][:-1],
+                                        [i + 1 for i, k in enumerate(kinds) if k in ("NEXT", "END")]))
+    pieces2, dropped2 = split_at_statements(seq, max_len=longest - 1)
+    assert dropped2 >= 1 and all(len(p.actions) <= longest - 1 for p in pieces2)
+    collate(pieces, cfg, layout, build_phi=True)
+    ok(f"stories: 3 statements → {len(seq.actions)} actions with 2 NEXT; replay exact; NEXT masked like END; "
+       f"split_at_statements packs {len(pieces)} pieces, drops over-long statements ({dropped2})")
+
+    # compact array storage reproduces the list collate exactly (φ-less fields)
+    ref = collate(pieces, cfg, layout)
+    arr = collate_arrays([sequence_to_arrays(p, cfg.max_nodes_per_action) for p in pieces], layout)
+    for k in ("x", "y", "state_ids", "ext_targets", "ext_head_len"):
+        assert torch.equal(ref[k], arr[k]), k
+    ok("sequence_to_arrays + collate_arrays match collate on every tensor")
+
     # masks vs transition validity agree on every reachable (state, class) pair we touched
     seqs = [linearize(r, cfg, layout, lexicon=lex, fragments=inv) for r in trees[:64]]
     for s in seqs:
@@ -454,14 +500,28 @@ def test_model(sents, lex, trees, inv, acfg, layout, train: bool):
     ok(f"forward/backward finite; {model.num_params()/1e6:.2f}M params; masked actions carry zero probability; "
        f"loss {v['loss']:.3f} (action {v['loss_action']:.3f}, ext {v['loss_ext']:.3f}, φ {v['loss_phi']:.3f}, φ interior {v['phi_interior']:.2f})")
 
-    # config JSON round trip + the shipped config loads
+    # config JSON round trip + the shipped config and recipe load
     with tempfile.TemporaryDirectory() as td:
         p = Path(td) / "c.json"
         cfg.to_json(p)
         assert EXARCHConfig.from_json(p) == cfg
     shipped = EXARCHConfig.from_json(Path(__file__).with_name("config.json"))
     assert shipped.n_embd == 768 and shipped.use_phi is False
-    ok("config JSON round trip; shipped config.json loads")
+    recipe = {k: v for k, v in __import__("json").load(open(Path(__file__).with_name("recipes") / "tinystories_1pct.json", encoding="utf-8")).items() if not k.startswith("_")}
+    small = EXARCHConfig.from_json(Path(__file__).with_name("config.json"), recipe)
+    assert small.n_embd == 256 and small.block_size == 1024
+    ok("config JSON round trip; shipped config.json and recipes/tinystories_1pct.json load")
+
+    # token baseline: same blocks, finite loss, parameter matching picks a sane width
+    tl = TokenLM(TokenLMConfig(vocab_size=257, n_layer=2, n_head=2, n_embd=32, block_size=64))
+    assert tl.num_params(True) == body_params(2, 32)
+    xb = torch.randint(0, 257, (2, 16))
+    ob = tl(xb, xb)
+    assert torch.isfinite(ob["loss"]) and int(ob["n_targets"]) == 32
+    ob["loss"].backward()
+    w, pred = pick_width(model.num_params(False), 257, 64, 2, 2, match_non_embedding=False)
+    assert w % 2 == 0 and abs(pred - model.num_params(False)) / model.num_params(False) < 0.5
+    ok(f"TokenLM forward/backward finite; closed-form body count exact; width {w} matches {model.num_params(False):,} params within {abs(pred - model.num_params(False)) / model.num_params(False):.0%}")
 
     # generation from the untrained model: every prefix is well formed. A near-uniform policy
     # rarely reaches END (valid only at depth 1) within the budget; termination is checked after training.

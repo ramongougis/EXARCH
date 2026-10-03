@@ -26,6 +26,7 @@ Morphological realization is a lookup (README §3.E), kept here as `RealizationT
 
 from __future__ import annotations
 
+import io
 import json
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -51,6 +52,7 @@ class Sentence:
     tokens: List[Token] = field(default_factory=list)
     sent_id: str = ""
     text: str = ""
+    doc_id: str = ""  # from "# newdoc id = ..." — the statement's document (story)
 
     def __len__(self) -> int:
         return len(self.tokens)
@@ -63,28 +65,48 @@ def normalize_feats(feats: str) -> str:
     return "|".join(sorted(p for p in feats.split("|") if p))
 
 
+def open_text(path: Union[str, Path], mode: str = "r"):
+    """Open a UTF-8 text file, transparently (de)compressing `.zst` paths. mode 'r' or 'w'."""
+    p = str(path)
+    if not p.endswith(".zst"):
+        return open(p, mode, encoding="utf-8", newline="" if mode == "w" else None)
+    import zstandard  # Phase 0 storage dependency, only needed for compressed records
+    if mode == "r":
+        fh = open(p, "rb")
+        return io.TextIOWrapper(zstandard.ZstdDecompressor().stream_reader(fh), encoding="utf-8")
+    if mode == "w":
+        fh = open(p, "wb")
+        return io.TextIOWrapper(zstandard.ZstdCompressor(level=9).stream_writer(fh), encoding="utf-8", write_through=True)
+    raise ValueError(mode)
+
+
 def read_conllu(source: Union[str, Path, Iterable[str]]) -> Iterator[Sentence]:
-    """Parse CoNLL-U text/file/lines into Sentences.
+    """Parse CoNLL-U text/file/lines (plain or .zst) into Sentences, streaming.
 
     Multiword-token ranges ("1-2") and empty nodes ("8.1") are skipped, so the
     remaining ids are consecutive and basic-dependency heads stay valid.
+    `# newdoc id = X` comments set `doc_id` on the sentences that follow.
     """
     if isinstance(source, (str, Path)) and Path(str(source)).exists():
-        with open(source, encoding="utf-8") as fh:
-            yield from read_conllu(list(fh))
+        with open_text(source) as fh:
+            yield from read_conllu(fh)
         return
     lines = source.splitlines() if isinstance(source, str) else source
+    doc_id = ""
     sent = Sentence()
     for raw in lines:
         line = raw.rstrip("\n")
         if not line.strip():
             if sent.tokens:
                 yield sent
-            sent = Sentence()
+            sent = Sentence(doc_id=doc_id)
             continue
         if line.startswith("#"):
             body = line[1:].strip()
-            if body.startswith("sent_id"):
+            if body.startswith("newdoc id") and "=" in body:
+                doc_id = body.split("=", 1)[1].strip()
+                sent.doc_id = doc_id
+            elif body.startswith("sent_id"):
                 sent.sent_id = body.split("=", 1)[1].strip() if "=" in body else ""
             elif body.startswith("text"):
                 sent.text = body.split("=", 1)[1].strip() if "=" in body else ""
@@ -107,6 +129,14 @@ def read_conllu(source: Union[str, Path, Iterable[str]]) -> Iterator[Sentence]:
         ))
     if sent.tokens:
         yield sent
+
+
+def group_by_document(sentences: Iterable[Sentence]) -> Dict[str, List[Sentence]]:
+    """Sentences → ordered {doc_id: [sentences]} (insertion order of first appearance)."""
+    docs: Dict[str, List[Sentence]] = {}
+    for s in sentences:
+        docs.setdefault(s.doc_id, []).append(s)
+    return docs
 
 
 class Lexicon:
@@ -188,31 +218,45 @@ class Lexicon:
 
 
 class RealizationTable:
-    """(lemma, feats) → most frequent surface form. Mismatches are residue, not model output."""
+    """(lemma, feats) → most frequent surface form, plus the one near-deterministic rule that
+    matters most in prose: sentence-initial capitalization. Everything else is residue."""
 
     def __init__(self):
         self.counts: Dict[Tuple[str, str], Counter] = defaultdict(Counter)
 
     def build(self, sentences: Iterable[Sentence]) -> "RealizationTable":
         for s in sentences:
-            for t in s.tokens:
-                self.counts[(t.lemma, t.feats)][t.form] += 1
+            for i, t in enumerate(s.tokens):
+                form = t.form
+                if i == 0 and form[:1].isupper() and not t.lemma[:1].isupper():
+                    form = form[:1].lower() + form[1:]      # store the uncapitalized form; the rule re-adds it
+                self.counts[(t.lemma, t.feats)][form] += 1
         return self
 
-    def realize(self, lemma: str, feats: str) -> Optional[str]:
+    def realize(self, lemma: str, feats: str, sentence_initial: bool = False) -> Optional[str]:
         c = self.counts.get((lemma, normalize_feats(feats)))
         if not c:
             return None
-        return c.most_common(1)[0][0]
+        form = c.most_common(1)[0][0]
+        if sentence_initial and form[:1].islower():
+            form = form[:1].upper() + form[1:]
+        return form
+
+    def misses(self, sentences: Iterable[Sentence]) -> Tuple[int, int, int]:
+        """(tokens, tokens whose form the lookup does not reproduce, UTF-8 bytes of those forms)."""
+        total = miss = miss_bytes = 0
+        for s in sentences:
+            for i, t in enumerate(s.tokens):
+                total += 1
+                if self.realize(t.lemma, t.feats, sentence_initial=(i == 0)) != t.form:
+                    miss += 1
+                    miss_bytes += len(t.form.encode("utf-8"))
+        return total, miss, miss_bytes
 
     def coverage(self, sentences: Iterable[Sentence]) -> float:
         """Fraction of tokens whose form equals the table's realization (1 − residue share)."""
-        hit = total = 0
-        for s in sentences:
-            for t in s.tokens:
-                total += 1
-                hit += int(self.realize(t.lemma, t.feats) == t.form)
-        return hit / max(1, total)
+        total, miss, _ = self.misses(sentences)
+        return (total - miss) / max(1, total)
 
     def save(self, path: Union[str, Path]) -> None:
         with open(path, "w", encoding="utf-8") as fh:
@@ -241,11 +285,11 @@ def realize_tokens(
     lexicon: Lexicon,
     table: Optional[RealizationTable] = None,
 ) -> List[str]:
-    """Surface strings for generated (lemma rank, feats rank, spelled bytes) tokens."""
+    """Surface strings for generated (lemma rank, feats rank, spelled bytes) tokens of one statement."""
     out = []
-    for lemma, feats, spelled in tokens:
+    for i, (lemma, feats, spelled) in enumerate(tokens):
         lemma_s = spelled.decode("utf-8", "replace") if spelled else lexicon.lemma_string(lemma)
         feats_s = lexicon.feats_string(feats)
-        form = table.realize(lemma_s, feats_s) if table is not None else None
+        form = table.realize(lemma_s, feats_s, sentence_initial=(i == 0)) if table is not None else None
         out.append(form if form is not None else lemma_s)
     return out

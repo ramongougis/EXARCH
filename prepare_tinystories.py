@@ -1,0 +1,131 @@
+# Copyright 2025-2026 Ramon Gougis
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at:
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# EXARCH
+# prepare_tinystories.py — slice TinyStories, parse it with Stanza, write the annotation record
+#
+#   python prepare_tinystories.py --split valid --n 2000
+#   python prepare_tinystories.py --split train --n 21197 --pilot 500     # time the parser first
+#   python prepare_tinystories.py --split train --n 21197
+#
+# Inputs : data/tinystories/raw/data/*.parquet (Hugging Face roneneldan/TinyStories, "default" config)
+# Outputs: data/tinystories/<split>[_pilot].jsonl        raw stories (source of truth; char and byte counts)
+#          data/tinystories/<split>[_pilot].conllu.zst   UD parses, one "# newdoc id" block per story
+# Everything under data/ is gitignored. The parser is the analysis front end of README §3.A; its
+# output is persisted and version-tagged here, never re-run implicitly.
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+RAW = {
+    "train": "data/train-00000-of-00004-2d5a1467fff1081b.parquet",
+    "valid": "data/validation-00000-of-00001-869c898b519ad725.parquet",
+}
+PROCESSORS = "tokenize,mwt,pos,lemma,depparse"
+
+
+def conllu_block(doc_id: str, doc, misc_offsets: bool = True) -> str:
+    """One story as CoNLL-U: '# newdoc id', then per sentence '# sent_id', '# text' and token lines.
+    Multiword tokens keep their range line, so the surface string is recoverable."""
+    lines = [f"# newdoc id = {doc_id}"]
+    for k, sent in enumerate(doc.sentences, 1):
+        lines.append(f"# sent_id = {doc_id}.{k}")
+        lines.append("# text = " + " ".join(sent.text.split()))
+        for tok in sent.to_dict():
+            tid = tok["id"]
+            if isinstance(tid, (tuple, list)):
+                lines.append(f"{tid[0]}-{tid[-1]}\t{tok.get('text', '_')}\t_\t_\t_\t_\t_\t_\t_\t_")
+                continue
+            misc = tok.get("misc") or "_"
+            if not misc_offsets:
+                misc = "_"
+            head = tok.get("head")
+            lines.append("\t".join(str(v) if v not in (None, "") else "_" for v in (
+                tid, tok.get("text"), tok.get("lemma"), tok.get("upos"), tok.get("xpos"), tok.get("feats"),
+                head if head is not None else 0, tok.get("deprel"), "_", misc)))
+        lines.append("")
+    return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--split", choices=("train", "valid"), required=True)
+    ap.add_argument("--n", type=int, required=True, help="number of stories to take from the start of the shard")
+    ap.add_argument("--pilot", type=int, default=0, help="parse only this many stories and write *_pilot files")
+    ap.add_argument("--chunk", type=int, default=128, help="stories per bulk_process call (RAM-bound)")
+    ap.add_argument("--out", default="data/tinystories")
+    ap.add_argument("--cpu", action="store_true", help="force the parser onto the CPU")
+    args = ap.parse_args()
+
+    import torch               # torch must load before pyarrow on Windows: pyarrow first breaks c10.dll init
+    import stanza
+    import pyarrow.parquet as pq
+    from core.corpus import open_text
+
+    out_dir = ROOT / args.out
+    out_dir.mkdir(parents=True, exist_ok=True)
+    raw_path = out_dir / "raw" / RAW[args.split]
+    texts = pq.read_table(raw_path, columns=["text"]).column("text").to_pylist()[:args.n]
+    tag = f"{args.split}_pilot" if args.pilot else args.split
+    if args.pilot:
+        texts = texts[:args.pilot]
+    ids = [f"{args.split}_{i:06d}" for i in range(len(texts))]
+    print(f"{args.split}: {len(texts)} stories from {raw_path.name}; "
+          f"{sum(len(t) for t in texts):,} chars, {sum(len(t.encode('utf-8')) for t in texts):,} bytes")
+
+    with open(out_dir / f"{tag}.jsonl", "w", encoding="utf-8") as fh:
+        for sid, t in zip(ids, texts):
+            fh.write(json.dumps({"id": sid, "text": t, "n_chars": len(t), "n_bytes": len(t.encode("utf-8"))}, ensure_ascii=False) + "\n")
+
+    use_gpu = torch.cuda.is_available() and not args.cpu
+    t0 = time.time()
+    nlp = stanza.Pipeline("en", processors=PROCESSORS, use_gpu=use_gpu, download_method=None, verbose=False)
+    print(f"stanza {stanza.__version__}, processors {PROCESSORS}, device {'cuda' if use_gpu else 'cpu'}, "
+          f"pipeline ready in {time.time() - t0:.1f}s")
+
+    n_sent = n_word = n_mwt = 0
+    t_parse = 0.0
+    conllu_path = out_dir / f"{tag}.conllu.zst"
+    with open_text(conllu_path, "w") as out:
+        for start in range(0, len(texts), args.chunk):
+            chunk = texts[start:start + args.chunk]
+            t1 = time.time()
+            docs = nlp.bulk_process(chunk)
+            t_parse += time.time() - t1
+            for sid, doc in zip(ids[start:start + len(chunk)], docs):
+                n_sent += len(doc.sentences)
+                n_word += doc.num_words
+                n_mwt += doc.num_tokens - doc.num_words if doc.num_tokens > doc.num_words else 0
+                out.write(conllu_block(sid, doc))
+            done = start + len(chunk)
+            rate = n_word / max(t_parse, 1e-9)
+            remaining = (len(texts) - done) / max(done, 1) * t_parse
+            print(f"  {done:>6}/{len(texts)} stories | {n_sent:>7} sentences | {n_word:>8} words | "
+                  f"{rate:,.0f} words/s | parse {t_parse:,.0f}s | eta {remaining:,.0f}s", flush=True)
+
+    size = conllu_path.stat().st_size
+    print(f"wrote {conllu_path} ({size / 1e6:.1f} MB zstd) and {tag}.jsonl")
+    print(f"summary: {len(texts)} stories, {n_sent} sentences, {n_word} words, {n_mwt} multiword-token extra words; "
+          f"parse wall {t_parse:,.0f}s = {n_word / max(t_parse, 1e-9):,.0f} words/s, {len(texts) / max(t_parse, 1e-9):.1f} stories/s")
+    if args.pilot:
+        full = args.n
+        print(f"projection for {full} stories at this rate: {full / max(len(texts), 1) * t_parse / 60:.1f} min (estimate)")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,357 @@
+# Copyright 2025-2026 Ramon Gougis
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at:
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# EXARCH
+# train.py — train and evaluate model E on a parsed story corpus
+#
+#   python train.py --data data/tinystories --override recipes/tinystories_1pct.json --run tinystories_1pct
+#
+# Reads <data>/train.conllu.zst + train.jsonl and valid.conllu.zst + valid.jsonl (prepare_tinystories.py),
+# builds the lexicon, realization table and fragment inventory from the training parses, linearizes
+# stories into action sequences (statements separated by NEXT), trains E, and reports:
+#   - held-out code length in bits/char of the ORIGINAL story text: derivation + externalization only.
+#     The residue (surface forms the realization lookup misses, spacing, segmentation) is NOT coded,
+#     so this number is a LOWER BOUND and not comparable to a token model until the residue is coded;
+#     the residue share and a crude 8-bits-per-byte upper bound for the misses are reported beside it.
+#   - Phase 1 statistics: fragment coverage, deduplication ratio, hash reproducibility, residue counts.
+# Writes logs/<run>_<timestamp>/{log.txt, config.json, stats.json, lexicon.json, realization.json,
+# fragments.json, ckpt.pt}; only log.txt, config.json and stats.json are meant to be committed.
+
+import argparse
+import json
+import math
+import random
+import sys
+import time
+from collections import Counter
+from dataclasses import asdict
+from datetime import datetime
+from pathlib import Path
+from typing import Dict, List
+
+import numpy as np
+import torch
+
+from core.actions import (
+    ActionLayout, FragmentInventory, LinearizationError, collate_arrays, linearize, sequence_to_arrays,
+    split_at_statements,
+)
+from core.corpus import Lexicon, RealizationTable, group_by_document, read_conllu, realize_tokens, sentence_to_trees
+from core.merge import Dag, bracket
+from model import EXARCH, EXARCHConfig, bits_per_char
+
+ROOT = Path(__file__).resolve().parent
+LN2 = math.log(2)
+
+
+class Tee:
+    def __init__(self, path: Path):
+        self.fh = open(path, "a", encoding="utf-8")
+        self.stdout = sys.stdout
+
+    def write(self, s):
+        self.stdout.write(s)
+        self.fh.write(s)
+        self.fh.flush()
+
+    def flush(self):
+        self.stdout.flush()
+        self.fh.flush()
+
+
+def load_split(data_dir: Path, split: str):
+    sents = list(read_conllu(data_dir / f"{split}.conllu.zst"))
+    stories = group_by_document(sents)
+    meta = {}
+    with open(data_dir / f"{split}.jsonl", encoding="utf-8") as fh:
+        for line in fh:
+            j = json.loads(line)
+            meta[j["id"]] = j
+    missing = [k for k in stories if k not in meta]
+    if missing:
+        raise ValueError(f"{len(missing)} parsed stories missing from {split}.jsonl, e.g. {missing[:3]}")
+    return sents, stories, meta
+
+
+def iter_trees(stories, lexicon):
+    for sid, sents in stories.items():
+        for s in sents:
+            yield from sentence_to_trees(s, lexicon)
+
+
+def build_sequences(stories, lexicon, inventory, acfg, layout, block_size, split):
+    """Linearize every story (statements separated by NEXT), split at statement boundaries to
+    block_size, and keep compact arrays only. Returns (arrays, stats, story lengths)."""
+    arrays: List[Dict[str, np.ndarray]] = []
+    st: Counter = Counter()
+    lengths: List[int] = []
+    t0 = time.time()
+    for k, (sid, sents) in enumerate(stories.items(), 1):
+        roots = []
+        for s in sents:
+            trees = sentence_to_trees(s, lexicon)
+            st["multi_root_sentences"] += int(len(trees) > 1)
+            roots.extend(trees)
+        try:
+            seq = linearize(roots, acfg, layout, lexicon=lexicon, fragments=inventory)
+        except LinearizationError:
+            st["stories_failed"] += 1
+            continue
+        st["stories"] += 1
+        st["statements"] += seq.n_statements
+        st["actions"] += len(seq)
+        st["nodes"] += seq.n_nodes
+        st["inexpressible_nodes"] += seq.n_inexpressible
+        st["spell_truncated"] += seq.n_spell_truncated
+        st["feats_overflow"] += seq.n_feats_overflow
+        for a, ext in zip(seq.actions, seq.ext):
+            kind = layout.kind(a)[0]
+            if kind in ("FRAG", "CTX"):
+                st["nodes_covered_by_fragments"] += len(ext)
+                st[f"{kind}_actions"] += 1
+            elif kind == "UNK":
+                st["unk_leaves"] += 1
+            elif kind == "FEATS":
+                st["leaves"] += 1
+        lengths.append(len(seq))
+        pieces, dropped = split_at_statements(seq, block_size)
+        st["statements_dropped"] += dropped
+        st["pieces"] += len(pieces)
+        arrays.extend(sequence_to_arrays(p, acfg.max_nodes_per_action) for p in pieces)
+        if k % 2000 == 0:
+            print(f"  {split}: {k}/{len(stories)} stories linearized ({time.time() - t0:.0f}s)", flush=True)
+    return arrays, st, lengths
+
+
+@torch.no_grad()
+def evaluate(model, arrays, layout, device, batch_size, use_amp):
+    model.eval()
+    order = sorted(range(len(arrays)), key=lambda i: arrays[i]["actions"].shape[0])
+    nats_a = nats_e = 0.0
+    n_a = n_e = 0
+    for i in range(0, len(order), batch_size):
+        batch = collate_arrays([arrays[j] for j in order[i:i + batch_size]], layout)
+        batch = {k: v.to(device, non_blocking=True) for k, v in batch.items()}
+        with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=use_amp):
+            out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"], batch["ext_head_len"])
+        nats_a += float(out["nats_action"])
+        nats_e += float(out["nats_ext"])
+        n_a += int(out["n_action_targets"])
+        n_e += int(out["n_ext_targets"])
+    model.train()
+    return nats_a, nats_e, n_a, n_e
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", default="data/tinystories")
+    ap.add_argument("--train-name", default="train", help="basename of <data>/<name>.conllu.zst + .jsonl")
+    ap.add_argument("--valid-name", default="valid")
+    ap.add_argument("--config", default="config.json")
+    ap.add_argument("--override", default=None, help="JSON file or inline JSON applied over --config")
+    ap.add_argument("--run", default="exarch")
+    ap.add_argument("--epochs", type=float, default=3.0)
+    ap.add_argument("--batch-size", type=int, default=12)
+    ap.add_argument("--lr", type=float, default=6e-4)
+    ap.add_argument("--min-lr-ratio", type=float, default=0.1)
+    ap.add_argument("--warmup-frac", type=float, default=0.10, help="linear warmup fraction (AdamW; WaveletLM's 30% rule is for its Adagrad/fp16 setup)")
+    ap.add_argument("--weight-decay", type=float, default=0.1)
+    ap.add_argument("--grad-clip", type=float, default=1.0)
+    ap.add_argument("--eval-every", type=int, default=500)
+    ap.add_argument("--eval-batch-size", type=int, default=24)
+    ap.add_argument("--samples", type=int, default=3)
+    ap.add_argument("--seed", type=int, default=1337)
+    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    args = ap.parse_args()
+
+    run_dir = ROOT / "logs" / f"{args.run}_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    sys.stdout = Tee(run_dir / "log.txt")
+    print(f"EXARCH train.py | {datetime.now().isoformat(timespec='seconds')} | run {run_dir.name}")
+    print("args:", json.dumps(vars(args)))
+
+    overrides = None
+    if args.override:
+        p = ROOT / args.override
+        overrides = {k: v for k, v in (json.load(open(p, encoding="utf-8")) if p.exists() else json.loads(args.override)).items() if not k.startswith("_")}
+    cfg = EXARCHConfig.from_json(ROOT / args.config, overrides)
+    device = torch.device(args.device)
+    use_amp = device.type == "cuda"
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if device.type == "cuda":
+        print("device:", torch.cuda.get_device_name(0), f"{torch.cuda.get_device_properties(0).total_memory / 2**30:.1f} GiB; fp16 autocast")
+
+    # ---- corpus → lexicon, realization, fragments ---------------------------------------------
+    data_dir = ROOT / args.data
+    t0 = time.time()
+    train_sents, train_stories, train_meta = load_split(data_dir, args.train_name)
+    valid_sents, valid_stories, valid_meta = load_split(data_dir, args.valid_name)
+    print(f"loaded train: {len(train_stories)} stories, {len(train_sents)} sentences, {sum(len(s) for s in train_sents)} tokens; "
+          f"valid: {len(valid_stories)} stories, {len(valid_sents)} sentences, {sum(len(s) for s in valid_sents)} tokens ({time.time() - t0:.0f}s)")
+
+    lexicon = Lexicon.build(train_sents)
+    n_train_lemmas, n_train_feats = len(lexicon.lemmas), len(lexicon.feats)
+    realization = RealizationTable().build(train_sents)
+    # the action vocabulary never exceeds what training saw, so appended (held-out) items always spell out
+    cfg.n_lemma_actions = min(cfg.n_lemma_actions, n_train_lemmas)
+    cfg.n_feats_actions = min(cfg.n_feats_actions, n_train_feats)
+    appended_l = appended_f = 0
+    for s in valid_sents:
+        for t in s.tokens:
+            appended_l += int(lexicon.lemma_rank(t.lemma) == 0 and t.lemma != "<unk>")
+            lexicon.add_lemma(t.lemma)
+            appended_f += int(lexicon.feats_rank(t.feats) == 0 and t.feats != "_")
+            lexicon.add_feats(t.feats)
+    print(f"lexicon: {n_train_lemmas} lemmas, {n_train_feats} feature bundles from training; "
+          f"valid appended {appended_l} lemmas and {appended_f} bundles; action caps lemma={cfg.n_lemma_actions} feats={cfg.n_feats_actions}")
+
+    t0 = time.time()
+    inventory = FragmentInventory.build(iter_trees(train_stories, lexicon), max_depth=cfg.fragment_max_depth,
+                                        min_count=cfg.fragment_min_count, max_closed=cfg.n_closed_fragments,
+                                        max_contexts=cfg.n_context_fragments, max_internal=cfg.max_nodes_per_action)
+    print(f"fragments: {len(inventory.closed)} closed + {len(inventory.contexts)} contexts (depth ≤ {cfg.fragment_max_depth}, "
+          f"count ≥ {cfg.fragment_min_count}) in {time.time() - t0:.0f}s; most frequent closed: "
+          + "; ".join(f"{bracket(f, lexicon.lemma_string)}×{c}" for f, c in zip(inventory.closed[:3], inventory.closed_counts[:3])))
+
+    # Phase 1 bookkeeping on a 2,000-story subset (kept small for RAM): dedup ratio + hash reproducibility
+    subset = dict(list(train_stories.items())[:2000])
+    dag = Dag()
+    for t in iter_trees(subset, lexicon):
+        dag.intern(t)
+    h1 = [t.dhash for t in iter_trees(subset, lexicon)]
+    h2 = [t.dhash for t in iter_trees(subset, lexicon)]
+    print(f"dag (first {len(subset)} stories): {dag.n_internal_seen} internal nodes → {dag.n_distinct_internal} distinct "
+          f"(dedup ×{dag.dedup_ratio:.2f}); {dag.n_leaves_seen} leaves → {dag.n_distinct_leaves} distinct; "
+          f"hash reproducibility across two regenerations: {'identical' if h1 == h2 else 'MISMATCH'}")
+
+    acfg = cfg.action_space()
+    layout = ActionLayout(acfg)
+    t0 = time.time()
+    train_arrays, tst, train_lengths = build_sequences(train_stories, lexicon, inventory, acfg, layout, cfg.block_size, "train")
+    valid_arrays, vst, valid_lengths = build_sequences(valid_stories, lexicon, inventory, acfg, layout, cfg.block_size, "valid")
+    print(f"linearized in {time.time() - t0:.0f}s")
+    for name, st, lengths in (("train", tst, train_lengths), ("valid", vst, valid_lengths)):
+        q = np.percentile(lengths, [50, 95, 100]) if lengths else [0, 0, 0]
+        print(f"{name}: {st['stories']} stories ({st['stories_failed']} failed), {st['statements']} statements, {st['actions']} actions, "
+              f"{st['pieces']} pieces ≤ {cfg.block_size}; story length p50/p95/max = {q[0]:.0f}/{q[1]:.0f}/{q[2]:.0f} actions; "
+              f"statements dropped (longer than block): {st['statements_dropped']}; multi-root sentences: {st['multi_root_sentences']}")
+        print(f"  leaves {st['leaves']} (UNK spell-out {st['unk_leaves']} = {st['unk_leaves'] / max(1, st['leaves']):.2%}, "
+              f"truncated {st['spell_truncated']}, feats overflow {st['feats_overflow']}); "
+              f"internal nodes {st['nodes']}: inexpressible {st['inexpressible_nodes']} = {st['inexpressible_nodes'] / max(1, st['nodes']):.2%}, "
+              f"covered by fragments {st['nodes_covered_by_fragments']} = {st['nodes_covered_by_fragments'] / max(1, st['nodes']):.1%} "
+              f"({st['FRAG_actions']} FRAG + {st['CTX_actions']} CTX actions)")
+
+    v_tokens, v_miss, v_miss_bytes = realization.misses(valid_sents)
+    valid_chars = sum(valid_meta[k]["n_chars"] for k in valid_stories)
+    valid_bytes = sum(valid_meta[k]["n_bytes"] for k in valid_stories)
+    residue_bits_ub = 8.0 * v_miss_bytes
+    print(f"residue (valid, text side): {v_miss}/{v_tokens} tokens = {v_miss / max(1, v_tokens):.2%} miss the realization lookup "
+          f"(with sentence-initial capitalization applied); crude upper bound 8 bits/byte on their forms = "
+          f"{residue_bits_ub / valid_chars:.3f} bits/char; inter-token spacing and sentence segmentation are not coded at all")
+
+    # ---- model ------------------------------------------------------------------------------
+    model = EXARCH(cfg).to(device)
+    params_total, params_body = model.num_params(False), model.num_params(True)
+    print(f"model E: vocab {layout.vocab_size}, {cfg.n_layer}L × {cfg.n_embd} × {cfg.n_head}h, block {cfg.block_size}; "
+          f"params total {params_total:,} (non-embedding {params_body:,})")
+    cfg.to_json(run_dir / "config.json")
+    lexicon.save(run_dir / "lexicon.json")
+    realization.save(run_dir / "realization.json")
+    inventory.save(run_dir / "fragments.json")
+
+    total_actions = sum(int(a["actions"].shape[0]) for a in train_arrays)
+    steps_per_epoch = max(1, len(train_arrays) // args.batch_size)
+    total_steps = max(1, int(round(args.epochs * steps_per_epoch)))
+    warmup = max(1, int(args.warmup_frac * total_steps))
+    decay = [p for n, p in model.named_parameters() if p.dim() >= 2]
+    no_decay = [p for n, p in model.named_parameters() if p.dim() < 2]
+    opt = torch.optim.AdamW([{"params": decay, "weight_decay": args.weight_decay}, {"params": no_decay, "weight_decay": 0.0}],
+                            lr=args.lr, betas=(0.9, 0.95), fused=(device.type == "cuda"))
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+
+    def lr_at(step):
+        if step < warmup:
+            return args.lr * (step + 1) / warmup
+        t = (step - warmup) / max(1, total_steps - warmup)
+        return args.lr * (args.min_lr_ratio + (1 - args.min_lr_ratio) * 0.5 * (1 + math.cos(math.pi * t)))
+
+    print(f"training: {len(train_arrays)} pieces, {total_actions:,} actions/epoch, batch {args.batch_size} pieces, "
+          f"{steps_per_epoch} steps/epoch, {total_steps} steps total, warmup {warmup}, lr {args.lr:g} → {args.lr * args.min_lr_ratio:g} cosine")
+
+    def report_eval(step):
+        na, ne, ka, ke = evaluate(model, valid_arrays, layout, device, args.eval_batch_size, use_amp)
+        bpc = bits_per_char(na + ne, valid_chars)
+        print(f"eval step {step} | valid nats/action {na / max(1, ka):.4f} nats/ext {ne / max(1, ke):.4f} | "
+              f"bits/char {bpc:.4f} (bits/byte {bits_per_char(na + ne, valid_bytes):.4f}) derivation+externalization, LOWER BOUND "
+              f"| + residue upper bound → {bpc + residue_bits_ub / valid_chars:.4f}", flush=True)
+        return na, ne, ka, ke, bpc
+
+    rng = random.Random(args.seed)
+    order = list(range(len(train_arrays)))
+    rng.shuffle(order)
+    pos = 0
+    t_start = time.time()
+    model.train()
+    for step in range(total_steps):
+        if pos + args.batch_size > len(order):
+            rng.shuffle(order)
+            pos = 0
+        batch = collate_arrays([train_arrays[i] for i in order[pos:pos + args.batch_size]], layout)
+        pos += args.batch_size
+        batch = {k: v.to(device, non_blocking=True) for k, v in batch.items()}
+        for g in opt.param_groups:
+            g["lr"] = lr_at(step)
+        with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=use_amp):
+            out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"], batch["ext_head_len"])
+        opt.zero_grad(set_to_none=True)
+        scaler.scale(out["loss"]).backward()
+        scaler.unscale_(opt)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
+        scaler.step(opt)
+        scaler.update()
+        if step % 50 == 0 or step == total_steps - 1:
+            el = time.time() - t_start
+            print(f"step {step:5d}/{total_steps} | loss {float(out['loss']):.4f} action {float(out['loss_action']):.4f} "
+                  f"ext {float(out['loss_ext']):.4f} | lr {lr_at(step):.2e} | {el:,.0f}s | eta {el / (step + 1) * (total_steps - step - 1):,.0f}s", flush=True)
+        if args.eval_every and step > 0 and step % args.eval_every == 0:
+            report_eval(step)
+
+    na, ne, ka, ke, bpc = report_eval(total_steps)
+    train_time = time.time() - t_start
+    stats = {
+        "run": run_dir.name, "params_total": params_total, "params_non_embedding": params_body, "vocab_size": layout.vocab_size,
+        "train": dict(tst), "valid": dict(vst), "valid_chars": valid_chars, "valid_bytes": valid_bytes,
+        "valid_nats_action": na, "valid_nats_ext": ne, "valid_action_targets": ka, "valid_ext_targets": ke,
+        "valid_bits_per_char_lower_bound": bpc, "valid_bits_per_byte_lower_bound": bits_per_char(na + ne, valid_bytes),
+        "residue_tokens": v_tokens, "residue_misses": v_miss, "residue_miss_bytes": v_miss_bytes,
+        "residue_upper_bound_bits_per_char": residue_bits_ub / valid_chars,
+        "dedup_ratio_first_2000_stories": dag.dedup_ratio, "hash_reproducible": h1 == h2,
+        "train_time_s": train_time, "total_steps": total_steps, "lexicon_lemmas": len(lexicon.lemmas), "lexicon_feats": len(lexicon.feats),
+    }
+    with open(run_dir / "stats.json", "w", encoding="utf-8") as fh:
+        json.dump(stats, fh, indent=2)
+    torch.save({"model": model.state_dict(), "config": asdict(cfg)}, run_dir / "ckpt.pt")
+    print(f"saved {run_dir / 'stats.json'} and ckpt.pt; training took {train_time / 60:.1f} min")
+
+    for i in range(args.samples):
+        g = model.generate(fragments=inventory, lexicon=lexicon, max_steps=min(900, cfg.block_size - 1), temperature=0.8, seed=args.seed + i)
+        statements = [y for ys in g.statement_yields for y in ys] + g.yields
+        text = " ".join(" ".join(realize_tokens(y, lexicon, realization)) for y in statements)
+        print(f"sample {i} ({len(statements)} statements, ended={g.ended}): {text}")
+
+
+if __name__ == "__main__":
+    main()

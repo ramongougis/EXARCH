@@ -27,6 +27,8 @@ Per statement, given discourse state D (Phase 4; here a conditioning tag slot):
 * externalization  an insertion-index head on the same hidden states, one decision per
                    created internal node (fragments: several per step).
 * residue          not modeled here; it is the text-side receipt layer of Phase 0.
+* discourse        a story is one sequence: each statement ends with NEXT (workspace reset,
+                   context kept) and the story with END, so D is the preceding derivation.
 * φ (optional)     the Merge combiner of `core/phi.py` feeds φ(stack top) back as a composition
                    input and adds a bracketing margin loss. Removable by config
                    (`use_phi=false`), as README §3.F requires.
@@ -54,6 +56,7 @@ from core.actions import (
 )
 from core.merge import SO
 from core.phi import CompositionPlan, LexicalWavelets, MergeCombiner, bracketing_margin_loss, compose, compose_so, interior_fraction
+from core.transformer import Block, LayerNorm, init_gpt_weights, scale_residual_projections
 
 
 # ==============================================================================
@@ -125,75 +128,17 @@ class EXARCHConfig:
 
 
 # ==============================================================================
-# 2. TRANSFORMER BLOCKS (nanoGPT layout)
-# ==============================================================================
-
-class LayerNorm(nn.Module):
-    def __init__(self, ndim: int, bias: bool):
-        super().__init__()
-        self.weight = nn.Parameter(torch.ones(ndim))
-        self.bias = nn.Parameter(torch.zeros(ndim)) if bias else None
-
-    def forward(self, x):
-        return F.layer_norm(x, self.weight.shape, self.weight, self.bias, 1e-5)
-
-
-class CausalSelfAttention(nn.Module):
-    def __init__(self, cfg: EXARCHConfig):
-        super().__init__()
-        if cfg.n_embd % cfg.n_head:
-            raise ValueError("n_embd must be divisible by n_head")
-        self.c_attn = nn.Linear(cfg.n_embd, 3 * cfg.n_embd, bias=cfg.bias)
-        self.c_proj = nn.Linear(cfg.n_embd, cfg.n_embd, bias=cfg.bias)
-        self.resid_dropout = nn.Dropout(cfg.dropout)
-        self.n_head = cfg.n_head
-        self.dropout = cfg.dropout
-
-    def forward(self, x):
-        B, T, C = x.shape
-        q, k, v = self.c_attn(x).split(C, dim=2)
-        q = q.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)
-        k = k.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)
-        v = v.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)
-        y = F.scaled_dot_product_attention(q, k, v, dropout_p=self.dropout if self.training else 0.0, is_causal=True)
-        y = y.transpose(1, 2).contiguous().view(B, T, C)
-        return self.resid_dropout(self.c_proj(y))
-
-
-class MLP(nn.Module):
-    def __init__(self, cfg: EXARCHConfig):
-        super().__init__()
-        self.c_fc = nn.Linear(cfg.n_embd, 4 * cfg.n_embd, bias=cfg.bias)
-        self.c_proj = nn.Linear(4 * cfg.n_embd, cfg.n_embd, bias=cfg.bias)
-        self.dropout = nn.Dropout(cfg.dropout)
-
-    def forward(self, x):
-        return self.dropout(self.c_proj(F.gelu(self.c_fc(x))))
-
-
-class Block(nn.Module):
-    def __init__(self, cfg: EXARCHConfig):
-        super().__init__()
-        self.ln_1 = LayerNorm(cfg.n_embd, cfg.bias)
-        self.attn = CausalSelfAttention(cfg)
-        self.ln_2 = LayerNorm(cfg.n_embd, cfg.bias)
-        self.mlp = MLP(cfg)
-
-    def forward(self, x):
-        x = x + self.attn(self.ln_1(x))
-        return x + self.mlp(self.ln_2(x))
-
-
-# ==============================================================================
-# 3. THE MODEL
+# 2. THE MODEL (transformer blocks live in core/transformer.py, shared with the baseline)
 # ==============================================================================
 
 @dataclass
 class GenerationResult:
     actions: List[int]
-    workspace: List[SO]
-    yields: List[List[Tuple[int, int, Optional[bytes]]]]
+    workspace: List[SO]                                   # components still on the stack at the end
+    yields: List[List[Tuple[int, int, Optional[bytes]]]]  # their yields, surface order
     ended: bool
+    statements: List[List[SO]]                            # statements closed by NEXT, in order
+    statement_yields: List[List[List[Tuple[int, int, Optional[bytes]]]]]
 
 
 class EXARCH(nn.Module):
@@ -207,7 +152,7 @@ class EXARCH(nn.Module):
         self.wpe = nn.Embedding(cfg.block_size, C)
         self.cond_emb = nn.Embedding(cfg.n_cond_tags, C) if cfg.n_cond_tags > 0 else None
         self.drop = nn.Dropout(cfg.dropout)
-        self.blocks = nn.ModuleList(Block(cfg) for _ in range(cfg.n_layer))
+        self.blocks = nn.ModuleList(Block(C, cfg.n_head, cfg.dropout, cfg.bias) for _ in range(cfg.n_layer))
         self.ln_f = LayerNorm(C, cfg.bias)
         self.lm_head = nn.Linear(C, V, bias=False)
         self.lm_head.weight = self.wte.weight  # tied action embedding / action head
@@ -219,23 +164,15 @@ class EXARCH(nn.Module):
             self.phi_proj = nn.Linear(cfg.phi_dim, C, bias=False)
         self.register_buffer("class_of_action", self.layout.class_of_action_tensor(), persistent=False)
         self.register_buffer("class_valid", build_class_valid_table(self.acfg, self.layout), persistent=False)
-        self.apply(self._init_weights)
-        for name, p in self.named_parameters():
-            if name.endswith("c_proj.weight"):
-                nn.init.normal_(p, mean=0.0, std=0.02 / math.sqrt(2 * cfg.n_layer))
-
-    def _init_weights(self, module):
-        if isinstance(module, nn.Linear):
-            nn.init.normal_(module.weight, mean=0.0, std=0.02)
-            if module.bias is not None:
-                nn.init.zeros_(module.bias)
-        elif isinstance(module, nn.Embedding):
-            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+        self.apply(init_gpt_weights)
+        scale_residual_projections(self, cfg.n_layer)
 
     def num_params(self, non_embedding: bool = True) -> int:
+        """Total parameters (tied action head counted once); non_embedding excludes the action
+        and position embedding tables, the count the token baseline is matched against."""
         n = sum(p.numel() for p in self.parameters())
         if non_embedding:
-            n -= self.wpe.weight.numel()
+            n -= self.wte.weight.numel() + self.wpe.weight.numel()
         return n
 
     # ---- masks ----------------------------------------------------------------------
@@ -391,8 +328,11 @@ class EXARCH(nn.Module):
                 break
         if was_training:
             self.train()
-        return GenerationResult(actions=tokens[1:], workspace=list(state.stack),
-                                yields=[[state.tokens[i] for i in o] for o in state.orders], ended=state.done)
+        return GenerationResult(
+            actions=tokens[1:], workspace=list(state.stack),
+            yields=[[state.tokens[i] for i in o] for o in state.orders], ended=state.done,
+            statements=[list(s) for s in state.statements],
+            statement_yields=[[[state.tokens[i] for i in o] for o in orders] for orders in state.statement_orders])
 
 
 def bits_per_char(nats_total: float, n_chars: int) -> float:

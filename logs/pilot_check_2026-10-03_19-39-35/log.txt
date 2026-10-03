@@ -1,0 +1,6 @@
+EXARCH train.py | 2026-10-03T19:39:35 | run pilot_check_2026-10-03_19-39-35
+args: {"data": "data/tinystories", "train_name": "train_pilot", "valid_name": "train_pilot", "config": "config.json", "override": "recipes/tinystories_1pct.json", "run": "pilot_check", "epochs": 0.03, "batch_size": 4, "lr": 0.0006, "min_lr_ratio": 0.1, "warmup_frac": 0.1, "weight_decay": 0.1, "grad_clip": 1.0, "eval_every": 0, "eval_batch_size": 8, "samples": 1, "seed": 1337, "device": "cpu"}
+loaded train: 500 stories, 7280 sentences, 91299 tokens; valid: 500 stories, 7280 sentences, 91299 tokens (3s)
+lexicon: 2620 lemmas, 107 feature bundles from training; valid appended 0 lemmas and 0 bundles; action caps lemma=2620 feats=107
+fragments: 1024 closed + 2048 contexts (depth ≤ 3, count ≥ 5) in 8s; most frequent closed: {day* one}×318; {a time*}×297; {{a time*}* upon}×295
+dag (first 500 stories): 84019 internal nodes → 65740 distinct (dedup ×1.28); 91299 leaves → 4404 distinct; hash reproducibility across two regenerations: identical

@@ -32,7 +32,10 @@ Action classes (one softmax over all of them, valid-action masks keep outputs we
                 root's children; moving a root child is a content no-op), head = remainder
     FRAG(f)     push closed fragment f (a stored subtree T_v, left side of Δ)
     CTX(c)      wrap the top component in context c (a stored T/^c T_v, right side of Δ)
-    END         stop (with require_single_tree: only when one component remains)
+    NEXT        close the completed statement and start the next one of the same story; the
+                workspace resets, the preceding actions stay as discourse context
+    END         stop (NEXT and END are valid exactly when a statement is complete: with
+                require_single_tree, when one component remains)
 
 Head-first linearization makes the head function implicit: in every REDUCE the head is
 the element pushed earlier, so no head bit is spent.
@@ -55,6 +58,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
+import numpy as np
 import torch
 
 from .merge import (
@@ -89,9 +93,9 @@ class ActionSpaceConfig:
 class ActionLayout:
     """Integer layout of the action vocabulary and the class of every action."""
 
-    PAD, BOS, END, REDUCE, UNK_LEMMA, BYTE_END, IM_BASE = 0, 1, 2, 3, 4, 5, 6
-    C_PAD, C_BOS, C_END, C_REDUCE, C_UNK, C_BYTE_END, C_LEMMA, C_FEATS, C_BYTE, C_FRAG, C_CTX = range(11)
-    C_IM_BASE = 11
+    PAD, BOS, END, REDUCE, UNK_LEMMA, BYTE_END, NEXT, IM_BASE = 0, 1, 2, 3, 4, 5, 6, 7
+    C_PAD, C_BOS, C_END, C_REDUCE, C_UNK, C_BYTE_END, C_LEMMA, C_FEATS, C_BYTE, C_FRAG, C_CTX, C_NEXT = range(12)
+    C_IM_BASE = 12
 
     def __init__(self, cfg: ActionSpaceConfig):
         self.cfg = cfg
@@ -137,6 +141,8 @@ class ActionLayout:
             return "UNK", 0
         if a == self.BYTE_END:
             return "BYTE_END", 0
+        if a == self.NEXT:
+            return "NEXT", 0
         if a < self.LEMMA_BASE:
             return "IM", a - self.IM_BASE + 1
         if a < self.FEATS_BASE:
@@ -153,7 +159,7 @@ class ActionLayout:
 
     _CLASS_OF_KIND = {
         "PAD": C_PAD, "BOS": C_BOS, "END": C_END, "REDUCE": C_REDUCE, "UNK": C_UNK, "BYTE_END": C_BYTE_END,
-        "LEMMA": C_LEMMA, "FEATS": C_FEATS, "BYTE": C_BYTE, "FRAG": C_FRAG, "CTX": C_CTX,
+        "LEMMA": C_LEMMA, "FEATS": C_FEATS, "BYTE": C_BYTE, "FRAG": C_FRAG, "CTX": C_CTX, "NEXT": C_NEXT,
     }
 
     def class_of(self, a: int) -> int:
@@ -173,7 +179,7 @@ class ActionLayout:
             return f"FEATS({lexicon.feats_string(arg)})"
         if kind == "BYTE":
             return f"BYTE({bytes([arg])!r})"
-        return kind if kind in ("PAD", "BOS", "END", "REDUCE", "UNK", "BYTE_END") else f"{kind}({arg})"
+        return kind if kind in ("PAD", "BOS", "END", "REDUCE", "UNK", "BYTE_END", "NEXT") else f"{kind}({arg})"
 
 
 # ==============================================================================
@@ -211,7 +217,9 @@ def build_class_valid_table(cfg: ActionSpaceConfig, layout: ActionLayout) -> tor
             table[s, L.C_FRAG] = can_push and cfg.n_closed_fragments > 0
             table[s, L.C_REDUCE] = depth >= 2
             table[s, L.C_CTX] = depth >= 1 and cfg.n_context_fragments > 0
-            table[s, L.C_END] = (depth == 1) if cfg.require_single_tree else (depth >= 1)
+            closes = (depth == 1) if cfg.require_single_tree else (depth >= 1)
+            table[s, L.C_END] = closes
+            table[s, L.C_NEXT] = closes
             if cfg.allow_internal_merge and depth >= 1:
                 for k in range(1, K + 1):
                     table[s, L.C_IM_BASE + k - 1] = k <= acc
@@ -239,6 +247,7 @@ class FragmentInventory:
         self._closed_ids = {f.dhash: i for i, f in enumerate(self.closed)}
         self._ctx_ids = {c.dhash: i for i, c in enumerate(self.contexts)}
         self.max_depth = max((f.depth for f in self.closed + self.contexts), default=0)
+        self._cover_cache: Dict[int, Optional[Tuple]] = {}   # node dhash → best_cover result
         for c in self.contexts:
             if c.n_holes != 1 or c.n_internal < 1:
                 raise ValueError("context fragments must have exactly one hole and one or more internal nodes")
@@ -285,26 +294,46 @@ class FragmentInventory:
     def context_id(self, so: SO) -> Optional[int]:
         return self._ctx_ids.get(so.dhash)
 
+    @staticmethod
+    def _hole_candidates(s: SO, path: Tuple[int, ...], budget: int) -> List[Tuple[int, ...]]:
+        """Paths u below `s` such that depth(s[u → □]) ≤ budget; exact, and for deep nodes it
+        visits only the deep branch, so covering a long sentence costs little."""
+        out: List[Tuple[int, ...]] = []
+        for idx in (0, 1):
+            c, other = s.child(idx), s.child(1 - idx)
+            if other.depth + 1 > budget:
+                continue
+            out.append(path + (idx,))
+            if not c.is_leaf:
+                out.extend(FragmentInventory._hole_candidates(c, path + (idx,), budget - 1))
+        return out
+
     def best_cover(self, node: SO) -> Optional[Tuple]:
         """("FRAG", f) if the node is a stored closed fragment; else the stored context covering
-        the most internal nodes as ("CTX", c, hole_path); else None. Deterministic."""
+        the most internal nodes as ("CTX", c, hole_path); else None. Deterministic; memoized by
+        decorated hash (identical nodes have identical covers)."""
         if node.is_leaf:
             return None
+        key = node.dhash
+        if key in self._cover_cache:
+            return self._cover_cache[key]
+        if len(self._cover_cache) > 2_000_000:
+            self._cover_cache.clear()
+        result = None
         if node.depth <= self.max_depth:
-            f = self._closed_ids.get(node.dhash)
+            f = self._closed_ids.get(key)
             if f is not None:
-                return ("FRAG", f)
-        if not self._ctx_ids:
-            return None
-        best = None
-        for path, _ in accessible_terms(node):
-            ctx = quotient_contraction(node, path)
-            if ctx.depth > self.max_depth:
-                continue
-            c = self._ctx_ids.get(ctx.dhash)
-            if c is not None and (best is None or ctx.n_internal > best[3]):
-                best = ("CTX", c, path, ctx.n_internal)
-        return best[:3] if best is not None else None
+                result = ("FRAG", f)
+        if result is None and self._ctx_ids:
+            best = None
+            for path in self._hole_candidates(node, (), self.max_depth):
+                ctx = quotient_contraction(node, path)
+                c = self._ctx_ids.get(ctx.dhash)
+                if c is not None and (best is None or ctx.n_internal > best[3]):
+                    best = ("CTX", c, path, ctx.n_internal)
+            result = best[:3] if best is not None else None
+        self._cover_cache[key] = result
+        return result
 
     def save(self, path: Union[str, Path]) -> None:
         with open(path, "w", encoding="utf-8") as fh:
@@ -335,7 +364,9 @@ class TransitionState:
     """Workspace-as-stack with externalization yields. Shared by linearization and generation.
 
     Yields are lists of leaf occurrence ids in surface order; `tokens` maps each id to
-    (lemma rank, feats rank, spelled bytes or None).
+    (lemma rank, feats rank, spelled bytes or None). NEXT moves the finished statement's
+    components into `statements` (one list per statement) and empties the stack; the last
+    statement stays on the stack when END arrives.
     """
 
     def __init__(self, cfg: ActionSpaceConfig, layout: ActionLayout, fragments: Optional[FragmentInventory] = None,
@@ -351,6 +382,8 @@ class TransitionState:
         self._valid = table.tolist()
         self.stack: List[SO] = []
         self.orders: List[List[int]] = []
+        self.statements: List[List[SO]] = []
+        self.statement_orders: List[List[List[int]]] = []
         self.tokens: Dict[int, Tuple[int, int, Optional[bytes]]] = {}
         self.mode = MODE_TREE
         self._pending: Optional[Tuple[Optional[int], Optional[bytes]]] = None
@@ -491,6 +524,12 @@ class TransitionState:
             X, oX = self.stack.pop(), self.orders.pop()
             template = self.fragments.contexts[arg]
             _, _, created = self._build(template, X, oX, chooser, after_structure, instance)
+        elif kind == "NEXT":
+            self.statements.append(list(self.stack))
+            self.statement_orders.append(list(self.orders))
+            self.stack.clear()
+            self.orders.clear()
+            self._after(after_structure, self.top)
         elif kind == "END":
             self.done = True
             self._after(after_structure, self.top)
@@ -566,6 +605,7 @@ class ActionSequence:
     n_inexpressible: int = 0
     n_spell_truncated: int = 0
     n_feats_overflow: int = 0
+    n_statements: int = 0
 
     def __len__(self) -> int:
         return len(self.actions)
@@ -584,9 +624,10 @@ def insertion_target(node: Node, max_insert_index: int) -> int:
     return i0 if i0 <= max_insert_index else -1
 
 
-def linearize(root: SO, cfg: ActionSpaceConfig, layout: ActionLayout, lexicon=None,
+def linearize(roots: Union[SO, Sequence[SO]], cfg: ActionSpaceConfig, layout: ActionLayout, lexicon=None,
               fragments: Optional[FragmentInventory] = None) -> ActionSequence:
-    """Deterministic derivation of one tree: head-first, largest stored fragment first."""
+    """Deterministic derivation of one tree, or of a story given as a sequence of trees
+    (statements separated by NEXT, the last closed by END): head-first, largest stored fragment first."""
     state = TransitionState(cfg, layout, fragments=fragments)
     seq = ActionSequence()
     pending: List[Tuple[int, int]] = []
@@ -650,8 +691,13 @@ def linearize(root: SO, cfg: ActionSpaceConfig, layout: ActionLayout, lexicon=No
         build(node.dep)
         emit(layout.REDUCE)
 
-    build(root)
-    emit(layout.END)
+    roots_list = [roots] if isinstance(roots, SO) else list(roots)
+    if not roots_list:
+        raise LinearizationError("nothing to linearize")
+    for i, root in enumerate(roots_list):
+        build(root)
+        emit(layout.NEXT if i < len(roots_list) - 1 else layout.END)
+    seq.n_statements = len(roots_list)
     return seq
 
 
@@ -662,6 +708,91 @@ def replay(actions: Sequence[int], cfg: ActionSpaceConfig, layout: ActionLayout,
     for a in actions:
         state.apply(a)
     return state
+
+
+def split_at_statements(seq: ActionSequence, max_len: int) -> Tuple[List[ActionSequence], int]:
+    """Cut a story sequence into pieces of at most `max_len` actions, only at statement
+    boundaries (after NEXT / END). Every piece starts in the fresh state (empty workspace), so it
+    trains and evaluates on its own; the discourse context before a cut is lost. A single statement
+    longer than `max_len` is dropped. Returns (pieces, number of dropped statements). Per-story
+    counters (n_nodes, residue counts) stay on the first piece."""
+    layout_end = {ActionLayout.NEXT, ActionLayout.END}
+    bounds: List[Tuple[int, int]] = []
+    start = 0
+    for i, a in enumerate(seq.actions):
+        if a in layout_end:
+            bounds.append((start, i + 1))
+            start = i + 1
+    pieces: List[ActionSequence] = []
+    dropped = 0
+    cur_start = cur_end = None
+    cur_n = 0
+
+    def flush() -> None:
+        if cur_start is None:
+            return
+        p = ActionSequence(actions=seq.actions[cur_start:cur_end], state_ids=seq.state_ids[cur_start:cur_end],
+                           ext=seq.ext[cur_start:cur_end], top=seq.top[cur_start:cur_end], n_statements=cur_n)
+        if not pieces:
+            p.n_nodes, p.n_inexpressible = seq.n_nodes, seq.n_inexpressible
+            p.n_spell_truncated, p.n_feats_overflow = seq.n_spell_truncated, seq.n_feats_overflow
+        pieces.append(p)
+
+    for s, e in bounds:
+        if e - s > max_len:
+            flush()
+            cur_start = cur_end = None
+            cur_n = 0
+            dropped += 1
+            continue
+        if cur_start is not None and e - cur_start > max_len:
+            flush()
+            cur_start = None
+        if cur_start is None:
+            cur_start, cur_n = s, 0
+        cur_end = e
+        cur_n += 1
+    flush()
+    return pieces, dropped
+
+
+def sequence_to_arrays(seq: ActionSequence, max_nodes_per_action: int) -> Dict[str, np.ndarray]:
+    """Compact φ-less storage of one sequence (what the trainer keeps for a whole corpus):
+    actions int32 [L], state_ids int16 [L], ext_targets int16 [L, J] (−1 = none or residue),
+    ext_head_len int16 [L, J]; all aligned to the ACTION index, shifted by `collate_arrays`."""
+    L, J = len(seq.actions), max_nodes_per_action
+    ext_t = np.full((L, J), -1, dtype=np.int16)
+    ext_l = np.zeros((L, J), dtype=np.int16)
+    for i, ext in enumerate(seq.ext):
+        for j, (tgt, hl) in enumerate(ext[:J]):
+            ext_t[i, j] = tgt
+            ext_l[i, j] = hl
+    return {"actions": np.asarray(seq.actions, dtype=np.int32), "state_ids": np.asarray(seq.state_ids, dtype=np.int16),
+            "ext_targets": ext_t, "ext_head_len": ext_l}
+
+
+def collate_arrays(items: Sequence[Dict[str, np.ndarray]], layout: ActionLayout) -> Dict[str, torch.Tensor]:
+    """Batch of `sequence_to_arrays` records → the same tensors as `collate` (without φ)."""
+    B = len(items)
+    T = max(int(it["actions"].shape[0]) for it in items)
+    J = int(items[0]["ext_targets"].shape[1])
+    x = torch.full((B, T), layout.PAD, dtype=torch.long)
+    y = torch.full((B, T), -100, dtype=torch.long)
+    state_ids = torch.zeros((B, T), dtype=torch.long)
+    ext_targets = torch.full((B, T, J), -100, dtype=torch.long)
+    ext_head_len = torch.zeros((B, T, J), dtype=torch.long)
+    for b, it in enumerate(items):
+        a = torch.from_numpy(it["actions"].astype(np.int64))
+        n = a.shape[0]
+        x[b, 0] = layout.BOS
+        x[b, 1:n] = a[:-1]
+        y[b, :n] = a
+        state_ids[b, :n] = torch.from_numpy(it["state_ids"].astype(np.int64))
+        if n > 1:
+            et = torch.from_numpy(it["ext_targets"][:n - 1].astype(np.int64))
+            ext_targets[b, 1:n] = torch.where(et >= 0, et, torch.full_like(et, -100))
+            ext_head_len[b, 1:n] = torch.from_numpy(it["ext_head_len"][:n - 1].astype(np.int64))
+    return {"x": x, "y": y, "state_ids": state_ids, "ext_targets": ext_targets, "ext_head_len": ext_head_len}
 
 
 def collate(seqs: Sequence[ActionSequence], cfg: ActionSpaceConfig, layout: ActionLayout,
