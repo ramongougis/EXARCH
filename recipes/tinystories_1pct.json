@@ -1,5 +1,5 @@
 {
-  "_comment": "Test recipe: 1% of TinyStories (21,197 stories) on a laptop GPU. Applied on top of config.json by train.py --override. Lemma/feature caps are further clamped to the counts seen in training.",
+  "_comment": "Test recipe: 1% of TinyStories (21,197 stories) on a laptop GPU; also used unchanged for the size-matched WikiText-103 slice (data/wikitext103: first 1,125 articles, same characters). Applied on top of config.json by train.py --override. Lemma/feature caps are further clamped to the counts seen in training.",
 
   "n_lemma_actions": 8192,
   "n_feats_actions": 256,

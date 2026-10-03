@@ -103,6 +103,68 @@ def parse_chunk(nlp, chunk, torch_mod):
         return parse_chunk(nlp, chunk[:mid], torch_mod) + parse_chunk(nlp, chunk[mid:], torch_mod)
 
 
+def parse_to_record(texts, ids, out_dir: Path, tag: str, bounds, cpu: bool = False, resume: bool = False,
+                    parse_texts=None) -> float:
+    """Parse documents with Stanza into <out_dir>/<tag>.conllu.zst (one '# newdoc id' block each) and write
+    <tag>.jsonl, the source of truth for char/byte counts, unless resuming. `bounds` lists the (start, end)
+    document ranges of each bulk_process call (RAM-bound). `parse_texts`, when given, is what the parser
+    reads instead of `texts` (e.g. paragraph breaks made explicit); MISC offsets then refer to it.
+    The caller must import torch before pyarrow (Windows: pyarrow first breaks c10.dll init).
+    Returns the parse wall time in seconds."""
+    import torch
+    import stanza
+    from core.corpus import open_text
+
+    parse_texts = texts if parse_texts is None else parse_texts
+    conllu_path = out_dir / f"{tag}.conllu.zst"
+    recovered, first = "", 0
+    if resume and conllu_path.exists():
+        recovered, last = recover_partial(conllu_path)
+        first = last + 1
+        print(f"resume: recovered {first} complete documents from {conllu_path.name}; continuing at document {first}")
+    else:
+        with open(out_dir / f"{tag}.jsonl", "w", encoding="utf-8") as fh:
+            for sid, t in zip(ids, texts):
+                fh.write(json.dumps({"id": sid, "text": t, "n_chars": len(t), "n_bytes": len(t.encode("utf-8"))}, ensure_ascii=False) + "\n")
+
+    use_gpu = torch.cuda.is_available() and not cpu
+    t0 = time.time()
+    nlp = stanza.Pipeline("en", processors=PROCESSORS, use_gpu=use_gpu, download_method=None, verbose=False)
+    print(f"stanza {stanza.__version__}, processors {PROCESSORS}, device {'cuda' if use_gpu else 'cpu'}, "
+          f"pipeline ready in {time.time() - t0:.1f}s")
+
+    n_sent = n_word = n_mwt = 0
+    t_parse = 0.0
+    with open_text(conllu_path, "w") as out:   # a single clean frame: recovered blocks first, then new ones
+        if recovered:
+            out.write(recovered)
+            out.flush()
+        for start, end in bounds:
+            start = max(start, first)
+            if start >= end:
+                continue
+            t1 = time.time()
+            docs = parse_chunk(nlp, parse_texts[start:end], torch)
+            t_parse += time.time() - t1
+            for sid, doc in zip(ids[start:end], docs):
+                n_sent += len(doc.sentences)
+                n_word += doc.num_words
+                n_mwt += doc.num_tokens - doc.num_words if doc.num_tokens > doc.num_words else 0
+                out.write(conllu_block(sid, doc))
+            out.flush()   # progress reaches the disk after every chunk, so a crash loses at most one chunk
+            rate = n_word / max(t_parse, 1e-9)
+            remaining = (len(texts) - end) / max(end - first, 1) * t_parse
+            print(f"  {end:>6}/{len(texts)} docs | {n_sent:>7} sentences | {n_word:>8} words | "
+                  f"{rate:,.0f} words/s | parse {t_parse:,.0f}s | eta {remaining:,.0f}s", flush=True)
+
+    size = conllu_path.stat().st_size
+    print(f"wrote {conllu_path} ({size / 1e6:.1f} MB zstd) and {tag}.jsonl")
+    print(f"summary: {len(texts)} documents ({first} recovered, {len(texts) - first} parsed now: {n_sent} sentences, {n_word} words, "
+          f"{n_mwt} multiword-token extra words); parse wall {t_parse:,.0f}s = {n_word / max(t_parse, 1e-9):,.0f} words/s, "
+          f"{(len(texts) - first) / max(t_parse, 1e-9):.1f} documents/s")
+    return t_parse
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--split", choices=("train", "valid"), required=True)
@@ -114,10 +176,8 @@ def main() -> None:
     ap.add_argument("--resume", action="store_true", help="recover complete stories from an existing (truncated) record and continue")
     args = ap.parse_args()
 
-    import torch               # torch must load before pyarrow on Windows: pyarrow first breaks c10.dll init
-    import stanza
+    import torch  # noqa: F401  must load before pyarrow on Windows (see parse_to_record)
     import pyarrow.parquet as pq
-    from core.corpus import open_text
 
     out_dir = ROOT / args.out
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -130,51 +190,8 @@ def main() -> None:
     print(f"{args.split}: {len(texts)} stories from {raw_path.name}; "
           f"{sum(len(t) for t in texts):,} chars, {sum(len(t.encode('utf-8')) for t in texts):,} bytes")
 
-    conllu_path = out_dir / f"{tag}.conllu.zst"
-    recovered, first = "", 0
-    if args.resume and conllu_path.exists():
-        recovered, last = recover_partial(conllu_path)
-        first = last + 1
-        print(f"resume: recovered {first} complete stories from {conllu_path.name}; continuing at story {first}")
-    else:
-        with open(out_dir / f"{tag}.jsonl", "w", encoding="utf-8") as fh:
-            for sid, t in zip(ids, texts):
-                fh.write(json.dumps({"id": sid, "text": t, "n_chars": len(t), "n_bytes": len(t.encode("utf-8"))}, ensure_ascii=False) + "\n")
-
-    use_gpu = torch.cuda.is_available() and not args.cpu
-    t0 = time.time()
-    nlp = stanza.Pipeline("en", processors=PROCESSORS, use_gpu=use_gpu, download_method=None, verbose=False)
-    print(f"stanza {stanza.__version__}, processors {PROCESSORS}, device {'cuda' if use_gpu else 'cpu'}, "
-          f"pipeline ready in {time.time() - t0:.1f}s")
-
-    n_sent = n_word = n_mwt = 0
-    t_parse = 0.0
-    with open_text(conllu_path, "w") as out:   # a single clean frame: recovered blocks first, then new ones
-        if recovered:
-            out.write(recovered)
-            out.flush()
-        for start in range(first, len(texts), args.chunk):
-            chunk = texts[start:start + args.chunk]
-            t1 = time.time()
-            docs = parse_chunk(nlp, chunk, torch)
-            t_parse += time.time() - t1
-            for sid, doc in zip(ids[start:start + len(chunk)], docs):
-                n_sent += len(doc.sentences)
-                n_word += doc.num_words
-                n_mwt += doc.num_tokens - doc.num_words if doc.num_tokens > doc.num_words else 0
-                out.write(conllu_block(sid, doc))
-            out.flush()   # progress reaches the disk after every chunk, so a crash loses at most one chunk
-            done = start + len(chunk)
-            rate = n_word / max(t_parse, 1e-9)
-            remaining = (len(texts) - done) / max(done - first, 1) * t_parse
-            print(f"  {done:>6}/{len(texts)} stories | {n_sent:>7} sentences | {n_word:>8} words | "
-                  f"{rate:,.0f} words/s | parse {t_parse:,.0f}s | eta {remaining:,.0f}s", flush=True)
-
-    size = conllu_path.stat().st_size
-    print(f"wrote {conllu_path} ({size / 1e6:.1f} MB zstd) and {tag}.jsonl")
-    print(f"summary: {len(texts)} stories ({first} recovered, {len(texts) - first} parsed now: {n_sent} sentences, {n_word} words, "
-          f"{n_mwt} multiword-token extra words); parse wall {t_parse:,.0f}s = {n_word / max(t_parse, 1e-9):,.0f} words/s, "
-          f"{(len(texts) - first) / max(t_parse, 1e-9):.1f} stories/s")
+    bounds = [(s, min(s + args.chunk, len(texts))) for s in range(0, len(texts), args.chunk)]
+    t_parse = parse_to_record(texts, ids, out_dir, tag, bounds, cpu=args.cpu, resume=args.resume)
     if args.pilot:
         full = args.n
         print(f"projection for {full} stories at this rate: {full / max(len(texts), 1) * t_parse / 60:.1f} min (estimate)")

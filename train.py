@@ -16,8 +16,10 @@
 # train.py — train and evaluate model E on a parsed story corpus
 #
 #   python train.py --data data/tinystories --override recipes/tinystories_1pct.json --run tinystories_1pct
+#   python train.py --data data/wikitext103 --override recipes/tinystories_1pct.json --run wt103_tsmatched
 #
-# Reads <data>/train.conllu.zst + train.jsonl and valid.conllu.zst + valid.jsonl (prepare_tinystories.py),
+# Reads <data>/train.conllu.zst + train.jsonl and valid.conllu.zst + valid.jsonl (prepare_tinystories.py,
+# prepare_wikitext.py; a story is one document, i.e. one article on WikiText-103),
 # builds the lexicon, realization table and fragment inventory from the training parses, linearizes
 # stories into action sequences (statements separated by NEXT), trains E, and reports:
 #   - held-out code length in bits/char of the ORIGINAL story text: derivation + externalization only.

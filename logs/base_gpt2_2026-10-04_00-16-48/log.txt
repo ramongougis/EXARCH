@@ -1,0 +1,29 @@
+EXARCH train_baseline.py | 2026-10-04T00:16:48 | run base_gpt2_2026-10-04_00-16-48
+args: {"data": "data/tinystories", "train_name": "train", "valid_name": "valid", "tokenizer": "gpt2", "match_stats": "logs/tinystories_1pct_planar_2026-10-03_23-50-46/stats.json", "match_params": null, "n_layer": 6, "n_head": 8, "block_size": 1024, "dropout": 0.1, "run": "base_gpt2", "epochs": 3.0, "batch_size": 2, "grad_accum": 6, "lr": 0.0006, "min_lr_ratio": 0.1, "warmup_frac": 0.1, "weight_decay": 0.1, "grad_clip": 1.0, "eval_every": 500, "eval_batch_size": 16, "seed": 1337, "device": "cuda"}
+tokenizer gpt2: vocab 50257, EOT 50256; train 21197 stories → 4,730,875 tokens; valid 2000 stories, 1,591,942 chars, 387,121 tokens (5s)
+matching E run tinystories_1pct_planar_2026-10-03_23-50-46: total 8,244,738, non-embedding 4,722,434 → target non-embedding 4,722,434
+baseline: 6L × 256 × 8h, block 1024; params total 17,849,856, non-embedding 4,721,920 (target 4,722,434, predicted 4,721,920)
+training: 1155 steps × 12,288 tokens (3.0 epochs), warmup 115, lr 0.0006 cosine → 6e-05
+step     0/1155 | loss 10.8962 | lr 5.22e-06 | 1s | eta 1,012s | peak 1.64G
+step    50/1155 | loss 7.6854 | lr 2.66e-04 | 17s | eta 366s | peak 1.78G
+step   100/1155 | loss 5.1666 | lr 5.27e-04 | 33s | eta 347s | peak 1.78G
+step   150/1155 | loss 4.0024 | lr 5.98e-04 | 50s | eta 330s | peak 1.78G
+step   200/1155 | loss 3.8949 | lr 5.91e-04 | 66s | eta 315s | peak 1.78G
+step   250/1155 | loss 4.0728 | lr 5.78e-04 | 83s | eta 300s | peak 1.78G
+step   300/1155 | loss 3.7531 | lr 5.59e-04 | 100s | eta 284s | peak 1.78G
+step   350/1155 | loss 3.7065 | lr 5.35e-04 | 117s | eta 268s | peak 1.78G
+step   400/1155 | loss 3.9178 | lr 5.06e-04 | 134s | eta 252s | peak 1.78G
+step   450/1155 | loss 3.5696 | lr 4.73e-04 | 151s | eta 236s | peak 1.78G
+step   500/1155 | loss 3.8121 | lr 4.37e-04 | 169s | eta 220s | peak 1.78G
+eval step 500 | valid nats/token 3.5224 | bits/char 1.2421 (bits/byte 1.2406) complete
+step   550/1155 | loss 3.0753 | lr 3.99e-04 | 300s | eta 329s | peak 8.23G
+step   600/1155 | loss 3.3182 | lr 3.58e-04 | 345s | eta 318s | peak 8.23G
+step   650/1155 | loss 3.1625 | lr 3.18e-04 | 390s | eta 302s | peak 8.23G
+step   700/1155 | loss 3.3313 | lr 2.77e-04 | 434s | eta 281s | peak 8.23G
+step   750/1155 | loss 2.8941 | lr 2.38e-04 | 479s | eta 258s | peak 8.23G
+step   800/1155 | loss 2.8461 | lr 2.01e-04 | 524s | eta 231s | peak 8.23G
+step   850/1155 | loss 2.9330 | lr 1.67e-04 | 569s | eta 203s | peak 8.23G
+step   900/1155 | loss 3.1071 | lr 1.36e-04 | 615s | eta 173s | peak 8.23G
+step   950/1155 | loss 3.2581 | lr 1.10e-04 | 708s | eta 152s | peak 8.23G
+step  1000/1155 | loss 3.0279 | lr 8.91e-05 | 941s | eta 145s | peak 8.23G
+eval step 1000 | valid nats/token 3.0842 | bits/char 1.0876 (bits/byte 1.0863) complete

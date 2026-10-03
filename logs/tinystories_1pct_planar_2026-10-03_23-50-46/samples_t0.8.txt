@@ -1,0 +1,184 @@
+generate.py --run logs/tinystories_1pct_planar_2026-10-03_23-50-46 --n 5 --trees --out logs/tinystories_1pct_planar_2026-10-03_23-50-46/samples_t0.8.txt
+run tinystories_1pct_planar_2026-10-03_23-50-46: 8,244,738 params, vocab 12735, 8971 lemmas, 2048 closed + 2048 context fragments
+
+=== sample 0 | 187 actions, 18 statements, ended=True, 97 fragment actions, 161 constituents, 1.5s
+  Once upon a time , there was a boy named Timmy .
+      {. {once {{, {upon {a time*}*}*} {{there be*}* {a {boy* {name* Timmy}}*}}*}*}*}
+  Timmy loved to play with his toys .
+      {{{love* {to {{with {toy* his}*} play*}*}}* Timmy}* .}
+  One day , his mommy said , " let 's go on a adventure .
+      {{{, {one day*}*} {{mommy* his} {{{{{we let*}* {go* {on {adventure* a}*}}}* "}* ,} say*}*}*}* .}
+  Sure , Timmy was hungry ! "
+      {" {! {{, sure*} {{be hungry*}* Timmy}*}*}*}
+  Mr. Timmy smiled replied and said " No , I want small !
+      {{{{Timmy smile*}* Mr.} reply*}* {and {{" {! {{no* ,} {{small want*}* I}*}*}*} say*}*}}
+  What are you doing , snow ?
+      {? {{what {be {do* you}*}*}* {, snow*}}*}
+  I 'm know I forget healthy . "
+      {" {. {I {{know* {{healthy forget*}* I}}* be}*}*}*}
+  Timmy split very high and set it away .
+      {{{{split* {very high*}}* Timmy}* {{away {it set*}*}* and}}* .}
+  Suddenly , Timmy saw a slide under house .
+      {{{{{see* {a slide*}}* Timmy}* {, suddenly*}}* {house* under}}* .}
+  He said , " for a it looked apple ! "
+      {he {{, {{{! {for {a {{it look*} apple*}*}*}*}* "}* "}*} say*}*}
+  Timmy was so excited that he did not forget her .
+      {. {{{{excited* so}* {that {he {do {her {not forget*}*}*}*}*}}* be}* Timmy}*}
+  It was a man where that he really wanted .
+      {{{{a {man* {where* {that {he {want* really}*}*}}}*}* be}* it}* .}
+  They came everywhere and could not eat presents .
+      {. {{{{present {not eat*}*}* could}* and} {{everywhere come*}* they}*}*}
+  Timmy was sad and he did not know what to do .
+      {{{{{{{what {to do*}*} {not know*}*}* do}* he}* and} {{sad* be}* Timmy}*}* .}
+  Timmy took his case .
+      {{Timmy {take* {case* his}}*}* .}
+  He wanted to try to help you make it back .
+      {{he {want* {to {{to {{help* you}* {{it make*}* back}}*} try*}*}}*}* .}
+  His dad kept walking , and Timmy was so proud of him .
+      {. {{{dad* his} {keep* walk}*}* {{{{{{so proud*}* be}* Timmy}* {he* of}}* and}* ,}}*}
+  And he vowed the blouse to be grateful .
+      {{{{to {grateful* be}*} {{vow* {the blouse*}}* he}*}* and}* .}
+
+=== sample 1 | 175 actions, 19 statements, ended=True, 91 fragment actions, 158 constituents, 1.2s
+  Once upon a time , there was a little girl named Lily .
+      {{once {{, {upon {a time*}*}*} {{a {little {girl* {name* Lily}}*}*} {there be*}*}*}*}* .}
+  One day , Lily went to the park with her mom .
+      {{{with {her mom*}*} {{{go* Lily}* {to {the park*}*}}* {, {one day*}*}}*}* .}
+  With a spider , she saw a big cage .
+      {. {{she {see* {{big cage*}* a}}*}* {, {{a spider*}* with}*}}*}
+  She thought it was very pretty and ran after it .
+      {. {{she {think* {{{very pretty*}* be}* it}}*}* {{run* {it* after}}* and}}*}
+  It was named !
+      {{it {name* be}*}* !}
+  Lily felt sad and did not know what to do .
+      {. {{{{{what {to do*}*} {not know*}*}* do}* and} {Lily {feel* sad}*}*}*}
+  She wanted Lily to someone to make friends .
+      {. {she {{want* Lily}* {{{to {friend make*}*} someone*}* to}}*}*}
+  Suddenly , she saw what happened , but she was curious .
+      {. {{, {but {she {be curious*}*}*}*} {{{see* {what* happen}}* she}* {, suddenly*}}*}*}
+  She told him that that princess was not important .
+      {. {she {{tell* he}* {that {{{not important*}* be}* {princess* that}}*}}*}*}
+  She continued to play .
+      {{she {{play* to} continue*}*}* .}
+  She told her mommy how to trade .
+      {{{{{trade* to} how*} {{mommy* her} tell*}*}* she}* .}
+  He was so happy !
+      {! {{{so happy*}* be}* he}*}
+  She took the tape , she said , " as Lily said . , picked it up . " !
+      {{{! {{{, {" {{. {{, {{{Lily say*}* .}* as}*} {{pick* it}* up}*}*}* "}*}*} say*}* she}*}* ,} {she {take* {the tape*}}*}*}
+  It hit me happy . "
+      {" {. {{{hit* I}* happy}* it}*}*}
+  Lily said , " Do not worry , her things .
+      {. {{say* {, {" {{, {thing* her}*} {{not worry*}* do}*}*}*}}* Lily}*}
+  I found great !
+      {! {I {find* great}*}*}
+  I will use my favorite tea with me . "
+      {" {{{I {will {{my {favorite tea*}*} use*}*}*}* {with I*}}* .}*}
+  Lily replied , " Yes , I 'm much better . "
+      {Lily {{" {. {, {" {{, yes*} {I {{much good*}* be}*}*}*}*}*}*} reply*}*}
+  Lily smiled Mommy .
+      {. {{Lily smile*} Mommy*}*}
+
+=== sample 2 | 135 actions, 13 statements, ended=True, 58 fragment actions, 98 constituents, 1.0s
+  Once upon a time , there were two friends , Joe to a house .
+      {. {{{{there be*}* {{to {house* a}*} {{friend* two}* {, Joe*}}*}}* {, {upon {a time*}*}*}}* once}*}
+  Jane was very excited to find each other .
+      {. {{Jane {{very excited*}* be}*}* {{find* {each* other}}* to}}*}
+  His sword was very dark and thin .
+      {{{thin* and} {{sword* his} {{very dark*}* be}*}*}* .}
+  Then , he saw a sprinkle in the cupboard .
+      {. {{{cupboard* the}* in} {{{{a sprinkle*} see*}* he}* {, then*}}*}*}
+  They were excited to find the violin .
+      {. {{{excited* be}* they}* {to {{the violin*} find*}*}}*}
+  The bear went and started jogging .
+      {{{{start* jog}* and} {go* {bear* the}}*}* .}
+  When he found it , he started as fast as he could .
+      {{{{start* {{as {he could*}*} {fast* as}*}}* he}* {, {when {he {find* it}*}*}*}}* .}
+  He could not believe the snack .
+      {. {{could {{the snack*} {believe* not}*}*}* he}*}
+  The boy was bringing out icy and never got up .
+      {. {{{boy* the} {{{bring* out}* icy}* be}*}* {{up {never get*}*}* and}}*}
+  When he got home , he brought him .
+      {{{, {{{home get*}* he}* when}*} {{he bring*}* he}*}* .}
+  Jack cooked his time .
+      {{Jack {{time* his} cook*}*}* .}
+  goodbye !
+      {goodbye* !}
+  Jack knew how he had tasted .
+      {{Jack {{{he {have taste*}*} how*} know*}*}* .}
+
+=== sample 3 | 205 actions, 18 statements, ended=True, 102 fragment actions, 173 constituents, 1.9s
+  Once upon a time , there were two friends and dad .
+      {{once {{, {upon {a time*}*}*} {{{dad* and} {friend* two}*} {there be*}*}*}*}* .}
+  Dad loved to playing fun , " can I play to the cake ? "
+      {{{, {" {" {? {{{play* I}* can}* {{the cake*}* to}}*}*}*}*} {love* {{fun play*}* to}}*}* dad}
+  Jack looked at every his friends , but people were playing with his toys .
+      {{{{Jack look*}* {{every {friend* his}*}* at}}* {, {but {person {{{with {toy* his}*} play*}* be}*}*}*}}* .}
+  He was always Timmy was very happy , so he had a lot of any things .
+      {. {{{{{{{very happy*}* be}* Timmy}* always}* be}* he}* {, {{he {have* {a {lot* {{any thing*}* of}}*}}*}* so}*}}*}
+  He asked his mom , " it is a to sleep ! "
+      {he {{{mom* his} ask*}* {" {{, {" {it {be {a* {to sleep*}}*}*}*}*}* !}*}}*}
+  He replied why he had been other things to enjoy people in TV .
+      {. {{{why {he {have {be {{{{person enjoy*}* {TV* in}}* to} {thing* other}*}*}*}*}*} reply*}* he}*}
+  So the man got on the swings ,
+      {, {{{{man* the} get*}* so}* {on {the swing*}*}}*}
+  Tim 's mom said , " where is swinging ? "
+      {{{'s Tim*} mom*} {{, {{" {? {where {be swing*}*}*}*}* "}*} say*}*}
+  All the one Timmy said .
+      {. {{all {one* the}*} {say* Timmy}*}*}
+  Mom followed him and asked what was wrong .
+      {. {{{{{be wrong*}* what} ask*}* and} {{he follow*}* mom}*}*}
+  Tommy said , " I just got your turn ! "
+      {Tommy {{, {" {" {! {I {{just get*}* {turn* your}}*}*}*}*}*} say*}*}
+  Soon , he walked up .
+      {{{, soon*} {{walk* up}* he}*}* .}
+  He was happy to see why he was helping asked his mom .
+      {{{{happy* {to {{{he {{{{mom* his} ask*} help*}* be}*}* why} see*}*}}* be}* he}* .}
+  He laughed and laughed at the next time adventures .
+      {. {{{laugh* he}* {laugh* and}}* {{{{next time*} adventure*}* the}* at}}*}
+  They played for hours .
+      {{{for hour*} {play* they}*}* .}
+  His mommy was so happy where he had known .
+      {{{{{so happy*}* {where* {{have know*}* he}}}* be}* {mommy* his}}* .}
+  They took it to his home .
+      {{{{take* it}* they}* {{home* his}* to}}* .}
+  He was a big smile on his face .
+      {{{{a {{big smile*}* {{face* his}* on}}*}* be}* he}* .}
+
+=== sample 4 | 165 actions, 18 statements, ended=True, 82 fragment actions, 134 constituents, 1.6s
+  Once upon a time , there was a boy named Timmy .
+      {. {once {{, {upon {a time*}*}*} {{there be*}* {a {boy* {name* Timmy}}*}}*}*}*}
+  Timmy liked to collect her mommy .
+      {{{Timmy {{to collect*} like*}*}* {mommy* her}}* .}
+  He would soar in the sky , and told a clouds to enjoy .
+      {. {{{{the sky*}* in} {{would soar*}* he}*}* {, {{{to enjoy*} {tell* {cloud* a}}*}* and}*}}*}
+  They searched on the bucket and splashed .
+      {{{splash* and} {{on {bucket* the}*} {search* they}*}*}* .}
+  Timmy was so excited because his mom had found it .
+      {. {Timmy {be {{{{mom* his} {have {it find*}*}*}* because} {excited* so}*}*}*}*}
+  He tried to pick it up , but it was so unexpected .
+      {{{, {but {{be {so unexpected*}*}* it}*}*} {he {try* {{up {it pick*}*}* to}}*}*}* .}
+  They went over to the park to a tried voice .
+      {{{to {a {voice* try}*}*} {{they {over go*}*}* {to {the park*}*}}*}* .}
+  After a while , the knob stopped !
+      {{{{the knob*} stop*}* {, {{a while*}* after}*}}* !}
+  " Who you do ?
+      {{{who* {you do*}}* ?}* "}
+  It is in one ! "
+      {" {! {{be {one* in}*}* it}*}*}
+  Timmy said .
+      {{say* Timmy}* .}
+  They got hard through the hands .
+      {{{through {hand* the}*} {they {get* hard}*}*}* .}
+  Then Timmy quickly watched him and held it away .
+      {{{then {{quickly {he watch*}*}* Timmy}*}* {{away {hold* it}*}* and}}* .}
+  They ran into some of Lily 's covered it and went on .
+      {{{{run* they}* {{some* {of {{Lily* 's} {it cover*}*}*}}* into}}* {{on go*}* and}}* .}
+  The family was so happy !
+      {! {{{so happy*}* be}* {family* the}}*}
+  Timmy thought it was big .
+      {{Timmy {think* {it {big* be}*}}*}* .}
+  Jack was happy !
+      {! {Jack {be happy*}*}*}
+  They hugged and had a fun day .
+      {. {{{{a {day* fun}*} have*}* and} {hug* they}*}*}
