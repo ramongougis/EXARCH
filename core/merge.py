@@ -13,7 +13,7 @@
 # limitations under the License.
 
 # EXARCH
-# merge.py — syntactic objects, workspaces, Merkle identity, Hopf coproduct, Merge
+# core/merge.py — syntactic objects, workspaces, Merkle identity, Hopf coproduct, Merge
 
 """Algebraic substrate of EXARCH (README §3.A–B, §4).
 

@@ -13,7 +13,7 @@
 # limitations under the License.
 
 # EXARCH
-# actions.py — derivations as action sequences: vocabulary, transition system, masks, fragments
+# core/actions.py — derivations as action sequences: vocabulary, transition system, masks, fragments
 
 """Linearization of Merge derivations (README §3.E).
 
@@ -28,7 +28,7 @@ Action classes (one softmax over all of them, valid-action masks keep outputs we
     FEATS(j)    finish the lexical item with feature bundle j → push leaf (SO_0)
     REDUCE      External Merge of the two topmost components; the lower one is the head
     IM(k)       Internal Merge on the top component with its k-th movable term
-                (canonical enumeration of merge.movable_terms: proper descendants of the
+                (canonical enumeration of core.merge.movable_terms: proper descendants of the
                 root's children; moving a root child is a content no-op), head = remainder
     FRAG(f)     push closed fragment f (a stored subtree T_v, left side of Δ)
     CTX(c)      wrap the top component in context c (a stored T/^c T_v, right side of Δ)
@@ -41,7 +41,7 @@ Externalization is a separate head on the same model (README §3.E): for every i
 node an action creates, an insertion index i ∈ [0, len(yield(head))] says where the
 dependent's yield goes into the head's yield. Nodes whose true surface order is not
 expressible that way are residue (counted, target −1). Fragment actions create several
-nodes at once; their decisions are taken in `merge.internal_postorder` order.
+nodes at once; their decisions are taken in `core.merge.internal_postorder` order.
 
 Masks are tensors: `class_of_action` [V] and `class_valid` [n_states, n_classes]; the
 per-token mask is one gather, no per-step Python (README §3.E).
@@ -57,11 +57,12 @@ from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Un
 
 import torch
 
-from merge import (
+from .merge import (
     SO, Leaf, Node, accessible_terms, internal_postorder, leaves, movable_terms, n_movable, pair_hash,
     positions, quotient_contraction, quotient_deletion, so_from_json, so_to_json, substitute,
     subtree_at,
 )
+from .phi import CompositionPlan
 
 MODE_TREE, MODE_FEATS, MODE_SPELL = 0, 1, 2
 
@@ -671,8 +672,6 @@ def collate(seqs: Sequence[ActionSequence], cfg: ActionSpaceConfig, layout: Acti
     each target, ext_targets/ext_head_len [B,T,J] aligned to the INPUT position holding the
     creating action, phi_top [B,T] row of the stack top after the input action (−1: none).
     """
-    from phi import CompositionPlan  # local import: phi is optional at import time
-
     B = len(seqs)
     T = max(len(s.actions) for s in seqs)
     J = cfg.max_nodes_per_action

@@ -22,12 +22,12 @@ Per statement, given discourse state D (Phase 4; here a conditioning tag slot):
     P(s | D) = P(derivation | D) · P(externalization | derivation, D) · P(residue | ...)
 
 * derivation       one causal transformer (nanoGPT layout) over the action sequence of
-                   `actions.py`, with valid-action masks applied to the logits so every
+                   `core/actions.py`, with valid-action masks applied to the logits so every
                    sample is a well-formed tree (or forest); masks are tensor gathers.
 * externalization  an insertion-index head on the same hidden states, one decision per
                    created internal node (fragments: several per step).
 * residue          not modeled here; it is the text-side receipt layer of Phase 0.
-* φ (optional)     the Merge combiner of `phi.py` feeds φ(stack top) back as a composition
+* φ (optional)     the Merge combiner of `core/phi.py` feeds φ(stack top) back as a composition
                    input and adds a bracketing margin loss. Removable by config
                    (`use_phi=false`), as README §3.F requires.
 
@@ -49,11 +49,11 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from actions import (
+from core.actions import (
     ActionLayout, ActionSpaceConfig, FragmentInventory, TransitionState, build_class_valid_table, n_states,
 )
-from merge import SO
-from phi import CompositionPlan, LexicalWavelets, MergeCombiner, bracketing_margin_loss, compose, compose_so, interior_fraction
+from core.merge import SO
+from core.phi import CompositionPlan, LexicalWavelets, MergeCombiner, bracketing_margin_loss, compose, compose_so, interior_fraction
 
 
 # ==============================================================================

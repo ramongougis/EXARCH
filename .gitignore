@@ -1,2 +1,113 @@
+# ================================
+# EXARCH GITIGNORE
+# Tracked: code, configs, plans, docs, assets, run logs.
+# Not tracked: corpora, parses, records, tree stores, indexes, caches, checkpoints.
+# Every untracked layer regenerates from the text + annotation records (README §1–2).
+# ================================
+
+# --- Python ---
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+*.egg-info/
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+ENV/
+
+# --- Data root: everything downloaded or generated goes under data/ ---
+# raw corpora (TinyStories, WikiText-103 raw, PG-19), CoNLL-U parses, zstd text record +
+# trained dictionaries, annotation columns, lexicon / realization tables, fragment
+# inventories, hash-consed DAGs, structural index, FM-index, action shards, φ caches, coded cache
+data/
+datasets/
+corpora/
+
+# --- Safety net: the same artefacts written outside data/ ---
+# parser output
+*.conllu
+*.conll
+# compressed records, dictionaries, corpus archives
+*.zst
+*.zstd
+*.gz
+*.tar
+*.zip
+*.7z
+*.xz
+*.bz2
+# arrays, shards and key-value stores (DAGs, postings, action shards, φ values)
+*.bin
+*.npy
+*.npz
+*.pkl
+*.pickle
+*.parquet
+*.arrow
+*.h5
+*.hdf5
+*.lmdb
+*.mdb
+*.sqlite
+*.sqlite3
+*.db
+*.jsonl
+*.sdsl
+# JSON stores written by Lexicon / RealizationTable / FragmentInventory .save()
+# (JSON can't be ignored wholesale: config.json is tracked)
+lexicon*.json
+realization*.json
+fragments*.json
+inventory*.json
+
+# --- Models and runs ---
+# logs/<run>/log.txt and logs/<run>/config.json stay tracked; checkpoints inside logs/
+# are caught by the extensions here
+checkpoints/
+out/
+out-*/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+runs/
+events.out.*
+wandb/
+*.log
+*.out
+*.err
+
+# --- Parser and hub caches ---
+stanza_resources/
+.cache/
+cache/
+hf_cache/
+
+# --- Claude (private plans live in .claude/plans) ---
+.claude/
+CLAUDE.md
+
+# --- Editors / OS ---
+.vscode/
+*.code-workspace
+.idea/
+*.iml
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# --- Security ---
+.env
+*.env
+.env.*
+secrets.json
+token.txt
+
+# --- Temporary ---
+tmp/
+temp/
+scratch/
+*.tmp
+*.temp

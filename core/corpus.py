@@ -13,7 +13,7 @@
 # limitations under the License.
 
 # EXARCH
-# corpus.py — CoNLL-U adapter, frozen lexicon (leaf rank table), realization lookup
+# core/corpus.py — CoNLL-U adapter, frozen lexicon (leaf rank table), realization lookup
 
 """Front-end adapter between persisted parse annotations and the Merge layer.
 
@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, Union
 
-from merge import SO, dependency_to_merge
+from .merge import SO, dependency_to_merge
 
 
 @dataclass

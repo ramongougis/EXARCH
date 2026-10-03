@@ -13,7 +13,7 @@
 # limitations under the License.
 
 # EXARCH
-# phi.py — lexical functions and the Merge combiner φ (README §3.F; speculative, removable)
+# core/phi.py — lexical functions and the Merge combiner φ (README §3.F; speculative, removable)
 
 """Lexical wavelets over SO_0 and the thermodynamic-semiring Merge combiner.
 
@@ -56,7 +56,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from merge import SO
+from .merge import SO
 
 INV_SQRT2 = 1.0 / math.sqrt(2.0)
 

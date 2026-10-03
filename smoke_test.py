@@ -27,17 +27,17 @@ from pathlib import Path
 
 import torch
 
-from merge import (
+from core.merge import (
     HOLE, Dag, Leaf, Node, Workspace, accessible_terms, bracket, coproduct, dependency_to_merge, hole_path,
     internal_merge, internal_postorder, leaves, merge, movable_terms, n_accessible, n_movable, pair_hash,
     quotient_contraction, quotient_deletion, so_from_json, so_to_json, substitute,
 )
-from corpus import Lexicon, RealizationTable, Sentence, Token, read_conllu, realize_tokens, sentence_to_trees
-from phi import (
-    CompositionPlan, LexicalWavelets, MergeCombiner, bracketing_margin_loss, compose, haar_analysis,
+from core.corpus import Lexicon, RealizationTable, Sentence, Token, read_conllu, realize_tokens, sentence_to_trees
+from core.phi import (
+    CompositionPlan, LexicalWavelets, MergeCombiner, bracketing_margin_loss, compose, compose_so, haar_analysis,
     haar_synthesis, interior_fraction, renyi2_add, scale_band_energy, shannon_add,
 )
-from actions import (
+from core.actions import (
     ActionLayout, ActionSpaceConfig, FragmentInventory, TransitionState, build_class_valid_table, collate,
     insertion_target, linearize, replay,
 )
@@ -281,7 +281,6 @@ def test_phi():
     table = compose(plan, lex, comb)
     assert table.shape[0] == plan.n_rows == 5 + 4 and len(plan.levels) == 3 and plan.rot_triples.shape[0] == 2
     # the batched table equals single-object recursion
-    from phi import compose_so
     v = compose_so(T, lex, comb, {}, 9, 4)
     assert (table[plan.rows[T.dhash]] - v).abs().max() < 1e-5
     loss, sep = bracketing_margin_loss(table, comb, plan.rot_triples, margin=0.1)
@@ -499,11 +498,12 @@ def test_model(sents, lex, trees, inv, acfg, layout, train: bool):
         out["loss"].backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
-        la = float(out["loss_action"])
+        m = {k: float(out[k].detach()) for k in ("loss_action", "loss_ext", "loss_phi", "phi_sep")}
+        la = m["loss_action"]
         first = la if first is None else first
         last = la
         if step % 40 == 0 or step == steps - 1:
-            print(f"      step {step:3d}  action {la:.3f}  ext {float(out['loss_ext']):.3f}  φ {float(out['loss_phi']):.3f}  sep {float(out['phi_sep']):.3f}")
+            print(f"      step {step:3d}  action {la:.3f}  ext {m['loss_ext']:.3f}  φ {m['loss_phi']:.3f}  sep {m['phi_sep']:.3f}")
     assert last < 0.5 * first, (first, last)
     chars = sum(len(s.text) for s in sents)
     nats = 0.0
