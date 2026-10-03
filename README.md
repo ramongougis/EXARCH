@@ -5,7 +5,6 @@
 <h3 align="center"><b>EXact Algebraic Retrieval and Composition over Hopf algebras</b></h3>
 
 <br>
-<br>
 
 # Components and Construction Plan
 
