@@ -203,37 +203,105 @@ def encode_state(cfg: ActionSpaceConfig, mode: int, depth: int, acc_top: int, sp
     return n_tree_states(cfg) + 1 + min(spell_len, cfg.max_spell_bytes)
 
 
-def build_class_valid_table(cfg: ActionSpaceConfig, layout: ActionLayout) -> torch.Tensor:
-    """[n_states, n_classes] bool: which action classes are valid in which state."""
+_VALID_ROWS_CACHE: Dict[tuple, List[List[bool]]] = {}
+
+
+def _valid_table_key(cfg: ActionSpaceConfig, layout: ActionLayout) -> tuple:
+    return (cfg.max_stack_depth, cfg.max_internal_merge_index, cfg.max_spell_bytes, cfg.allow_internal_merge,
+            cfg.require_single_tree, cfg.n_closed_fragments > 0, cfg.n_context_fragments > 0, layout.n_classes)
+
+
+def build_class_valid_rows(cfg: ActionSpaceConfig, layout: ActionLayout) -> List[List[bool]]:
+    """[n_states][n_classes] bool rows: which action classes are valid in which state. Cached per
+    action-space shape (the table was 74% of linearization time when rebuilt per story)."""
+    key = _valid_table_key(cfg, layout)
+    rows = _VALID_ROWS_CACHE.get(key)
+    if rows is not None:
+        return rows
     L = layout
-    table = torch.zeros(n_states(cfg), L.n_classes, dtype=torch.bool)
     K = cfg.max_internal_merge_index
+    rows = [[False] * L.n_classes for _ in range(n_states(cfg))]
     for depth in range(cfg.max_stack_depth + 1):
         for acc in range(K + 1):
-            s = encode_state(cfg, MODE_TREE, depth, acc, 0)
+            r = rows[encode_state(cfg, MODE_TREE, depth, acc, 0)]
             can_push = depth < cfg.max_stack_depth
-            table[s, L.C_LEMMA] = can_push
-            table[s, L.C_UNK] = can_push
-            table[s, L.C_FRAG] = can_push and cfg.n_closed_fragments > 0
-            table[s, L.C_REDUCE] = depth >= 2
-            table[s, L.C_CTX] = depth >= 1 and cfg.n_context_fragments > 0
+            r[L.C_LEMMA] = can_push
+            r[L.C_UNK] = can_push
+            r[L.C_FRAG] = can_push and cfg.n_closed_fragments > 0
+            r[L.C_REDUCE] = depth >= 2
+            r[L.C_CTX] = depth >= 1 and cfg.n_context_fragments > 0
             closes = (depth == 1) if cfg.require_single_tree else (depth >= 1)
-            table[s, L.C_END] = closes
-            table[s, L.C_NEXT] = closes
+            r[L.C_END] = closes
+            r[L.C_NEXT] = closes
             if cfg.allow_internal_merge and depth >= 1:
                 for k in range(1, K + 1):
-                    table[s, L.C_IM_BASE + k - 1] = k <= acc
-    table[encode_state(cfg, MODE_FEATS, 0, 0, 0), L.C_FEATS] = True
+                    r[L.C_IM_BASE + k - 1] = k <= acc
+    rows[encode_state(cfg, MODE_FEATS, 0, 0, 0)][L.C_FEATS] = True
     for ln in range(cfg.max_spell_bytes + 1):
-        s = encode_state(cfg, MODE_SPELL, 0, 0, ln)
-        table[s, L.C_BYTE] = ln < cfg.max_spell_bytes
-        table[s, L.C_BYTE_END] = ln >= 1
-    return table
+        r = rows[encode_state(cfg, MODE_SPELL, 0, 0, ln)]
+        r[L.C_BYTE] = ln < cfg.max_spell_bytes
+        r[L.C_BYTE_END] = ln >= 1
+    _VALID_ROWS_CACHE[key] = rows
+    return rows
+
+
+def build_class_valid_table(cfg: ActionSpaceConfig, layout: ActionLayout) -> torch.Tensor:
+    """[n_states, n_classes] bool tensor of `build_class_valid_rows` (a fresh tensor each call)."""
+    return torch.tensor(build_class_valid_rows(cfg, layout), dtype=torch.bool)
 
 
 # ==============================================================================
 # 3. FRAGMENT INVENTORY (capped DOP extraction; README §3.B)
 # ==============================================================================
+
+class _ExactCounter:
+    """Exact fragment counting: every distinct key keeps its count and one representative object."""
+
+    def __init__(self):
+        self.counts: Counter = Counter()
+        self.objs: Dict[int, SO] = {}
+
+    def add(self, key: int, so: SO, min_count: int) -> None:
+        self.counts[key] += 1
+        self.objs.setdefault(key, so)
+
+    def frequent(self, min_count: int):
+        return [(h, c) for h, c in self.counts.items() if c >= min_count]
+
+    def obj(self, key: int) -> SO:
+        return self.objs[key]
+
+
+class _SketchCounter:
+    """Two-row count-min sketch over 128-bit keys (rows indexed by disjoint bit ranges of the xxh3
+    hash); an object is kept only once its estimate reaches min_count. Deterministic."""
+
+    def __init__(self, bits: int):
+        self.bits = bits
+        self.mask = (1 << bits) - 1
+        self.rows = (np.zeros(1 << bits, dtype=np.uint32), np.zeros(1 << bits, dtype=np.uint32))
+        self.objs: Dict[int, SO] = {}
+
+    def _idx(self, key: int) -> Tuple[int, int]:
+        return key & self.mask, (key >> 64) & self.mask
+
+    def add(self, key: int, so: SO, min_count: int) -> None:
+        i, j = self._idx(key)
+        r0, r1 = self.rows
+        r0[i] += 1
+        r1[j] += 1
+        if key not in self.objs and min(int(r0[i]), int(r1[j])) >= min_count:
+            self.objs[key] = so
+
+    def estimate(self, key: int) -> int:
+        i, j = self._idx(key)
+        return min(int(self.rows[0][i]), int(self.rows[1][j]))
+
+    def frequent(self, min_count: int):
+        return [(h, self.estimate(h)) for h in self.objs]
+
+    def obj(self, key: int) -> SO:
+        return self.objs[key]
 
 class FragmentInventory:
     """Closed fragments (subtrees T_v) and one-hole contexts (T/^c T_v), keyed by decorated hash."""
@@ -260,32 +328,37 @@ class FragmentInventory:
 
     @classmethod
     def build(cls, trees: Iterable[SO], max_depth: int = 3, min_count: int = 5, max_closed: int = 8192,
-              max_contexts: int = 8192, max_internal: int = 8) -> "FragmentInventory":
-        closed_counts: Counter = Counter()
-        ctx_counts: Counter = Counter()
-        closed_obj: Dict[int, SO] = {}
-        ctx_obj: Dict[int, SO] = {}
+              max_contexts: int = 8192, max_internal: int = 8, sketch_bits: int = 0) -> "FragmentInventory":
+        """Capped DOP extraction: subtrees of depth ≤ max_depth and their one-hole contexts, seen at
+        least min_count times, most frequent first (ties by hash, so the result is reproducible).
+
+        sketch_bits = 0 counts exactly (one Python object per distinct key: fine for thousands of
+        sentences). sketch_bits = b counts in a two-row count-min sketch of 2^b buckets per row
+        (deterministic, 8·2^b bytes per fragment kind) and materializes a fragment only when its
+        estimated count reaches min_count, so memory is bounded by the number of frequent fragments;
+        reported counts are then sketch estimates (upper bounds).
+        """
+        counters = (_ExactCounter(), _ExactCounter()) if sketch_bits <= 0 else (_SketchCounter(sketch_bits), _SketchCounter(sketch_bits))
+        closed_c, ctx_c = counters
         for root in trees:
             for node in internal_postorder(root):
                 if node.depth > max_depth or node.n_internal > max_internal:
                     continue
-                closed_counts[node.dhash] += 1
-                closed_obj.setdefault(node.dhash, node)
+                closed_c.add(node.dhash, node, min_count)
                 for path, _ in accessible_terms(node):
                     ctx = quotient_contraction(node, path)
                     if 1 <= ctx.n_internal <= max_internal:
-                        ctx_counts[ctx.dhash] += 1
-                        ctx_obj.setdefault(ctx.dhash, ctx)
+                        ctx_c.add(ctx.dhash, ctx, min_count)
 
-        def select(counts: Counter, objs: Dict[int, SO], cap: int):
-            items = [(h, c) for h, c in counts.items() if c >= min_count]
+        def select(counter, cap: int):
+            items = [(h, c) for h, c in counter.frequent(min_count)]
             items.sort(key=lambda hc: (-hc[1], hc[0]))
             items = items[:cap]
             # strip occurrence indices so templates are pure content
-            return [so_from_json(so_to_json(objs[h])) for h, _ in items], [c for _, c in items]
+            return [so_from_json(so_to_json(counter.obj(h))) for h, _ in items], [c for _, c in items]
 
-        closed, cc = select(closed_counts, closed_obj, max_closed)
-        contexts, xc = select(ctx_counts, ctx_obj, max_contexts)
+        closed, cc = select(closed_c, max_closed)
+        contexts, xc = select(ctx_c, max_contexts)
         return cls(closed, contexts, cc, xc)
 
     def closed_id(self, so: SO) -> Optional[int]:
@@ -317,7 +390,7 @@ class FragmentInventory:
         key = node.dhash
         if key in self._cover_cache:
             return self._cover_cache[key]
-        if len(self._cover_cache) > 2_000_000:
+        if len(self._cover_cache) > 500_000:
             self._cover_cache.clear()
         result = None
         if node.depth <= self.max_depth:
@@ -378,8 +451,7 @@ class TransitionState:
         if fragments is not None:
             if len(fragments.closed) > cfg.n_closed_fragments or len(fragments.contexts) > cfg.n_context_fragments:
                 raise ValueError("fragment inventory exceeds the configured action space")
-        table = class_valid if class_valid is not None else build_class_valid_table(cfg, layout)
-        self._valid = table.tolist()
+        self._valid = class_valid.tolist() if class_valid is not None else build_class_valid_rows(cfg, layout)
         self.stack: List[SO] = []
         self.orders: List[List[int]] = []
         self.statements: List[List[SO]] = []

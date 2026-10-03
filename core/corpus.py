@@ -73,10 +73,11 @@ def open_text(path: Union[str, Path], mode: str = "r"):
     import zstandard  # Phase 0 storage dependency, only needed for compressed records
     if mode == "r":
         fh = open(p, "rb")
-        return io.TextIOWrapper(zstandard.ZstdDecompressor().stream_reader(fh), encoding="utf-8")
+        return io.TextIOWrapper(zstandard.ZstdDecompressor().stream_reader(fh, read_across_frames=True), encoding="utf-8")
     if mode == "w":
         fh = open(p, "wb")
-        return io.TextIOWrapper(zstandard.ZstdCompressor(level=9).stream_writer(fh), encoding="utf-8", write_through=True)
+        # newline="" keeps "\n" as written; the platform default would store CRLF on Windows
+        return io.TextIOWrapper(zstandard.ZstdCompressor(level=9).stream_writer(fh), encoding="utf-8", newline="", write_through=True)
     raise ValueError(mode)
 
 

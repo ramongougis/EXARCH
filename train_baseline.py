@@ -114,6 +114,8 @@ def evaluate(model, stories_tok, eot, block_size, device, use_amp, batch_size):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data/tinystories")
+    ap.add_argument("--train-name", default="train", help="basename of <data>/<name>.jsonl")
+    ap.add_argument("--valid-name", default="valid")
     ap.add_argument("--tokenizer", choices=("byte", "gpt2"), default="byte")
     ap.add_argument("--match-stats", default=None, help="stats.json of an E run to match parameters against")
     ap.add_argument("--match-params", type=int, default=None, help="explicit target parameter count")
@@ -148,8 +150,8 @@ def main() -> None:
     torch.manual_seed(args.seed)
 
     data_dir = ROOT / args.data
-    _, train_texts = load_texts(data_dir / "train.jsonl")
-    _, valid_texts = load_texts(data_dir / "valid.jsonl")
+    _, train_texts = load_texts(data_dir / f"{args.train_name}.jsonl")
+    _, valid_texts = load_texts(data_dir / f"{args.valid_name}.jsonl")
     encode, vocab_size, eot = make_tokenizer(args.tokenizer)
     t0 = time.time()
     train_tok = [encode(t) for t in train_texts]
@@ -224,7 +226,7 @@ def main() -> None:
         scaler.update()
         if step % 50 == 0 or step == total_steps - 1:
             el = time.time() - t_start
-            print(f"step {step:5d}/{total_steps} | loss {float(out['loss']):.4f} | lr {lr_at(step):.2e} | {el:,.0f}s | "
+            print(f"step {step:5d}/{total_steps} | loss {float(out['loss'].detach()):.4f} | lr {lr_at(step):.2e} | {el:,.0f}s | "
                   f"eta {el / (step + 1) * (total_steps - step - 1):,.0f}s", flush=True)
         if args.eval_every and step > 0 and step % args.eval_every == 0:
             report_eval(step)

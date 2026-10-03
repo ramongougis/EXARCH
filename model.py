@@ -164,8 +164,20 @@ class EXARCH(nn.Module):
             self.phi_proj = nn.Linear(cfg.phi_dim, C, bias=False)
         self.register_buffer("class_of_action", self.layout.class_of_action_tensor(), persistent=False)
         self.register_buffer("class_valid", build_class_valid_table(self.acfg, self.layout), persistent=False)
+        self.register_buffer("action_enabled", torch.ones(V, dtype=torch.bool), persistent=False)
         self.apply(init_gpt_weights)
         scale_residual_projections(self, cfg.n_layer)
+
+    def set_fragment_counts(self, n_closed: int, n_contexts: int) -> None:
+        """Disable FRAG/CTX action ids beyond the inventory actually in use, so a configured
+        action space larger than the inventory can never sample an empty slot."""
+        L = self.layout
+        if n_closed > self.acfg.n_closed_fragments or n_contexts > self.acfg.n_context_fragments:
+            raise ValueError("inventory larger than the configured action space")
+        en = torch.ones(L.vocab_size, dtype=torch.bool)
+        en[L.FRAG_BASE + n_closed:L.CTX_BASE] = False
+        en[L.CTX_BASE + n_contexts:L.vocab_size] = False
+        self.action_enabled.copy_(en.to(self.action_enabled.device))
 
     def num_params(self, non_embedding: bool = True) -> int:
         """Total parameters (tied action head counted once); non_embedding excludes the action
@@ -178,8 +190,8 @@ class EXARCH(nn.Module):
     # ---- masks ----------------------------------------------------------------------
 
     def valid_mask(self, state_ids: torch.Tensor) -> torch.Tensor:
-        """[..., V] bool from [...] state ids: two gathers, no Python per step."""
-        return self.class_valid[state_ids][..., self.class_of_action]
+        """[..., V] bool from [...] state ids: two gathers and one AND, no Python per step."""
+        return self.class_valid[state_ids][..., self.class_of_action] & self.action_enabled
 
     # ---- forward --------------------------------------------------------------------
 
@@ -309,7 +321,7 @@ class EXARCH(nn.Module):
 
         for _ in range(max_steps):
             logits = self.lm_head(h).float()
-            valid = self.class_valid[state.state_id()][self.class_of_action]
+            valid = self.class_valid[state.state_id()][self.class_of_action] & self.action_enabled
             logits = logits.masked_fill(~valid, float("-inf"))
             if novelty_penalty > 0 and known_hashes:
                 k = min(novelty_top_k, int(valid.sum()))

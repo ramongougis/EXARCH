@@ -232,6 +232,10 @@ def test_corpus():
         with open_text(p, "w") as fh:
             fh.write(two)
         assert [s.doc_id for s in read_conllu(p)] == ["story_a", "story_b"]
+        import zstandard
+        with open(p, "rb") as fh:
+            raw = zstandard.ZstdDecompressor().stream_reader(fh).read()
+        assert b"\r" not in raw and raw.decode("utf-8") == two      # LF on every platform, bytes exactly as written
     ok("CoNLL-U → lexicon → trees; lexicon save/load; realization lookup + sentence-initial rule; newdoc ids; .zst round trip")
 
 
@@ -385,6 +389,10 @@ def test_actions():
         inv2 = FragmentInventory.load(p)
         assert [f.dhash for f in inv2.closed] == [f.dhash for f in inv.closed]
         assert [c.dhash for c in inv2.contexts] == [c.dhash for c in inv.contexts]
+    # the count-min sketch selects the same inventory as exact counting when buckets are plentiful
+    inv_sk = FragmentInventory.build(trees, max_depth=2, min_count=3, max_closed=32, max_contexts=32, max_internal=8, sketch_bits=20)
+    assert [f.dhash for f in inv_sk.closed] == [f.dhash for f in inv.closed] and inv_sk.closed_counts == inv.closed_counts
+    assert [c.dhash for c in inv_sk.contexts] == [c.dhash for c in inv.contexts] and inv_sk.context_counts == inv.context_counts
     ok(f"fragments: {len(inv.closed)} closed + {len(inv.contexts)} contexts; FRAG used {used_frag}×, CTX {used_ctx}×; replay exact; save/load")
 
     # Internal Merge through the transition system
@@ -537,6 +545,17 @@ def test_model(sents, lex, trees, inv, acfg, layout, train: bool):
     g = model.generate(fragments=inv, lexicon=lex, max_steps=200, novelty_penalty=5.0, known_hashes=known, seed=7)
     assert all(c.n_holes == 0 for c in g.workspace)
     ok(f"untrained sampler: 3 seeds give well-formed workspaces ({n_ended} reached END within 200 steps); replay matches; novelty path runs")
+
+    # an action space larger than the inventory must never expose empty FRAG/CTX slots
+    model.set_fragment_counts(len(inv.closed) - 5, len(inv.contexts) - 3)
+    m = model.valid_mask(torch.tensor([encode_state(acfg, MODE_TREE, 1, 0, 0)]))[0]
+    L = model.layout
+    assert not m[L.FRAG_BASE + len(inv.closed) - 5:L.CTX_BASE].any() and m[L.FRAG_BASE] and not m[L.CTX_BASE + len(inv.contexts) - 3:].any() and m[L.CTX_BASE]
+    small_inv = FragmentInventory(inv.closed[:-5], inv.contexts[:-3])
+    for seed in range(2):
+        model.generate(fragments=small_inv, lexicon=lex, max_steps=150, seed=seed)       # would IndexError without the mask
+    model.set_fragment_counts(len(inv.closed), len(inv.contexts))
+    ok("disabled FRAG/CTX slots beyond the inventory are masked out of logits and sampling")
 
     if not train:
         return

@@ -169,7 +169,8 @@ def main() -> None:
     ap.add_argument("--weight-decay", type=float, default=0.1)
     ap.add_argument("--grad-clip", type=float, default=1.0)
     ap.add_argument("--eval-every", type=int, default=500)
-    ap.add_argument("--eval-batch-size", type=int, default=24)
+    ap.add_argument("--eval-batch-size", type=int, default=8)
+    ap.add_argument("--fragment-sketch-bits", type=int, default=23, help="count-min sketch size for fragment counting (0 = exact, memory-hungry on large corpora)")
     ap.add_argument("--samples", type=int, default=3)
     ap.add_argument("--seed", type=int, default=1337)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
@@ -221,10 +222,14 @@ def main() -> None:
     t0 = time.time()
     inventory = FragmentInventory.build(iter_trees(train_stories, lexicon), max_depth=cfg.fragment_max_depth,
                                         min_count=cfg.fragment_min_count, max_closed=cfg.n_closed_fragments,
-                                        max_contexts=cfg.n_context_fragments, max_internal=cfg.max_nodes_per_action)
+                                        max_contexts=cfg.n_context_fragments, max_internal=cfg.max_nodes_per_action,
+                                        sketch_bits=args.fragment_sketch_bits)
     print(f"fragments: {len(inventory.closed)} closed + {len(inventory.contexts)} contexts (depth ≤ {cfg.fragment_max_depth}, "
-          f"count ≥ {cfg.fragment_min_count}) in {time.time() - t0:.0f}s; most frequent closed: "
+          f"count ≥ {cfg.fragment_min_count}, {'count-min sketch 2×2^%d' % args.fragment_sketch_bits if args.fragment_sketch_bits else 'exact counts'}) "
+          f"in {time.time() - t0:.0f}s; most frequent closed: "
           + "; ".join(f"{bracket(f, lexicon.lemma_string)}×{c}" for f, c in zip(inventory.closed[:3], inventory.closed_counts[:3])))
+    # the action space holds exactly the fragments that exist (no empty FRAG/CTX slots)
+    cfg.n_closed_fragments, cfg.n_context_fragments = len(inventory.closed), len(inventory.contexts)
 
     # Phase 1 bookkeeping on a 2,000-story subset (kept small for RAM): dedup ratio + hash reproducibility
     subset = dict(list(train_stories.items())[:2000])
@@ -264,6 +269,7 @@ def main() -> None:
 
     # ---- model ------------------------------------------------------------------------------
     model = EXARCH(cfg).to(device)
+    model.set_fragment_counts(len(inventory.closed), len(inventory.contexts))
     params_total, params_body = model.num_params(False), model.num_params(True)
     print(f"model E: vocab {layout.vocab_size}, {cfg.n_layer}L × {cfg.n_embd} × {cfg.n_head}h, block {cfg.block_size}; "
           f"params total {params_total:,} (non-embedding {params_body:,})")
@@ -296,7 +302,7 @@ def main() -> None:
         bpc = bits_per_char(na + ne, valid_chars)
         print(f"eval step {step} | valid nats/action {na / max(1, ka):.4f} nats/ext {ne / max(1, ke):.4f} | "
               f"bits/char {bpc:.4f} (bits/byte {bits_per_char(na + ne, valid_bytes):.4f}) derivation+externalization, LOWER BOUND "
-              f"| + residue upper bound → {bpc + residue_bits_ub / valid_chars:.4f}", flush=True)
+              f"| plus residue upper bound = {bpc + residue_bits_ub / valid_chars:.4f}", flush=True)
         return na, ne, ka, ke, bpc
 
     rng = random.Random(args.seed)
@@ -324,8 +330,9 @@ def main() -> None:
         scaler.update()
         if step % 50 == 0 or step == total_steps - 1:
             el = time.time() - t_start
-            print(f"step {step:5d}/{total_steps} | loss {float(out['loss']):.4f} action {float(out['loss_action']):.4f} "
-                  f"ext {float(out['loss_ext']):.4f} | lr {lr_at(step):.2e} | {el:,.0f}s | eta {el / (step + 1) * (total_steps - step - 1):,.0f}s", flush=True)
+            m = {k: float(out[k].detach()) for k in ("loss", "loss_action", "loss_ext")}
+            print(f"step {step:5d}/{total_steps} | loss {m['loss']:.4f} action {m['loss_action']:.4f} "
+                  f"ext {m['loss_ext']:.4f} | lr {lr_at(step):.2e} | {el:,.0f}s | eta {el / (step + 1) * (total_steps - step - 1):,.0f}s", flush=True)
         if args.eval_every and step > 0 and step % args.eval_every == 0:
             report_eval(step)
 
