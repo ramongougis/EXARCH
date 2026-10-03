@@ -1,0 +1,543 @@
+# Copyright 2025-2026 Ramon Gougis
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at:
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# EXARCH
+# smoke_test.py — CPU checks for every component before anything touches a paid GPU
+#
+#   python smoke_test.py            all checks (~1–2 min on CPU; the last one trains a toy model)
+#   python smoke_test.py --quick    skip the toy training run
+
+import math
+import random
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import torch
+
+from merge import (
+    HOLE, Dag, Leaf, Node, Workspace, accessible_terms, bracket, coproduct, dependency_to_merge, hole_path,
+    internal_merge, internal_postorder, leaves, merge, movable_terms, n_accessible, n_movable, pair_hash,
+    quotient_contraction, quotient_deletion, so_from_json, so_to_json, substitute,
+)
+from corpus import Lexicon, RealizationTable, Sentence, Token, read_conllu, realize_tokens, sentence_to_trees
+from phi import (
+    CompositionPlan, LexicalWavelets, MergeCombiner, bracketing_margin_loss, compose, haar_analysis,
+    haar_synthesis, interior_fraction, renyi2_add, scale_band_energy, shannon_add,
+)
+from actions import (
+    ActionLayout, ActionSpaceConfig, FragmentInventory, TransitionState, build_class_valid_table, collate,
+    insertion_target, linearize, replay,
+)
+from model import EXARCH, EXARCHConfig, bits_per_char
+
+torch.set_num_threads(max(1, torch.get_num_threads()))
+
+
+def ok(msg: str) -> None:
+    print(f"  ok  {msg}")
+
+
+# ------------------------------------------------------------------------------
+# toy corpus: a tiny English generator with UD heads, so no parser is needed here
+# ------------------------------------------------------------------------------
+
+DETS = ["the", "a"]
+ADJS = ["big", "small", "old", "red"]
+NOUNS = ["dog", "cat", "bird", "fish", "girl", "boy"]
+VERBS = [("chased", "chase"), ("saw", "see"), ("liked", "like"), ("found", "find")]
+ADVS = ["quickly", "quietly"]
+RARE = ["zorbflax", "quimbleton", "ærøskøbing"]  # exercise UNK + UTF-8 spell-out
+
+
+def toy_sentence(rng: random.Random) -> Sentence:
+    toks = []
+
+    def add(form, lemma, upos, feats, head, deprel):
+        toks.append(Token(len(toks), form, lemma, upos, feats, head, deprel))
+        return len(toks) - 1
+
+    def np_(head_of, rel):
+        d = add(rng.choice(DETS), None, "DET", "Definite=Def|PronType=Art", None, "det")
+        a = add(rng.choice(ADJS), None, "ADJ", "Degree=Pos", None, "amod") if rng.random() < 0.5 else None
+        noun = rng.choice(NOUNS) if rng.random() > 0.08 else rng.choice(RARE)
+        n = add(noun, noun, "NOUN", "Number=Sing", head_of, rel)
+        toks[d].head, toks[d].lemma = n, toks[d].form
+        if a is not None:
+            toks[a].head, toks[a].lemma = n, toks[a].form
+        return n
+
+    subj = np_(None, "nsubj")
+    form, lemma = rng.choice(VERBS)
+    v = add(form, lemma, "VERB", "Mood=Ind|Tense=Past|VerbForm=Fin", -1, "root")
+    toks[subj].head = v
+    if rng.random() < 0.8:
+        np_(v, "obj")
+    if rng.random() < 0.5:
+        adv = rng.choice(ADVS)
+        add(adv, adv, "ADV", "_", v, "advmod")
+    add(".", ".", "PUNCT", "_", v, "punct")
+    s = Sentence(toks)
+    s.text = " ".join(t.form for t in toks)
+    return s
+
+
+def toy_corpus(n: int, seed: int = 0):
+    rng = random.Random(seed)
+    return [toy_sentence(rng) for _ in range(n)]
+
+
+# ------------------------------------------------------------------------------
+# 1. algebra
+# ------------------------------------------------------------------------------
+
+def test_algebra():
+    a, b, c, d = Leaf(1, 0), Leaf(2, 0), Leaf(3, 1), Leaf(4, 0)
+    # commutativity by content, head as side information
+    ab, ba = merge(a, b), merge(b, a)
+    assert ab.hash == ba.hash and ab.dhash != ba.dhash
+    assert ab.head is a and ba.head is b
+    assert merge(a, b).hash == merge(a, b).hash
+    # non-associativity: different bracketings → different content hashes
+    assert merge(merge(a, b), c).hash != merge(a, merge(b, c)).hash
+    assert merge(merge(a, b), c).hash == merge(c, merge(b, a)).hash
+    ok("content hash: commutative, bracketing-sensitive; dhash carries the head")
+
+    T = merge(merge(a, b), merge(c, d))          # {{a,b},{c,d}}
+    acc = accessible_terms(T)
+    assert len(acc) == n_accessible(T) == 2 * T.n_leaves - 2 == 6
+    # Δ^d: every quotient is a full binary tree with the complementary leaf count
+    for tv, q in coproduct(T, "deletion"):
+        assert q.n_leaves == T.n_leaves - tv.n_leaves and q.n_holes == 0
+        assert q.is_leaf or (q.left.n_leaves + q.right.n_leaves == q.n_leaves)
+    # Δ^c: one hole, and substitution inverts it
+    for tv, q in coproduct(T, "contraction"):
+        assert q.n_holes == 1
+        assert substitute(q, tv).dhash == T.dhash
+    prim = coproduct(T, "deletion", include_primitive=True)
+    assert prim[0] == (None, T) and prim[-1] == (T, None) and len(prim) == 8
+    ok("coproduct Δ^d / Δ^c: 2n−2 terms, deletion quotients full binary, contraction quotients invert by substitution")
+
+    # quotient of a leaf child of the root collapses the root (T/^d a = {c,d} when T = {a,{c,d}})
+    T2 = merge(a, merge(c, d))
+    path_a = [p for p, s in accessible_terms(T2) if s is a][0]
+    assert quotient_deletion(T2, path_a).dhash == merge(c, d).dhash
+    assert quotient_contraction(T2, path_a).n_holes == 1 and hole_path(quotient_contraction(T2, path_a)) == path_a
+    ok("deletion quotient contracts the dangling vertex; hole path recovered")
+
+    # Internal Merge keeps b0 and #Acc; External Merge: Δb0 = −1, Δ#Acc = +2 (MCB Prop. 2.17)
+    ws = Workspace([merge(merge(a, b), c), merge(c, d)])
+    em = ws.apply(("EM", 0, 1))
+    assert em.b0 == ws.b0 - 1 and em.n_acc == ws.n_acc + 2 and em.size == ws.size + 1
+    opts = ws.merge_options()
+    ims = [o for o in opts if o[0] == "IM"]
+    assert len([o for o in opts if o[0] == "EM"]) == 1 and len(ims) == 2     # a and b are movable; root children are not
+    im = ws.apply(ims[0])
+    assert im.b0 == ws.b0 and im.n_acc == ws.n_acc and im.size == ws.size
+    # moving a root child is the identity on content; moving a deeper term is not
+    pl = [p for p, s in accessible_terms(T) if s is T.left][0]
+    assert internal_merge(T, path=pl).hash == T.hash
+    assert len(movable_terms(T)) == n_movable(T) == 4
+    T3 = internal_merge(T, k=1)                   # k=1 = first grandchild in canonical pre-order
+    assert T3.n_leaves == 4 and T3.dep is T.left.left and T3.head.dhash == quotient_deletion(T, (0, 0)).dhash
+    assert T3.hash != T.hash and n_accessible(T3) == n_accessible(T)
+    pa = [p for p, s in accessible_terms(T) if s is a][0]
+    T5 = internal_merge(T, path=pa)               # raise a: {{b,{c,d}}, a} with head {b,{c,d}}
+    assert T5.dep is a and T5.head.dhash == merge(b, merge(c, d)).dhash
+    ok("workspace sizes: EM (−1, +2), IM (0, 0); internal_merge builds {T/^d T_v, T_v}")
+
+    # DAG dedup and JSON round trip
+    dag = Dag()
+    for _ in range(3):
+        dag.intern(merge(merge(a, b), merge(c, d)))
+    assert dag.n_distinct_internal == 3 and abs(dag.dedup_ratio - 3.0) < 1e-9
+    assert so_from_json(so_to_json(T)).dhash == T.dhash
+    ctx = quotient_contraction(T, acc[0][0])
+    assert so_from_json(so_to_json(ctx)).dhash == ctx.dhash
+    ok("hash-consed DAG dedup ratio and JSON round trip")
+
+    # dependency conversion: head-first slot frame
+    # "the big dog chased the cat quickly ."  heads (0-based): the→dog, big→dog, dog→chased, chased root, the→cat, cat→chased, quickly→chased, .→chased
+    heads = [2, 2, 3, -1, 5, 3, 3, 3]
+    rels = ["det", "amod", "nsubj", "root", "det", "obj", "advmod", "punct"]
+    lem = [10, 11, 12, 13, 10, 14, 15, 16]
+    fe = [0] * 8
+    roots = dependency_to_merge(heads, rels, lem, fe)
+    assert len(roots) == 1
+    r = roots[0]
+    # verb merges ADV first, then OBJ, then SUBJ, then PUNCT (outermost)
+    assert r.dep.lemma == 16                                   # punct outermost
+    assert r.head.dep.head.head.lemma == 12                    # subject NP {{dog big} the}: its head's head is the noun
+    assert r.head.head.dep.head.lemma == 14                    # object NP
+    assert r.head.head.head.dep.lemma == 15 and r.head.head.head.head.lemma == 13   # {chased quickly}
+    subj = r.head.dep
+    assert subj.head.head.lemma == 12 and subj.head.dep.lemma == 11 and subj.dep.lemma == 10  # {{dog big*} the}
+    assert [l.inst for l in leaves(r) if l.inst is not None] and sorted(l.inst for l in leaves(r)) == list(range(8))
+    assert dependency_to_merge(heads, rels, lem, fe)[0].dhash == r.dhash
+    ok("dependency → Merge: ADV < OBJ < SUBJ < PUNCT around the verb, ADJ < DET around the noun, deterministic")
+
+
+# ------------------------------------------------------------------------------
+# 2. corpus adapter
+# ------------------------------------------------------------------------------
+
+CONLLU = """# sent_id = 1
+# text = The dog barked .
+1\tThe\tthe\tDET\tDT\tDefinite=Def|PronType=Art\t2\tdet\t_\t_
+2\tdog\tdog\tNOUN\tNN\tNumber=Sing\t3\tnsubj\t_\t_
+3\tbarked\tbark\tVERB\tVBD\tMood=Ind|Tense=Past|VerbForm=Fin\t0\troot\t_\t_
+4\t.\t.\tPUNCT\t.\t_\t3\tpunct\t_\t_
+
+"""
+
+
+def test_corpus():
+    sents = list(read_conllu(CONLLU))
+    assert len(sents) == 1 and sents[0].sent_id == "1" and len(sents[0]) == 4
+    assert [t.head for t in sents[0].tokens] == [1, 2, -1, 2]
+    lex = Lexicon.build(sents)
+    assert lex.lemma_rank("<unk>") == 0 and lex.lemma_rank("nope") == 0 and lex.lemma_rank("dog") > 0
+    trees = sentence_to_trees(sents[0], lex)
+    assert len(trees) == 1 and trees[0].n_leaves == 4
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "lex.json"
+        lex.save(p)
+        lex2 = Lexicon.load(p)
+        assert lex2.lemmas == lex.lemmas and lex2.feats == lex.feats
+    tab = RealizationTable().build(sents)
+    assert tab.realize("bark", "Mood=Ind|Tense=Past|VerbForm=Fin") == "barked" and tab.coverage(sents) == 1.0
+    ok("CoNLL-U → lexicon → trees; lexicon save/load; realization lookup")
+
+
+# ------------------------------------------------------------------------------
+# 3. φ combiner
+# ------------------------------------------------------------------------------
+
+def test_phi():
+    torch.manual_seed(0)
+    x = torch.randn(4000, dtype=torch.float64) * 2
+    y = torch.randn(4000, dtype=torch.float64) * 2
+    beta = 1.3
+    # closed form vs brute-force minimization over p
+    p = torch.linspace(0, 1, 100001, dtype=torch.float64)
+    sub = slice(0, 64)
+    f = p[None] * x[sub, None] + (1 - p[None]) * y[sub, None] + (1 / beta) * torch.log(p[None] ** 2 + (1 - p[None]) ** 2)
+    brute = f.min(dim=1).values
+    closed = renyi2_add(x[sub], y[sub], beta)
+    assert (closed - brute).abs().max() < 1e-6, (closed - brute).abs().max()
+    ok("x ⊕_{Ry2,β} y closed form matches brute-force minimization (max err %.1e)" % (closed - brute).abs().max())
+    # exact commutativity, wall, tropical chamber
+    assert torch.equal(renyi2_add(x, y, beta), renyi2_add(y, x, beta))
+    wall = (x - y).abs() >= 2 / beta
+    assert torch.equal(renyi2_add(x, y, beta)[wall], torch.minimum(x, y)[wall])
+    assert (renyi2_add(x, y, beta) <= torch.minimum(x, y) + 1e-12).all()
+    ok("exact commutativity; min(x,y) beyond the wall |x−y| = 2/β")
+    # second-order expansion near d = 0
+    d = torch.tensor([0.05, 0.1, 0.2], dtype=torch.float64)
+    approx = -math.log(2) / beta - beta * d ** 2 / 16                  # x = −d/2, y = +d/2 → (x+y)/2 = 0
+    exact = renyi2_add(-d / 2, d / 2, beta)
+    resid = (exact - approx).abs()
+    assert resid[0] < 1e-6 and resid[1] / resid[0] < 20 and resid[2] / resid[1] < 20, resid
+    ok("expansion (x+y)/2 − ln2/β − β(x−y)²/16 holds to O(d⁴)")
+    # non-associativity (Rényi) vs associativity (Shannon)
+    a, b, c = (torch.randn(2000, dtype=torch.float64) for _ in range(3))
+    r1 = renyi2_add(renyi2_add(a, b, beta), c, beta)
+    r2 = renyi2_add(a, renyi2_add(b, c, beta), beta)
+    assert (r1 - r2).abs().max() > 1e-2
+    s1 = shannon_add(shannon_add(a, b, beta), c, beta)
+    s2 = shannon_add(a, shannon_add(b, c, beta), beta)
+    assert (s1 - s2).abs().max() < 1e-9
+    ok("Rényi-2 is non-associative (max |assoc defect| %.3f); Shannon is associative" % (r1 - r2).abs().max())
+    # gradients finite everywhere, including on and across the wall
+    xx = torch.tensor([0.0, 0.0, 0.0, 1.0], requires_grad=True)
+    yy = torch.tensor([0.0, 1.0, 2 / beta, 5.0], requires_grad=True)
+    renyi2_add(xx, yy, beta).sum().backward()
+    assert torch.isfinite(xx.grad).all() and torch.isfinite(yy.grad).all()
+    ok("finite gradients at d = 0, inside, on and beyond the wall")
+    # Haar transforms
+    coef = torch.randn(5, 64)
+    assert (haar_analysis(haar_synthesis(coef)) - coef).abs().max() < 1e-5
+    assert abs(haar_synthesis(coef).norm() - coef.norm()) < 1e-4
+    assert scale_band_energy(haar_synthesis(coef)).shape == (5, 7)
+    ok("Haar synthesis/analysis invert each other; orthonormal; 7 scale bands at D=64")
+    # modules + plan + margin loss
+    lex = LexicalWavelets(10, 4, 64)
+    comb = MergeCombiner("renyi2", 64, beta=1.0)
+    L = [Leaf(i, i % 4) for i in range(5)]
+    T = merge(merge(L[0], L[1]), merge(L[2], merge(L[3], L[4])))
+    plan = CompositionPlan.build([T, merge(L[0], L[1])], 9, 4)
+    table = compose(plan, lex, comb)
+    assert table.shape[0] == plan.n_rows == 5 + 4 and len(plan.levels) == 3 and plan.rot_triples.shape[0] == 2
+    # the batched table equals single-object recursion
+    from phi import compose_so
+    v = compose_so(T, lex, comb, {}, 9, 4)
+    assert (table[plan.rows[T.dhash]] - v).abs().max() < 1e-5
+    loss, sep = bracketing_margin_loss(table, comb, plan.rot_triples, margin=0.1)
+    loss.backward()
+    assert torch.isfinite(lex.lemma_coef.grad).all() and sep > 0
+    frac = interior_fraction(table[plan.levels[0][0]], table[plan.levels[0][1]], comb.beta)
+    ok(f"level-wise composition matches recursive φ; margin loss backprops; interior fraction {float(frac):.2f}")
+
+
+# ------------------------------------------------------------------------------
+# 4. transition system, masks, linearization, fragments, collate
+# ------------------------------------------------------------------------------
+
+def small_action_cfg(**kw) -> ActionSpaceConfig:
+    base = dict(n_lemma_actions=16, n_feats_actions=8, n_closed_fragments=32, n_context_fragments=32,
+                max_internal_merge_index=4, max_stack_depth=16, max_spell_bytes=12, allow_internal_merge=True,
+                require_single_tree=True, max_insert_index=8, max_nodes_per_action=8)
+    base.update(kw)
+    return ActionSpaceConfig(**base)
+
+
+def test_actions():
+    sents = toy_corpus(400, seed=1)
+    lex = Lexicon.build(sents)
+    trees = [t for s in sents for t in sentence_to_trees(s, lex)]
+    assert all(len(sentence_to_trees(s, lex)) == 1 for s in sents)
+    cfg = small_action_cfg()
+    layout = ActionLayout(cfg)
+    table = build_class_valid_table(cfg, layout)
+    assert table.shape == (len(table), layout.n_classes) and table.any(dim=1).all(), "every state must allow some action"
+    assert layout.vocab_size == 6 + 4 + 16 + 8 + 256 + 32 + 32
+    ok(f"layout V={layout.vocab_size}, {layout.n_classes} classes, {len(table)} states, no dead state")
+
+    # plain linearization (no fragments): replay reproduces the tree, states are consistent
+    n_inexp = n_nodes = n_trunc = n_unk_exact = 0
+    for root in trees[:200]:
+        seq = linearize(root, cfg, layout, lexicon=lex)
+        assert seq.actions[-1] == layout.END and len(seq.state_ids) == len(seq.actions) == len(seq.ext) == len(seq.top)
+        st = replay(seq.actions, cfg, layout, lexicon=lex)
+        assert st.done and len(st.stack) == 1
+        if seq.n_spell_truncated:
+            n_trunc += 1                      # a lemma longer than max_spell_bytes: residue by design
+        else:
+            assert st.stack[0].dhash == root.dhash, bracket(root)
+            n_unk_exact += int(layout.UNK_LEMMA in seq.actions)
+        n_inexp += seq.n_inexpressible
+        n_nodes += seq.n_nodes
+        assert linearize(root, cfg, layout, lexicon=lex).actions == seq.actions   # deterministic
+    assert n_inexp < n_nodes and n_unk_exact > 0 and n_trunc > 0
+    ok(f"linearize → replay round trip on 200 trees ({n_unk_exact} with exact UNK spell-out, {n_trunc} truncated = residue); "
+       f"inexpressible nodes {n_inexp}/{n_nodes}")
+
+    # surface order check: re-run the actions with corpus leaf ids and teacher insertion indices
+    checked = 0
+    for root in trees[:200]:
+        seq = linearize(root, cfg, layout, lexicon=lex)
+        if seq.n_inexpressible:
+            continue
+        st = TransitionState(cfg, layout)
+        pos_iter = iter(_leaves_in_action_order(root))
+        teacher = lambda j, node, head_len: insertion_target(node, cfg.max_insert_index)
+        for a in seq.actions:
+            if layout.kind(a)[0] == "FEATS":
+                lf = next(pos_iter)
+                st.apply(a, chooser=teacher, leaf_override=(lf.lemma, lf.feats, lf.inst))
+            else:
+                st.apply(a, chooser=teacher)
+        assert st.orders[0] == sorted(l.inst for l in leaves(root))
+        checked += 1
+    assert checked > 0
+    ok(f"teacher insertion indices rebuild the exact surface order on {checked} fully expressible trees")
+
+    # fragments: build, cover, linearize with FRAG/CTX, replay, save/load
+    inv = FragmentInventory.build(trees, max_depth=2, min_count=3, max_closed=32, max_contexts=32, max_internal=8)
+    assert len(inv.closed) > 0 and len(inv.contexts) > 0
+    used_frag = used_ctx = 0
+    for root in trees[:200]:
+        seq = linearize(root, cfg, layout, lexicon=lex, fragments=inv)
+        kinds = [layout.kind(a)[0] for a in seq.actions]
+        used_frag += kinds.count("FRAG")
+        used_ctx += kinds.count("CTX")
+        st = replay(seq.actions, cfg, layout, fragments=inv, lexicon=lex)
+        assert st.done and (seq.n_spell_truncated or st.stack[0].dhash == root.dhash)
+    assert used_frag > 0 and used_ctx > 0
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "frags.json"
+        inv.save(p)
+        inv2 = FragmentInventory.load(p)
+        assert [f.dhash for f in inv2.closed] == [f.dhash for f in inv.closed]
+        assert [c.dhash for c in inv2.contexts] == [c.dhash for c in inv.contexts]
+    ok(f"fragments: {len(inv.closed)} closed + {len(inv.contexts)} contexts; FRAG used {used_frag}×, CTX {used_ctx}×; replay exact; save/load")
+
+    # Internal Merge through the transition system
+    root = trees[0]
+    seq = linearize(root, cfg, layout, lexicon=lex)
+    st = replay(seq.actions[:-1], cfg, layout, lexicon=lex)       # everything but END
+    assert st.depth == 1 and st.is_valid(layout.im(1)) and st.acc_top == n_movable(root)
+    before = (st.depth, n_accessible(st.top))
+    path2, moved = movable_terms(st.top)[1]
+    expect_head = quotient_deletion(st.top, path2)
+    st.apply(layout.im(2), chooser=lambda j, node, hl: 0)
+    assert (st.depth, n_accessible(st.top)) == before
+    assert st.top.dep.dhash == moved.dhash and st.top.head.dhash == expect_head.dhash
+    assert sorted(st.orders[0]) == sorted(l.inst for l in leaves(root))
+    assert st.is_valid(layout.END)
+    ok("IM(k) via the transition system preserves b0 and #Acc; moved yield re-placed at index 0")
+
+    # masks vs transition validity agree on every reachable (state, class) pair we touched
+    seqs = [linearize(r, cfg, layout, lexicon=lex, fragments=inv) for r in trees[:64]]
+    for s in seqs:
+        st = TransitionState(cfg, layout, fragments=inv)
+        for a, sid in zip(s.actions, s.state_ids):
+            assert st.state_id() == sid and table[sid, layout.class_of(a)]
+            st.apply(a)
+    batch = collate(seqs, cfg, layout, build_phi=True)
+    assert batch["x"].shape == batch["y"].shape == batch["state_ids"].shape
+    assert (batch["x"][:, 0] == layout.BOS).all()
+    assert (batch["ext_targets"] >= 0).sum() > 0 and batch["phi_plan"].n_rows > 0
+    ok(f"collate: B={batch['x'].shape[0]}, T={batch['x'].shape[1]}, {int((batch['ext_targets'] >= 0).sum())} ext targets, φ plan rows {batch['phi_plan'].n_rows}")
+    return sents, lex, trees, inv, cfg, layout
+
+
+def _leaves_in_action_order(root):
+    """Leaves in the order the head-first linearizer emits them (head subtree first)."""
+    out = []
+
+    def rec(s):
+        if s.is_leaf:
+            out.append(s)
+            return
+        rec(s.head)
+        rec(s.dep)
+
+    rec(root)
+    return out
+
+
+# ------------------------------------------------------------------------------
+# 5. model: forward/backward, masking, generation, toy training
+# ------------------------------------------------------------------------------
+
+def model_cfg(acfg: ActionSpaceConfig, use_phi=True) -> EXARCHConfig:
+    return EXARCHConfig(
+        n_lemma_actions=acfg.n_lemma_actions, n_feats_actions=acfg.n_feats_actions,
+        n_closed_fragments=acfg.n_closed_fragments, n_context_fragments=acfg.n_context_fragments,
+        max_internal_merge_index=acfg.max_internal_merge_index, max_stack_depth=acfg.max_stack_depth,
+        max_spell_bytes=acfg.max_spell_bytes, allow_internal_merge=acfg.allow_internal_merge,
+        require_single_tree=acfg.require_single_tree, max_insert_index=acfg.max_insert_index,
+        max_nodes_per_action=acfg.max_nodes_per_action,
+        n_layer=2, n_head=2, n_embd=64, block_size=160, dropout=0.0, bias=False, n_cond_tags=0,
+        use_phi=use_phi, phi_dim=64, phi_combiner="renyi2", phi_beta=1.0, phi_margin=0.1, phi_margin_weight=0.1,
+    )
+
+
+def test_model(sents, lex, trees, inv, acfg, layout, train: bool):
+    torch.manual_seed(0)
+    cfg = model_cfg(acfg, use_phi=True)
+    model = EXARCH(cfg)
+    assert model.layout.vocab_size == layout.vocab_size
+    seqs = [linearize(r, acfg, layout, lexicon=lex, fragments=inv) for r in trees[:32]]
+    batch = collate(seqs, acfg, layout, build_phi=True)
+    out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"], batch["ext_head_len"],
+                phi_plan=batch["phi_plan"], phi_top=batch["phi_top"])
+    assert torch.isfinite(out["loss"]) and out["n_action_targets"] > 0 and out["n_ext_targets"] > 0
+    out["loss"].backward()
+    assert all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)
+    probs = torch.softmax(out["logits"].detach().float(), dim=-1)
+    mask = model.valid_mask(batch["state_ids"])
+    assert float((probs * ~mask).sum()) == 0.0
+    v = {k: float(out[k].detach()) for k in ("loss", "loss_action", "loss_ext", "loss_phi", "phi_interior")}
+    ok(f"forward/backward finite; {model.num_params()/1e6:.2f}M params; masked actions carry zero probability; "
+       f"loss {v['loss']:.3f} (action {v['loss_action']:.3f}, ext {v['loss_ext']:.3f}, φ {v['loss_phi']:.3f}, φ interior {v['phi_interior']:.2f})")
+
+    # config JSON round trip + the shipped config loads
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "c.json"
+        cfg.to_json(p)
+        assert EXARCHConfig.from_json(p) == cfg
+    shipped = EXARCHConfig.from_json(Path(__file__).with_name("config.json"))
+    assert shipped.n_embd == 768 and shipped.use_phi is False
+    ok("config JSON round trip; shipped config.json loads")
+
+    # generation from the untrained model: every prefix is well formed. A near-uniform policy
+    # rarely reaches END (valid only at depth 1) within the budget; termination is checked after training.
+    n_ended = 0
+    for seed in range(3):
+        g = model.generate(fragments=inv, lexicon=lex, max_steps=200, temperature=1.0, seed=seed)
+        assert all(c.n_holes == 0 for c in g.workspace) and len(g.yields) == len(g.workspace)
+        assert all(len(y) == c.n_leaves for y, c in zip(g.yields, g.workspace))
+        st = replay(g.actions, acfg, layout, fragments=inv, lexicon=lex)
+        assert [c.dhash for c in st.stack] == [c.dhash for c in g.workspace] and st.done == g.ended
+        n_ended += int(g.ended)
+    known = {t.hash for t in trees}
+    g = model.generate(fragments=inv, lexicon=lex, max_steps=200, novelty_penalty=5.0, known_hashes=known, seed=7)
+    assert all(c.n_holes == 0 for c in g.workspace)
+    ok(f"untrained sampler: 3 seeds give well-formed workspaces ({n_ended} reached END within 200 steps); replay matches; novelty path runs")
+
+    if not train:
+        return
+    # toy training: the loss must fall well below its starting value
+    torch.manual_seed(1)
+    model = EXARCH(cfg)
+    opt = torch.optim.AdamW(model.parameters(), lr=3e-3, weight_decay=0.0)
+    all_seqs = [linearize(r, acfg, layout, lexicon=lex, fragments=inv) for r in trees]
+    rng = random.Random(0)
+    t0 = time.time()
+    first = last = None
+    steps = 220
+    for step in range(steps):
+        bs = rng.sample(all_seqs, 16)
+        batch = collate(bs, acfg, layout, build_phi=True)
+        out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"], batch["ext_head_len"],
+                    phi_plan=batch["phi_plan"], phi_top=batch["phi_top"])
+        opt.zero_grad(set_to_none=True)
+        out["loss"].backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+        la = float(out["loss_action"])
+        first = la if first is None else first
+        last = la
+        if step % 40 == 0 or step == steps - 1:
+            print(f"      step {step:3d}  action {la:.3f}  ext {float(out['loss_ext']):.3f}  φ {float(out['loss_phi']):.3f}  sep {float(out['phi_sep']):.3f}")
+    assert last < 0.5 * first, (first, last)
+    chars = sum(len(s.text) for s in sents)
+    nats = 0.0
+    model.eval()
+    with torch.no_grad():
+        for i in range(0, len(all_seqs), 64):
+            batch = collate(all_seqs[i:i + 64], acfg, layout, build_phi=True)
+            out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"], batch["ext_head_len"],
+                        phi_plan=batch["phi_plan"], phi_top=batch["phi_top"])
+            nats += float(out["nats_action"] + out["nats_ext"])
+    ok(f"toy training: action loss {first:.3f} → {last:.3f} in {steps} steps ({time.time()-t0:.0f}s); "
+       f"train-set code length {bits_per_char(nats, chars):.3f} bits/char (derivation + externalization, toy corpus)")
+    tab = RealizationTable().build(sents)
+    n_end = 0
+    for seed in range(3):
+        g = model.generate(fragments=inv, lexicon=lex, max_steps=200, temperature=0.8, seed=seed)
+        n_end += int(g.ended)
+        if g.workspace:
+            words = realize_tokens(g.yields[0], lex, tab)
+            print(f"      sample {seed}: {' '.join(words)}    {bracket(g.workspace[0], lex.lemma_string)}    ended={g.ended}")
+    assert n_end >= 2, "the trained toy model should reach END"
+    ok(f"trained sampler: {n_end}/3 seeds end with a single tree")
+
+
+def main():
+    quick = "--quick" in sys.argv
+    print("EXARCH smoke test")
+    print("[1] algebra");           test_algebra()
+    print("[2] corpus adapter");    test_corpus()
+    print("[3] φ combiner");        test_phi()
+    print("[4] transition system"); env = test_actions()
+    print("[5] model");             test_model(*env, train=not quick)
+    print("all checks passed")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,38 @@
+{
+  "_comment": "EXARCH model E defaults (~Small, README §8). Recipes are JSON overrides applied on top of this file; runs never modify it.",
+
+  "n_lemma_actions": 32768,
+  "n_feats_actions": 1024,
+  "n_closed_fragments": 8192,
+  "n_context_fragments": 8192,
+  "max_internal_merge_index": 8,
+  "max_stack_depth": 64,
+  "max_spell_bytes": 32,
+  "allow_internal_merge": true,
+  "require_single_tree": true,
+
+  "max_insert_index": 32,
+  "max_nodes_per_action": 8,
+  "ext_loss_weight": 1.0,
+
+  "fragment_max_depth": 3,
+  "fragment_min_count": 5,
+
+  "n_layer": 12,
+  "n_head": 12,
+  "n_embd": 768,
+  "block_size": 512,
+  "dropout": 0.0,
+  "bias": false,
+  "n_cond_tags": 0,
+
+  "use_phi": false,
+  "phi_dim": 2048,
+  "phi_combiner": "renyi2",
+  "phi_beta": 1.0,
+  "phi_learn_beta": false,
+  "phi_init_std": 1.0,
+  "phi_margin": 0.1,
+  "phi_margin_weight": 0.1,
+  "phi_margin_max_triples": 1024
+}
