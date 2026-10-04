@@ -1,0 +1,190 @@
+generate.py --run logs/ts1pct_closed_fragments_only_2026-10-04_12-08-00 --n 5 --trees --out logs/ts1pct_closed_fragments_only_2026-10-04_12-08-00/samples_t0.8.txt
+run ts1pct_closed_fragments_only_2026-10-04_12-08-00: 7,720,450 params, vocab 10687, 8971 lemmas, 2048 closed + 0 context fragments
+
+=== sample 0 | 400 actions, 19 statements, ended=True, 20 fragment actions, 155 constituents, 3.3s
+  One day , a little boy named Tim went to the park .
+      {. {{{go* {{little {boy* {name* Tim}}*}* a}}* {to {the park*}*}}* {, {one day*}*}}*}
+  Tim loved to go to the store .
+      {{Tim {{to {{{store* the}* to} go*}*} love*}*}* .}
+  He found a big shop truck on the ground .
+      {{{he {find* {{{shop truck*}* big}* a}}*}* {{ground* the}* on}}* .}
+  Tim wanted to play his trade .
+      {{{want* {to {play* {trade* his}}*}}* Tim}* .}
+  Tim asked the dog was a new dog named Max .
+      {. {Tim {{{dog* the} {{a {new {dog* {Max name*}}*}*}* be}*} ask*}*}*}
+  Tim said , " Yes , I have not wait to .
+      {{{{, {" {{I {{to {not wait*}*} have*}*}* {, yes*}}*}*} say*}* Tim}* .}
+  I promise spot . "
+      {" {{I {spot promise*}*}* .}*}
+  They played in circles .
+      {{{circle* in} {play* they}*}* .}
+  Tim knew he wanted very much .
+      {{Tim {know* {he {want* {very much*}}*}}*}* .}
+  Tim said " you must play with him too , . "
+      {{" {{, {" {{{{play* must}* you}* {with he*}}* too}*}*}* .}*} {say* Tim}*}
+  As they went to the toy picnic .
+      {{{to {{picnic* toy}* the}*} {{they go*}* as}*}* .}
+  Tim said , " I love you .
+      {{{say* {, {" {{you love*}* I}*}*}}* Tim}* .}
+  I 'm okay . "
+      {" {{I {okay* be}*}* .}*}
+  Tim thought " I can you can play to play on the ground . " .
+      {{{{" {" {{I {can {{{play* can}* you}* {to {play* {{ground* the}* on}}*}}*}*}* .}*}*} think*}* Tim}* .}
+  Tim said , " let 's play a good game . " .
+      {{Tim {{" {{, {" {{we let*}* {play* {a {good game*}*}}}*}*}* .}*} say*}*}* .}
+  Tim and his friends played with Timmy .
+      {. {{{{{friend* his}* and} Tim*} play*}* {with Timmy*}}*}
+  They went back to their day together .
+      {. {{{to {their day*}*} {{back go*}* they}*}* together}*}
+  They had a lot of fun .
+      {{they {{a {lot* {fun* of}}*} have*}*}* .}
+  From that day on , Tim helped Tim become friends .
+      {{{, {{{on day*}* that}* from}*} {{{friend become*} {Tim help*}*}* Tim}*}* .}
+
+=== sample 1 | 357 actions, 17 statements, ended=True, 18 fragment actions, 139 constituents, 2.6s
+  Once upon a time , there was a little girl named Lily .
+      {{once {{, {upon {a time*}*}*} {{a {little {girl* {name* Lily}}*}*} {there be*}*}*}*}* .}
+  She loved to play outside with her friends .
+      {{she {love* {to {{with {her friend*}*} {play* outside}*}*}}*}* .}
+  One day , Lily went to the park to play .
+      {. {{play* to} {{{go* Lily}* {to {the park*}*}}* {, {one day*}*}}*}*}
+  One day , Lily decided to get tired .
+      {{{, {one day*}*} {Lily {decide* {to {get* tired}*}}*}*}* .}
+  Lily asked , " I will be sad ? "
+      {{{" {? {, {{{will {sad* be}*}* I}* "}*}*}*} ask*}* Lily}
+  Her mommy replied , " I stop .
+      {{{mommy* her} {{{" {I stop*}*}* ,} reply*}*}* .}
+  I can make it close . "
+      {" {. {I {can {{it make*}* close}*}*}*}*}
+  I want to learn , " Lily replied .
+      {{{" {, {I {want* {to learn*}}*}*}*} {Lily reply*}*}* .}
+  The bird thought I is silly .
+      {{{the bird*} {think* {I {silly* be}*}}*}* .}
+  Do you want my friend ? "
+      {" {? {{{{my friend*} want*}* you}* do}*}*}
+  When she saw the orange bird , so she walked back .
+      {. {{{{back walk*}* she}* so}* {, {{{see* {the {orange bird*}*}}* she}* when}*}}*}
+  I will help you get , " " Lily said .
+      {. {{Lily say*}* {" {" {{I {will {get {help* you}*}*}*}* ,}*}*}}*}
+  His mom smiled and said , " Thank you , Tom .
+      {{{{{, {" {{, Tom*} {thank* you}*}*}*} say*}* and} {{mom* his} smile*}*}* .}
+  Let 's play hide . "
+      {" {. {{we let*}* {hide play*}}*}*}
+  Lily felt happy happy .
+      {{Lily {feel* {happy* happy}}*}* .}
+  From that day on , Lily learned about they love friends whenever they want .
+      {{{Lily {learn* {about {{{want* they} whenever*} {they {friend love*}*}*}*}}*}* {, {{{on day*}* that}* from}*}}* .}
+  She would never play .
+      {{she {would {play* never}*}*}* .}
+
+=== sample 2 | 359 actions, 15 statements, ended=True, 19 fragment actions, 142 constituents, 2.6s
+  Once upon a time , there was a little girl named Lily .
+      {{once {{, {upon {a time*}*}*} {{a {little {girl* {name* Lily}}*}*} {there be*}*}*}*}* .}
+  She loved to play with her toy tie .
+      {. {she {love* {to {play* {with {her {tie* toy}*}*}}*}}*}*}
+  She loved to play outside with her friends .
+      {{she {love* {to {{with {her friend*}*} {play* outside}*}*}}*}* .}
+  One day , she asked the mommy , there .
+      {. {{{there {{, {mommy* the}*} ask*}*}* she}* {, {one day*}*}}*}
+  They said Yes .
+      {{they {yes say*}*}* .}
+  Another friend came to the store and asked her mom to help her make a big mess .
+      {. {{{{to {{her help*}* {{{mess* big}* a} make*}}*} {{her mom*} ask*}*}* and} {{{store* the}* to} {come* {friend* another}}*}*}*}
+  Lily said she had to go to the hospital .
+      {{Lily {say* {{have* {{{to {the hospital*}*} go*}* to}}* she}}*}* .}
+  Lily felt better and said that she needed to try her surprise too .
+      {{{{say* {{she {{{{{her surprise*} try*}* too}* to} need*}*}* that}}* and} {{feel* good}* Lily}*}* .}
+  Lily felt excited to learn .
+      {{Lily {feel* {excited* {to learn*}}}*}* .}
+  She said she could fix it and run around .
+      {{she {say* {{{around run*}* and} {{could {it fix*}*}* she}*}}*}* .}
+  Lily asked her what be and asked if she what her mom said .
+      {{{{{if {she {{say* {her mom*}} what*}*}*} ask*}* and} {Lily {{her ask*}* {be what*}}*}*}* .}
+  She said , " she mattered that it is was important to share you . "
+      {{say* {{" {" {{she {{that {it {{{{share* you}* to} {be important*}*}* be}*}*} matter*}*}* .}*}*}* ,}}* she}
+  So , Lily started to do clean .
+      {{{Lily {start* {to {do* clean}*}}*}* {, so*}}* .}
+  And from that day on , Lily made sure to have something .
+      {{{{Lily {make* {sure* {to {have* something}*}}}*}* {, {{{on day*}* that}* from}*}}* and}* .}
+  The end .
+      {{end* the}* .}
+
+=== sample 3 | 592 actions, 25 statements, ended=True, 44 fragment actions, 249 constituents, 4.4s
+  Once upon a time , there was a little girl named Lily .
+      {{once {{, {upon {a time*}*}*} {{a {little {girl* {name* Lily}}*}*} {there be*}*}*}*}* .}
+  She loved with her mom very much .
+      {. {{{{with {her mom*}*} love*}* {very much*}}* she}*}
+  She always wanted to go for beds , but her mom did not want to put them up .
+      {{{{{{go* {for bed*}}* to} {want* always}*}* she}* {{but {{her mom*} {do {{not want*}* {to {{put* they}* up}*}}*}*}*}* ,}}* .}
+  She ran to her mom and saw a little dog Max .
+      {{{{to {her mom*}*} {she run*}*}* {{see* {a {{Max dog*}* little}*}}* and}}* .}
+  Lily 's mom asked his mom that she told him to borrow me back .
+      {. {{mom* {Lily* 's}} {{{mom* his} ask*}* {that {she {{to {{borrow* I}* back}*} {tell* he}*}*}*}}*}*}
+  Her friend said , " Sure , I can help you . "
+      {{say* {{" {{{{, sure*} {{{help* you}* can}* I}*}* .}* "}*}* ,}}* {friend* her}}
+  Lily thought for a moment and said , " Do not worry , Lily .
+      {{{{for {a moment*}*} {Lily think*}*}* {{{, {{{, Lily*} {{not worry*}* do}*}* "}*} say*}* and}}* .}
+  You are very cute . "
+      {" {{{{very cute*}* be}* you}* .}*}
+  Lily said , " Okay , I loved that he felt sad .
+      {{{say* {{" {{I {{that {he {feel* sad}*}*} love*}*}* {, okay*}}*}* ,}}* Lily}* .}
+  They are both friends . "
+      {" {{{{both friend*}* be}* they}* .}*}
+  Lily said , " let me keep you dry .
+      {{Lily {{, {" {{{keep* you}* dry} {let* I}*}*}*} say*}*}* .}
+  But I want to play with a bow . "
+      {{{but {I {want* {to {play* {with {a bow*}*}}*}}*}*}* .}* "}
+  Lily said Lily have , " Oh , you go to play to the park feel better . "
+      {Lily {{" {. {{have* {, {" {{{go* {to {{play* {to {the park*}*}}* {good feel*}}*}}* you}* {, oh*}}*}*}}* Lily}*}*} say*}*}
+  She did not want to save Tom .
+      {. {{{{not want*}* {to {save* Tom}*}}* do}* she}*}
+  Lily said , " Do not worry , Lily .
+      {{Lily {{, {{{, Lily*} {{not worry*}* do}*}* "}*} say*}*}* .}
+  Thank you , I 'm different .
+      {. {{{I {be different*}*}* ,} {thank* you}*}*}
+  I want to play with me . "
+      {" {. {I {{to {play* {with I*}}*} want*}*}*}*}
+  Lily felt best friends .
+      {{Lily {feel* {friend* good}}*}* .}
+  She learned that she would pick up a new story , but sometimes she always made things happy .
+      {{she {learn* {{that {she {{{a {new story*}*} {pick* up}*}* would}*}*}* {, {but {sometimes {{happy {thing {make* always}*}*}* she}*}*}*}}}*}* .}
+  Lily felt better .
+      {. {{feel* good}* Lily}*}
+  Also her day , Lily , she remembered that she also had a problem .
+      {{{{{{her day*}* also}* {, Lily*}}* ,} {{{{she {{a problem*} {have* also}*}*}* that} remember*}* she}*}* .}
+  That was a good idea , " she said .
+      {{{she say*}* {" {, {{{a {good idea*}*}* be}* that}*}*}}* .}
+  I love you too , Lily .
+      {{{, Lily*} {I {{you love*}* too}*}*}* .}
+  We always be kind with me , Max . "
+      {" {. {{{we {{be kind*}* always}*}* {with I*}}* {Max* ,}}*}*}
+  After they saw something happy , they went to the store .
+      {{{{{store* the}* to} {they go*}*}* {, {{{see* {something* happy}}* they}* after}*}}* .}
+
+=== sample 4 | 298 actions, 13 statements, ended=True, 17 fragment actions, 118 constituents, 2.0s
+  Once upon a time there was a excited little girl .
+      {{once {{upon {a time*}*} {{a {{little girl*}* excited}*} {there be*}*}*}*}* .}
+  One day , her mum decided to press something .
+      {. {{{her mum*} {decide* {{something press*}* to}}*}* {, {one day*}*}}*}
+  She wanted to make her hands .
+      {. {she {want* {to {{hand* her} make*}*}}*}*}
+  Suddenly , she found a great thing , so she stuck it .
+      {{{, {{she {stick* it}*}* so}*} {{she {find* {a {thing* great}*}}*}* {, suddenly*}}*}* .}
+  It was a strange door .
+      {{it {{{strange door*}* a}* be}*}* .}
+  It was very tiny and she had made the wind .
+      {. {{it {{very tiny*}* be}*}* {{she {have {make* {wind* the}}*}*}* and}}*}
+  Then she filled the flower and made it all .
+      {. {{{make* {all it*}}* and} {{she {{the flower*} fill*}*}* then}*}*}
+  The little girl put her bracelet in her leg .
+      {{{{leg* her}* in} {{put* {her bracelet*}}* {{little girl*}* the}}*}* .}
+  She thanked the little girl and said it would have something shiny .
+      {{{{thank* {{little girl*}* the}}* she}* {{say* {{would {have* {something* shiny}}*}* it}}* and}}* .}
+  The little girl seemed everything and it made sure to keep her back .
+      {{{{{make* {sure* {{back {her keep*}*}* to}}}* it}* and} {{seem* everything}* {{little girl*}* the}}*}* .}
+  The little girl was so happy .
+      {{{{so happy*}* be}* {{little girl*}* the}}* .}
+  She the little girl started the time that would disappear to make to sure her .
+      {. {she {{{make* {to {sure* her}*}}* to} {{{{{that {would disappear*}*} time*}* the} start*}* {{little girl*}* the}}*}*}*}
+  The end .
+      {{end* the}* .}

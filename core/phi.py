@@ -52,6 +52,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -287,6 +288,72 @@ class CompositionPlan:
             triples.append((rows[n.dhash], rows[a.dhash], rows[w.left.dhash], rows[w.right.dhash]))
         rot = torch.tensor(triples, dtype=torch.long) if triples else torch.zeros((0, 4), dtype=torch.long)
         return CompositionPlan(leaf_lemma, leaf_feats, levels, rot, next_row, rows)
+
+
+class ConstituentTable:
+    """Corpus-wide hash-consed constituents as flat integer columns (README §3.B), so a trainer
+    keeps one int32 id per action instead of trees. Interning is by decorated hash, as in
+    `CompositionPlan.build`; `plan(ids)` builds the same plan (rows leaves first, then by height)
+    for the closure of the ids, without touching any tree object."""
+
+    def __init__(self):
+        self.index: Dict[int, int] = {}
+        self._cols: Tuple[List[int], ...] = ([], [], [], [], [])   # lemma, feats, left, right, height
+        self._frozen: Optional[Tuple[np.ndarray, ...]] = None
+
+    def __len__(self) -> int:
+        return len(self.index)
+
+    def intern(self, so: SO) -> int:
+        i = self.index.get(so.dhash)
+        if i is not None:
+            return i
+        if so.is_hole:
+            raise ValueError("holes cannot be composed; fill the context first")
+        row = (so.lemma, so.feats, -1, -1, 0) if so.is_leaf else (-1, -1, self.intern(so.left), self.intern(so.right), so.depth)
+        i = len(self.index)
+        for col, v in zip(self._cols, row):
+            col.append(v)
+        self.index[so.dhash] = i
+        self._frozen = None
+        return i
+
+    def plan(self, ids: np.ndarray, n_lemma_actions: int, n_feats_actions: int) -> Tuple[CompositionPlan, np.ndarray]:
+        """Plan of every constituent reachable from `ids` (−1 entries ignored), and the plan row
+        of each entry of `ids` (−1 where the id is −1)."""
+        if self._frozen is None:
+            lemma, feats, left, right, height = (np.asarray(c, dtype=np.int64) for c in self._cols)
+            # scratch columns reused across calls (reset after each), so a batch costs O(its closure)
+            self._frozen = (lemma, feats, left, right, height, np.zeros(len(lemma), dtype=bool), np.full(len(lemma), -1, dtype=np.int64))
+        lemma, feats, left, right, height, mark, local = self._frozen
+        frontier = np.unique(ids[ids >= 0])
+        while frontier.size:
+            mark[frontier] = True
+            inner = frontier[left[frontier] >= 0]
+            kids = np.unique(np.concatenate([left[inner], right[inner]]))
+            frontier = kids[~mark[kids]]
+        sel = np.flatnonzero(mark)
+        mark[sel] = False
+        sel = sel[np.argsort(height[sel], kind="stable")]
+        local[sel] = np.arange(sel.size)
+        n_leaf = int((height[sel] == 0).sum())
+        leaves, inner = sel[:n_leaf], sel[n_leaf:]
+        leaf_lemma = torch.from_numpy(np.minimum(lemma[leaves], n_lemma_actions))
+        leaf_feats = torch.from_numpy(np.where(feats[leaves] < n_feats_actions, feats[leaves], 0))
+        levels = [(torch.from_numpy(local[left[g]]), torch.from_numpy(local[right[g]]))
+                  for g in np.split(inner, np.flatnonzero(np.diff(height[inner])) + 1) if g.size]
+        # rotation triples v = {a, w}, w = {b, c} internal (right child preferred, as in CompositionPlan.build)
+        r_int = left[right[inner]] >= 0
+        l_int = left[left[inner]] >= 0
+        has = r_int | l_int
+        w = np.where(r_int, right[inner], left[inner])[has]
+        a = np.where(r_int, left[inner], right[inner])[has]
+        rot = (torch.from_numpy(np.stack([local[inner[has]], local[a], local[left[w]], local[right[w]]], axis=1))
+               if w.size else torch.zeros((0, 4), dtype=torch.long))
+        rows = np.full(ids.shape, -1, dtype=np.int64)
+        rows[ids >= 0] = local[ids[ids >= 0]]
+        local[sel] = -1
+        return CompositionPlan(leaf_lemma, leaf_feats, levels, rot, int(sel.size)), rows
 
 
 def compose(plan: CompositionPlan, lexical: LexicalWavelets, combiner: MergeCombiner) -> torch.Tensor:

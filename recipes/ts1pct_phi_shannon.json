@@ -1,0 +1,29 @@
+{
+  "_comment": "φ arm (README §3.F, Phase 3): tinystories_1pct without fragments (the best build after the fragment ablations, 2026-10-04) with use_phi on, associative control x ⊕_{Sh,β} y (log-sum-exp form; README's bracketing-blind arm). φ dim 256 (README suggests ~2048 at N≈50k lemmas; 256 keeps the added parameters at ~2.2M on an 8.2M model), β 1.0 fixed, margin 0.1 × weight 0.1. Compare against logs/ts1pct_no_fragments_* (same build without φ), the 'no composition input' arm.",
+
+  "n_lemma_actions": 8192,
+  "n_feats_actions": 256,
+  "n_closed_fragments": 0,
+  "n_context_fragments": 0,
+  "max_internal_merge_index": 8,
+  "max_stack_depth": 64,
+  "max_spell_bytes": 24,
+  "max_nodes_per_action": 8,
+  "fragment_max_depth": 3,
+  "fragment_min_count": 5,
+  "n_layer": 6,
+  "n_head": 8,
+  "n_embd": 256,
+  "block_size": 1024,
+  "dropout": 0.1,
+  "bias": false,
+
+  "use_phi": true,
+  "phi_dim": 256,
+  "phi_combiner": "shannon",
+  "phi_beta": 1.0,
+  "phi_learn_beta": false,
+  "phi_margin": 0.1,
+  "phi_margin_weight": 0.1,
+  "phi_shuffle_seed": -1
+}

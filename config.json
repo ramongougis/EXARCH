@@ -33,5 +33,6 @@
   "phi_init_std": 1.0,
   "phi_margin": 0.1,
   "phi_margin_weight": 0.1,
-  "phi_margin_max_triples": 1024
+  "phi_margin_max_triples": 1024,
+  "phi_shuffle_seed": -1
 }

@@ -28,11 +28,12 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, Union
+from typing import Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, Union
 
 from .merge import SO, dependency_to_merge
 
@@ -46,6 +47,7 @@ class Token:
     feats: str        # normalized "A=x|B=y" or "_"
     head: int         # 0-based head index, -1 for root
     deprel: str
+    space_after: Optional[str] = None   # MISC SpaceAfter / SpacesAfter; None = unspecified (one space)
 
 
 @dataclass
@@ -54,6 +56,8 @@ class Sentence:
     sent_id: str = ""
     text: str = ""
     doc_id: str = ""  # from "# newdoc id = ..." — the statement's document (story)
+    # multiword tokens: (first word idx, last word idx, surface, space_after) — "couldn't" = could + n't
+    mwt: List[Tuple[int, int, str, Optional[str]]] = field(default_factory=list)
 
     def __len__(self) -> int:
         return len(self.tokens)
@@ -82,11 +86,28 @@ def open_text(path: Union[str, Path], mode: str = "r"):
     raise ValueError(mode)
 
 
+_SPACE_ESCAPES = {"s": " ", "t": "\t", "n": "\n", "r": "\r", "p": "|", "\\": "\\"}
+
+
+def misc_space_after(misc: str) -> Optional[str]:
+    """Whitespace after a token per its CoNLL-U MISC field: SpaceAfter=No → "", SpacesAfter=... unescaped
+    (\\s \\t \\n \\r \\p \\\\), None when the field says nothing (one space by convention)."""
+    if not misc or misc == "_":
+        return None
+    for kv in misc.split("|"):
+        if kv == "SpaceAfter=No":
+            return ""
+        if kv.startswith("SpacesAfter="):
+            return sys.intern(re.sub(r"\\(.)", lambda m: _SPACE_ESCAPES.get(m.group(1), m.group(0)), kv.split("=", 1)[1]))
+    return None
+
+
 def read_conllu(source: Union[str, Path, Iterable[str]]) -> Iterator[Sentence]:
     """Parse CoNLL-U text/file/lines (plain or .zst) into Sentences, streaming.
 
-    Multiword-token ranges ("1-2") and empty nodes ("8.1") are skipped, so the
-    remaining ids are consecutive and basic-dependency heads stay valid.
+    Word lines become tokens with consecutive ids, so basic-dependency heads stay valid;
+    multiword-token ranges ("1-2") go to `Sentence.mwt` and empty nodes ("8.1") are skipped.
+    MISC spacing is kept per token and per range (the residue coder rebuilds the text from it).
     `# newdoc id = X` comments set `doc_id` on the sentences that follow.
     """
     if isinstance(source, (str, Path)) and Path(str(source)).exists():
@@ -117,7 +138,12 @@ def read_conllu(source: Union[str, Path, Iterable[str]]) -> Iterator[Sentence]:
         if len(cols) < 8:
             continue
         tid = cols[0]
-        if "-" in tid or "." in tid:
+        misc = cols[9] if len(cols) > 9 else "_"
+        if "." in tid:
+            continue
+        if "-" in tid:
+            a, b = tid.split("-")
+            sent.mwt.append((int(a) - 1, int(b) - 1, sys.intern(cols[1]), misc_space_after(misc)))
             continue
         head = int(cols[6]) if cols[6] not in ("_", "") else 0
         sent.tokens.append(Token(
@@ -129,9 +155,52 @@ def read_conllu(source: Union[str, Path, Iterable[str]]) -> Iterator[Sentence]:
             feats=sys.intern(normalize_feats(cols[5])),
             head=head - 1,
             deprel=sys.intern(cols[7]),
+            space_after=misc_space_after(misc),
         ))
     if sent.tokens:
         yield sent
+
+
+# ---- corpus surface formats --------------------------------------------------------------------
+# A corpus whose raw text is not what the parser should read (README §3.A item 5: WikiText-103's
+# " @-@ " artifacts) is parsed in a clean form; its surface function maps the text rebuilt from the
+# annotations back to the raw format deterministically, so the residue coder's receipts only pay
+# for the exceptions. A prepared dataset declares its surface in <data>/surface.json.
+
+_WT_NUMBER = re.compile(r"\d+(?:[.,]\d+)+")
+
+
+def wikitext_detokenize(row: str) -> str:
+    """One WikiText-103 row's content with its tokenization artifacts joined: " @-@ " → "-",
+    " @,@ " → ",", " @.@ " → "." (what the parser reads)."""
+    return row.replace(" @-@ ", "-").replace(" @,@ ", ",").replace(" @.@ ", ".")
+
+
+def wikitext_retokenize(text: str) -> str:
+    """Inverse of `wikitext_detokenize` for WikiText's rules: a hyphen between two non-space characters
+    becomes " @-@ "; then "," and "." inside purely numeric tokens become " @,@ " / " @.@ " (numbers with
+    letters attached, like "1.7m" or "1,000th", stay as they are)."""
+    text = re.sub(r"(?<=\S)-(?=\S)", " @-@ ", text)
+    return " ".join(t.replace(",", " @,@ ").replace(".", " @.@ ") if _WT_NUMBER.fullmatch(t) else t
+                    for t in text.split(" "))
+
+
+def wikitext_surface(parsed: str) -> str:
+    """Text the parser read (detokenized rows separated by blank lines) → WikiText-103 raw article:
+    each row framed as " " + content + " \\n" with its artifacts restored."""
+    return "".join(" " + wikitext_retokenize(p.strip()) + " \n" for p in parsed.split("\n\n") if p.strip())
+
+
+SURFACES: Dict[str, Callable[[str], str]] = {"wikitext": wikitext_surface}
+
+
+def load_surface(data_dir: Union[str, Path]) -> Optional[Callable[[str], str]]:
+    """The surface function a prepared dataset declares in surface.json, or None (text is parsed as is)."""
+    p = Path(data_dir) / "surface.json"
+    if not p.exists():
+        return None
+    with open(p, encoding="utf-8") as fh:
+        return SURFACES[json.load(fh)["surface"]]
 
 
 def group_by_document(sentences: Iterable[Sentence]) -> Dict[str, List[Sentence]]:

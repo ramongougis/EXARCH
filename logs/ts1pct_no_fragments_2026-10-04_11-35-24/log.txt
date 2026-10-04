@@ -1,0 +1,163 @@
+EXARCH train.py | 2026-10-04T11:35:24 | run ts1pct_no_fragments_2026-10-04_11-35-24
+args: {"data": "data/tinystories", "train_name": "train", "valid_name": "valid", "config": "config.json", "override": "recipes/ts1pct_no_fragments.json", "run": "ts1pct_no_fragments", "epochs": 3.0, "batch_size": 12, "grad_accum": 1, "lr": 0.0006, "min_lr_ratio": 0.1, "warmup_frac": 0.1, "weight_decay": 0.1, "grad_clip": 1.0, "eval_every": 500, "eval_batch_size": 8, "fragment_sketch_bits": 23, "samples": 3, "seed": 1337, "device": "cuda"}
+device: NVIDIA GeForce RTX 2060 with Max-Q Design 6.0 GiB; fp16 autocast
+loaded train: 21197 stories, 407493 sentences, 4453383 tokens; valid: 2000 stories, 30508 sentences, 365605 tokens (28s)
+lexicon: 8712 lemmas, 176 feature bundles from training; valid appended 259 lemmas and 1 bundles; action caps lemma=8192 feats=176
+fragments: 0 closed + 0 contexts (depth ≤ 3, count ≥ 5, count-min sketch 2×2^23) in 353s; most frequent closed: 
+dag (first 2000 stories): 359033 internal nodes → 248037 distinct (dedup ×1.45); 393732 leaves → 8328 distinct; hash reproducibility across two regenerations: identical
+  train: 2000/21197 stories linearized (32s)
+  train: 4000/21197 stories linearized (62s)
+  train: 6000/21197 stories linearized (91s)
+  train: 8000/21197 stories linearized (125s)
+  train: 10000/21197 stories linearized (160s)
+  train: 12000/21197 stories linearized (194s)
+  train: 14000/21197 stories linearized (229s)
+  train: 16000/21197 stories linearized (261s)
+  train: 18000/21197 stories linearized (295s)
+  train: 20000/21197 stories linearized (327s)
+  valid: 2000/2000 stories linearized (30s)
+linearized in 376s
+train: 21197 stories (0 failed), 407493 statements, 13364598 actions, 23444 pieces ≤ 1024; story length p50/p95/max = 540/1314/3171 actions; statements dropped (longer than block): 0; multi-root sentences: 0
+  leaves 4453383 (UNK spell-out 520 = 0.01%, truncated 0, feats overflow 0); internal nodes 4045890: inexpressible 4248 = 0.10%, covered by fragments 0 = 0.0% (0 FRAG + 0 CTX actions)
+  word order: 404393/407493 statements = 99.24% rebuilt exactly from one bit per vertex; 4041642 bits for the model to predict (41.8% dependent-after)
+valid: 2000 stories (0 failed), 30508 statements, 1101043 actions, 2059 pieces ≤ 1024; story length p50/p95/max = 516/811/2890 actions; statements dropped (longer than block): 0; multi-root sentences: 0
+  leaves 365605 (UNK spell-out 578 = 0.16%, truncated 0, feats overflow 1); internal nodes 335097: inexpressible 326 = 0.10%, covered by fragments 0 = 0.0% (0 FRAG + 0 CTX actions)
+  word order: 30273/30508 statements = 99.23% rebuilt exactly from one bit per vertex; 334771 bits for the model to predict (41.0% dependent-after)
+residue (valid, text side): 5797/365605 tokens = 1.59% miss the realization lookup (with sentence-initial capitalization applied); crude upper bound 8 bits/byte on their forms = 0.103 bits/char; inter-token spacing and sentence segmentation are not coded at all
+model E: vocab 8639, 6L × 256 × 8h, block 1024; params total 7,196,162 (non-embedding 4,722,434)
+training: 23444 pieces, 13,364,598 actions/epoch, batch 12×1 pieces, 1953 steps/epoch, 5859 steps total, warmup 585, lr 0.0006 → 6e-05 cosine
+step     0/5859 | loss 8.4121 action 7.6965 ext 0.7156 | lr 1.03e-06 | 2s | eta 10,538s | peak 2.23G
+step    50/5859 | loss 6.0817 action 5.4115 ext 0.6703 | lr 5.23e-05 | 11s | eta 1,237s | peak 2.31G
+step   100/5859 | loss 4.5219 action 3.8671 ext 0.6547 | lr 1.04e-04 | 19s | eta 1,068s | peak 2.31G
+step   150/5859 | loss 3.2515 action 2.6059 ext 0.6456 | lr 1.55e-04 | 28s | eta 1,042s | peak 2.31G
+step   200/5859 | loss 2.8733 action 2.2378 ext 0.6355 | lr 2.06e-04 | 36s | eta 1,005s | peak 2.31G
+step   250/5859 | loss 2.6755 action 2.0613 ext 0.6142 | lr 2.57e-04 | 43s | eta 951s | peak 2.31G
+step   300/5859 | loss 2.4825 action 1.9256 ext 0.5570 | lr 3.09e-04 | 50s | eta 923s | peak 2.31G
+step   350/5859 | loss 2.5056 action 1.9771 ext 0.5285 | lr 3.60e-04 | 58s | eta 905s | peak 2.31G
+step   400/5859 | loss 2.4131 action 1.9181 ext 0.4951 | lr 4.11e-04 | 66s | eta 894s | peak 2.31G
+step   450/5859 | loss 2.3474 action 1.9047 ext 0.4427 | lr 4.63e-04 | 74s | eta 892s | peak 2.31G
+step   500/5859 | loss 2.1859 action 1.8341 ext 0.3518 | lr 5.14e-04 | 83s | eta 888s | peak 2.31G
+eval step 500 | valid nats/action 1.8043 nats/ext 0.2705 | bits/char 1.8824 (bits/byte 1.8801) derivation+externalization, LOWER BOUND | plus residue upper bound = 1.9850
+step   550/5859 | loss 2.0904 action 1.8010 ext 0.2895 | lr 5.65e-04 | 97s | eta 935s | peak 2.31G
+step   600/5859 | loss 1.9363 action 1.6872 ext 0.2491 | lr 6.00e-04 | 105s | eta 923s | peak 2.31G
+step   650/5859 | loss 1.7809 action 1.5904 ext 0.1905 | lr 6.00e-04 | 114s | eta 912s | peak 2.31G
+step   700/5859 | loss 1.7869 action 1.6161 ext 0.1708 | lr 5.99e-04 | 123s | eta 903s | peak 2.31G
+step   750/5859 | loss 1.7509 action 1.5899 ext 0.1611 | lr 5.99e-04 | 131s | eta 892s | peak 2.31G
+step   800/5859 | loss 1.7082 action 1.5637 ext 0.1445 | lr 5.98e-04 | 139s | eta 875s | peak 2.31G
+step   850/5859 | loss 1.6901 action 1.5451 ext 0.1450 | lr 5.97e-04 | 146s | eta 862s | peak 2.31G
+step   900/5859 | loss 1.6242 action 1.4865 ext 0.1377 | lr 5.95e-04 | 155s | eta 854s | peak 2.31G
+step   950/5859 | loss 1.6012 action 1.4922 ext 0.1089 | lr 5.94e-04 | 163s | eta 844s | peak 2.31G
+step  1000/5859 | loss 1.5662 action 1.4470 ext 0.1191 | lr 5.92e-04 | 172s | eta 835s | peak 2.31G
+eval step 1000 | valid nats/action 1.4134 nats/ext 0.0829 | bits/char 1.4354 (bits/byte 1.4336) derivation+externalization, LOWER BOUND | plus residue upper bound = 1.5380
+step  1050/5859 | loss 1.5124 action 1.4137 ext 0.0987 | lr 5.90e-04 | 191s | eta 872s | peak 2.31G
+step  1100/5859 | loss 1.4951 action 1.3953 ext 0.0998 | lr 5.87e-04 | 199s | eta 860s | peak 2.31G
+step  1150/5859 | loss 1.4714 action 1.4133 ext 0.0580 | lr 5.85e-04 | 208s | eta 849s | peak 2.31G
+step  1200/5859 | loss 1.4645 action 1.3882 ext 0.0762 | lr 5.82e-04 | 218s | eta 844s | peak 2.31G
+step  1250/5859 | loss 1.3933 action 1.3214 ext 0.0719 | lr 5.79e-04 | 226s | eta 833s | peak 2.31G
+step  1300/5859 | loss 1.4348 action 1.3523 ext 0.0824 | lr 5.76e-04 | 235s | eta 824s | peak 2.31G
+step  1350/5859 | loss 1.3015 action 1.2360 ext 0.0655 | lr 5.72e-04 | 245s | eta 818s | peak 2.31G
+step  1400/5859 | loss 1.2867 action 1.2187 ext 0.0680 | lr 5.69e-04 | 254s | eta 807s | peak 2.31G
+step  1450/5859 | loss 1.3032 action 1.2460 ext 0.0572 | lr 5.65e-04 | 264s | eta 803s | peak 2.31G
+step  1500/5859 | loss 1.3488 action 1.2816 ext 0.0672 | lr 5.61e-04 | 273s | eta 794s | peak 2.31G
+eval step 1500 | valid nats/action 1.2673 nats/ext 0.0525 | bits/char 1.2805 (bits/byte 1.2789) derivation+externalization, LOWER BOUND | plus residue upper bound = 1.3831
+step  1550/5859 | loss 1.2707 action 1.2065 ext 0.0643 | lr 5.57e-04 | 287s | eta 797s | peak 2.31G
+step  1600/5859 | loss 1.3238 action 1.2633 ext 0.0605 | lr 5.52e-04 | 295s | eta 784s | peak 2.31G
+step  1650/5859 | loss 1.2586 action 1.1932 ext 0.0653 | lr 5.47e-04 | 303s | eta 773s | peak 2.31G
+step  1700/5859 | loss 1.2991 action 1.2537 ext 0.0454 | lr 5.43e-04 | 312s | eta 762s | peak 2.31G
+step  1750/5859 | loss 1.2912 action 1.2498 ext 0.0415 | lr 5.38e-04 | 321s | eta 752s | peak 2.31G
+step  1800/5859 | loss 1.3136 action 1.2350 ext 0.0785 | lr 5.32e-04 | 328s | eta 740s | peak 2.31G
+step  1850/5859 | loss 1.2387 action 1.1761 ext 0.0626 | lr 5.27e-04 | 337s | eta 729s | peak 2.31G
+step  1900/5859 | loss 1.3298 action 1.2735 ext 0.0563 | lr 5.21e-04 | 345s | eta 719s | peak 2.31G
+step  1950/5859 | loss 1.2052 action 1.1530 ext 0.0522 | lr 5.16e-04 | 353s | eta 707s | peak 2.31G
+step  2000/5859 | loss 1.2206 action 1.1592 ext 0.0614 | lr 5.10e-04 | 362s | eta 697s | peak 2.31G
+eval step 2000 | valid nats/action 1.1912 nats/ext 0.0427 | bits/char 1.2015 (bits/byte 1.2000) derivation+externalization, LOWER BOUND | plus residue upper bound = 1.3041
+step  2050/5859 | loss 1.3155 action 1.2711 ext 0.0445 | lr 5.04e-04 | 375s | eta 695s | peak 2.31G
+step  2100/5859 | loss 1.2570 action 1.2090 ext 0.0480 | lr 4.97e-04 | 383s | eta 686s | peak 2.31G
+step  2150/5859 | loss 1.1845 action 1.1540 ext 0.0305 | lr 4.91e-04 | 392s | eta 676s | peak 2.31G
+step  2200/5859 | loss 1.2377 action 1.1810 ext 0.0567 | lr 4.84e-04 | 401s | eta 667s | peak 2.31G
+step  2250/5859 | loss 1.2564 action 1.2075 ext 0.0489 | lr 4.78e-04 | 410s | eta 657s | peak 2.31G
+step  2300/5859 | loss 1.1965 action 1.1263 ext 0.0702 | lr 4.71e-04 | 419s | eta 648s | peak 2.31G
+step  2350/5859 | loss 1.2073 action 1.1681 ext 0.0392 | lr 4.64e-04 | 426s | eta 636s | peak 2.31G
+step  2400/5859 | loss 1.2710 action 1.2219 ext 0.0491 | lr 4.57e-04 | 433s | eta 624s | peak 2.31G
+step  2450/5859 | loss 1.1713 action 1.1322 ext 0.0390 | lr 4.50e-04 | 441s | eta 613s | peak 2.31G
+step  2500/5859 | loss 1.2310 action 1.1733 ext 0.0577 | lr 4.43e-04 | 450s | eta 604s | peak 2.31G
+eval step 2500 | valid nats/action 1.1414 nats/ext 0.0354 | bits/char 1.1497 (bits/byte 1.1482) derivation+externalization, LOWER BOUND | plus residue upper bound = 1.2523
+step  2550/5859 | loss 1.0970 action 1.0671 ext 0.0298 | lr 4.35e-04 | 465s | eta 603s | peak 2.31G
+step  2600/5859 | loss 1.0598 action 1.0398 ext 0.0200 | lr 4.28e-04 | 474s | eta 593s | peak 2.31G
+step  2650/5859 | loss 1.1124 action 1.0770 ext 0.0355 | lr 4.20e-04 | 482s | eta 583s | peak 2.31G
+step  2700/5859 | loss 1.1702 action 1.1235 ext 0.0467 | lr 4.13e-04 | 490s | eta 573s | peak 2.31G
+step  2750/5859 | loss 1.1616 action 1.1276 ext 0.0340 | lr 4.05e-04 | 499s | eta 564s | peak 2.31G
+step  2800/5859 | loss 1.1587 action 1.1081 ext 0.0506 | lr 3.97e-04 | 509s | eta 556s | peak 2.31G
+step  2850/5859 | loss 1.1870 action 1.1566 ext 0.0304 | lr 3.89e-04 | 518s | eta 547s | peak 2.31G
+step  2900/5859 | loss 1.0543 action 1.0253 ext 0.0290 | lr 3.81e-04 | 526s | eta 537s | peak 2.31G
+step  2950/5859 | loss 1.0640 action 1.0350 ext 0.0290 | lr 3.74e-04 | 535s | eta 527s | peak 2.31G
+step  3000/5859 | loss 1.0809 action 1.0465 ext 0.0344 | lr 3.66e-04 | 544s | eta 518s | peak 2.31G
+eval step 3000 | valid nats/action 1.1039 nats/ext 0.0315 | bits/char 1.1111 (bits/byte 1.1097) derivation+externalization, LOWER BOUND | plus residue upper bound = 1.2137
+step  3050/5859 | loss 1.1428 action 1.1125 ext 0.0303 | lr 3.58e-04 | 557s | eta 512s | peak 2.31G
+step  3100/5859 | loss 1.1225 action 1.0942 ext 0.0283 | lr 3.50e-04 | 565s | eta 503s | peak 2.31G
+step  3150/5859 | loss 1.1480 action 1.1062 ext 0.0419 | lr 3.42e-04 | 574s | eta 493s | peak 2.31G
+step  3200/5859 | loss 1.1438 action 1.1024 ext 0.0414 | lr 3.34e-04 | 583s | eta 484s | peak 2.31G
+step  3250/5859 | loss 1.0748 action 1.0410 ext 0.0338 | lr 3.25e-04 | 592s | eta 475s | peak 2.31G
+step  3300/5859 | loss 1.0657 action 1.0306 ext 0.0351 | lr 3.17e-04 | 601s | eta 466s | peak 2.31G
+step  3350/5859 | loss 1.0489 action 1.0108 ext 0.0381 | lr 3.09e-04 | 610s | eta 456s | peak 2.31G
+step  3400/5859 | loss 1.1376 action 1.0829 ext 0.0547 | lr 3.01e-04 | 620s | eta 448s | peak 2.31G
+step  3450/5859 | loss 1.0681 action 1.0398 ext 0.0283 | lr 2.93e-04 | 628s | eta 438s | peak 2.31G
+step  3500/5859 | loss 1.0922 action 1.0570 ext 0.0351 | lr 2.85e-04 | 637s | eta 429s | peak 2.31G
+eval step 3500 | valid nats/action 1.0659 nats/ext 0.0276 | bits/char 1.0720 (bits/byte 1.0706) derivation+externalization, LOWER BOUND | plus residue upper bound = 1.1746
+step  3550/5859 | loss 1.0780 action 1.0416 ext 0.0364 | lr 2.78e-04 | 651s | eta 423s | peak 2.31G
+step  3600/5859 | loss 1.0420 action 1.0084 ext 0.0335 | lr 2.70e-04 | 660s | eta 414s | peak 2.31G
+step  3650/5859 | loss 1.0974 action 1.0765 ext 0.0208 | lr 2.62e-04 | 669s | eta 404s | peak 2.31G
+step  3700/5859 | loss 1.0615 action 1.0311 ext 0.0304 | lr 2.54e-04 | 676s | eta 394s | peak 2.31G
+step  3750/5859 | loss 1.0595 action 1.0363 ext 0.0232 | lr 2.46e-04 | 685s | eta 385s | peak 2.31G
+step  3800/5859 | loss 1.1050 action 1.0565 ext 0.0485 | lr 2.39e-04 | 693s | eta 375s | peak 2.31G
+step  3850/5859 | loss 1.0789 action 1.0249 ext 0.0540 | lr 2.31e-04 | 703s | eta 366s | peak 2.31G
+step  3900/5859 | loss 1.0659 action 1.0321 ext 0.0338 | lr 2.24e-04 | 711s | eta 357s | peak 2.31G
+step  3950/5859 | loss 1.0590 action 1.0369 ext 0.0221 | lr 2.17e-04 | 720s | eta 348s | peak 2.31G
+step  4000/5859 | loss 1.0810 action 1.0550 ext 0.0260 | lr 2.09e-04 | 728s | eta 338s | peak 2.31G
+eval step 4000 | valid nats/action 1.0396 nats/ext 0.0254 | bits/char 1.0451 (bits/byte 1.0438) derivation+externalization, LOWER BOUND | plus residue upper bound = 1.1477
+step  4050/5859 | loss 0.9987 action 0.9683 ext 0.0305 | lr 2.02e-04 | 742s | eta 331s | peak 2.31G
+step  4100/5859 | loss 1.0347 action 0.9967 ext 0.0380 | lr 1.95e-04 | 752s | eta 322s | peak 2.31G
+step  4150/5859 | loss 1.1425 action 1.1199 ext 0.0226 | lr 1.88e-04 | 761s | eta 313s | peak 2.31G
+step  4200/5859 | loss 1.0402 action 1.0052 ext 0.0350 | lr 1.81e-04 | 770s | eta 304s | peak 2.31G
+step  4250/5859 | loss 1.0842 action 1.0644 ext 0.0198 | lr 1.75e-04 | 779s | eta 295s | peak 2.31G
+step  4300/5859 | loss 1.0450 action 1.0172 ext 0.0278 | lr 1.68e-04 | 788s | eta 286s | peak 2.31G
+step  4350/5859 | loss 1.0364 action 1.0151 ext 0.0213 | lr 1.62e-04 | 797s | eta 276s | peak 2.31G
+step  4400/5859 | loss 0.9843 action 0.9603 ext 0.0240 | lr 1.56e-04 | 806s | eta 267s | peak 2.31G
+step  4450/5859 | loss 1.1144 action 1.0911 ext 0.0233 | lr 1.50e-04 | 816s | eta 258s | peak 2.31G
+step  4500/5859 | loss 1.0584 action 1.0262 ext 0.0322 | lr 1.44e-04 | 824s | eta 249s | peak 2.31G
+eval step 4500 | valid nats/action 1.0189 nats/ext 0.0236 | bits/char 1.0238 (bits/byte 1.0225) derivation+externalization, LOWER BOUND | plus residue upper bound = 1.1264
+step  4550/5859 | loss 1.0335 action 0.9977 ext 0.0358 | lr 1.38e-04 | 837s | eta 241s | peak 2.31G
+step  4600/5859 | loss 1.1767 action 1.1350 ext 0.0417 | lr 1.32e-04 | 845s | eta 231s | peak 2.31G
+step  4650/5859 | loss 0.9653 action 0.9384 ext 0.0270 | lr 1.27e-04 | 855s | eta 222s | peak 2.31G
+step  4700/5859 | loss 0.9704 action 0.9437 ext 0.0267 | lr 1.22e-04 | 864s | eta 213s | peak 2.31G
+step  4750/5859 | loss 1.0270 action 1.0062 ext 0.0208 | lr 1.17e-04 | 873s | eta 204s | peak 2.31G
+step  4800/5859 | loss 1.0736 action 1.0435 ext 0.0301 | lr 1.12e-04 | 881s | eta 194s | peak 2.31G
+step  4850/5859 | loss 1.1224 action 1.0837 ext 0.0387 | lr 1.07e-04 | 890s | eta 185s | peak 2.31G
+step  4900/5859 | loss 1.1193 action 1.0921 ext 0.0273 | lr 1.03e-04 | 898s | eta 175s | peak 2.31G
+step  4950/5859 | loss 1.0648 action 1.0439 ext 0.0209 | lr 9.86e-05 | 906s | eta 166s | peak 2.31G
+step  5000/5859 | loss 1.1007 action 1.0728 ext 0.0279 | lr 9.46e-05 | 916s | eta 157s | peak 2.31G
+eval step 5000 | valid nats/action 1.0045 nats/ext 0.0227 | bits/char 1.0092 (bits/byte 1.0079) derivation+externalization, LOWER BOUND | plus residue upper bound = 1.1118
+step  5050/5859 | loss 0.9792 action 0.9499 ext 0.0293 | lr 9.07e-05 | 929s | eta 149s | peak 2.31G
+step  5100/5859 | loss 0.9853 action 0.9724 ext 0.0129 | lr 8.71e-05 | 937s | eta 139s | peak 2.31G
+step  5150/5859 | loss 1.0298 action 0.9910 ext 0.0388 | lr 8.37e-05 | 947s | eta 130s | peak 2.31G
+step  5200/5859 | loss 0.9070 action 0.8938 ext 0.0132 | lr 8.05e-05 | 955s | eta 121s | peak 2.31G
+step  5250/5859 | loss 1.0145 action 0.9958 ext 0.0186 | lr 7.76e-05 | 965s | eta 112s | peak 2.31G
+step  5300/5859 | loss 1.0248 action 0.9953 ext 0.0295 | lr 7.48e-05 | 974s | eta 103s | peak 2.31G
+step  5350/5859 | loss 0.9961 action 0.9700 ext 0.0261 | lr 7.23e-05 | 983s | eta 93s | peak 2.31G
+step  5400/5859 | loss 1.0025 action 0.9792 ext 0.0233 | lr 7.00e-05 | 992s | eta 84s | peak 2.31G
+step  5450/5859 | loss 1.0123 action 0.9854 ext 0.0269 | lr 6.80e-05 | 1,001s | eta 75s | peak 2.31G
+step  5500/5859 | loss 0.9925 action 0.9652 ext 0.0273 | lr 6.62e-05 | 1,008s | eta 66s | peak 2.31G
+eval step 5500 | valid nats/action 0.9956 nats/ext 0.0212 | bits/char 0.9998 (bits/byte 0.9986) derivation+externalization, LOWER BOUND | plus residue upper bound = 1.1025
+step  5550/5859 | loss 1.0162 action 0.9995 ext 0.0167 | lr 6.46e-05 | 1,024s | eta 57s | peak 2.31G
+step  5600/5859 | loss 1.0323 action 1.0143 ext 0.0180 | lr 6.32e-05 | 1,032s | eta 48s | peak 2.31G
+step  5650/5859 | loss 1.0442 action 1.0198 ext 0.0244 | lr 6.21e-05 | 1,041s | eta 38s | peak 2.31G
+step  5700/5859 | loss 0.9649 action 0.9411 ext 0.0238 | lr 6.12e-05 | 1,050s | eta 29s | peak 2.31G
+step  5750/5859 | loss 1.1254 action 1.0959 ext 0.0295 | lr 6.06e-05 | 1,058s | eta 20s | peak 2.31G
+step  5800/5859 | loss 1.0405 action 1.0196 ext 0.0210 | lr 6.02e-05 | 1,068s | eta 11s | peak 2.31G
+step  5850/5859 | loss 1.1213 action 1.0767 ext 0.0447 | lr 6.00e-05 | 1,076s | eta 1s | peak 2.31G
+step  5858/5859 | loss 0.9939 action 0.9829 ext 0.0110 | lr 6.00e-05 | 1,077s | eta 0s | peak 2.31G
+eval step 5859 | valid nats/action 0.9907 nats/ext 0.0211 | bits/char 0.9949 (bits/byte 0.9937) derivation+externalization, LOWER BOUND | plus residue upper bound = 1.0976
+saved C:\Users\Tippy\OneDrive\Desktop\AI\EXARCH\logs\ts1pct_no_fragments_2026-10-04_11-35-24\stats.json and ckpt.pt; training took 18.0 min
+sample 0 (11 statements, ended=True): Once upon a time , there was a little boy named Timmy . Timmy loved to play with his toys , but he would play his with it one day . Timmy 's mom asked him always to help him get his toy car . Timmy was very happy and played with his favorite toy . One day , Timmy kept drawing a toy and came through the kitchen . His teddy car was nice than Lily , so he could not see it . Timmy 's mom said he had to give it back . Timmy was happy to help his mom . His parent was proud for Timmy because he loved his toy car . He asked his friends No for his toys today . Timmy was happy to make a new friend .
+sample 1 (14 statements, ended=True): Once upon a time , there was a little boy named Timmy . Timmy liked to play games with his friends . One day , Timmy was playing with his friend . He wanted to run to the park . Timmy ran outside near a big slide . " Look to play with me , Timmy ! " Timmy said . " have , but be careful to get on the swing , " Timmy said . Timmy went for a while . Then , he had a idea . " can I get down the slide , please ? " he asked . I can take a turn with you , " Timmy replied . Timmy and his friends played for the game . They had so much fun .
+sample 2 (13 statements, ended=True): Once upon a time , there was a little girl named Lily . She had a little daddy named Timmy . She had a sister named Sarah and loved playing together . One day , Lily and Lily were playing in her room . They told her to play games . Timmy got in the car and Timmy called him . It was too big , but she had no hair . Timmy felt sad because she wanted to play with the toy too . He took the toy and played with Timmy . Timmy wanted to play with the car and show him the car . Then , he took the cloth to his house . Came to play and Timmy was happy . The end .

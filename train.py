@@ -22,10 +22,9 @@
 # tools/prepare_wikitext.py; a story is one document, i.e. one article on WikiText-103),
 # builds the lexicon, realization table and fragment inventory from the training parses, linearizes
 # stories into action sequences (statements separated by NEXT), trains E, and reports:
-#   - held-out code length in bits/char of the ORIGINAL story text: derivation + externalization only.
-#     The residue (surface forms the realization lookup misses, spacing, segmentation) is NOT coded,
-#     so this number is a LOWER BOUND and not comparable to a token model until the residue is coded;
-#     the residue share and a crude 8-bits-per-byte upper bound for the misses are reported beside it.
+#   - held-out code length in bits/char of the ORIGINAL story text: E's part (derivation +
+#     externalization) plus the residue coder's (core/residue.py: surface forms, spacing, non-planar
+#     order, receipts), whose sum is the COMPLETE number comparable to a token baseline.
 #   - word order as a planar embedding (one order bit per vertex, MCB §1.12–1.13): the share of
 #     statements whose surface order is rebuilt exactly from the bits, and the residue vertices.
 #   - Phase 1 statistics: fragment coverage, deduplication ratio, hash reproducibility, residue counts.
@@ -51,8 +50,10 @@ from core.actions import (
     ActionLayout, FragmentInventory, LinearizationError, collate_arrays, linearize, sequence_to_arrays,
     split_at_statements,
 )
-from core.corpus import Lexicon, RealizationTable, group_by_document, read_conllu, realize_tokens, sentence_to_trees
+from core.corpus import Lexicon, RealizationTable, group_by_document, load_surface, read_conllu, realize_tokens, sentence_to_trees
 from core.merge import Dag, bracket
+from core.phi import ConstituentTable
+from core.residue import STREAMS, ResidueCoder
 from model import EXARCH, EXARCHConfig, bits_per_char
 
 ROOT = Path(__file__).resolve().parent
@@ -94,9 +95,10 @@ def iter_trees(stories, lexicon):
             yield from sentence_to_trees(s, lexicon)
 
 
-def build_sequences(stories, lexicon, inventory, acfg, layout, block_size, split):
+def build_sequences(stories, lexicon, inventory, acfg, layout, block_size, split, table=None):
     """Linearize every story (statements separated by NEXT), split at statement boundaries to
-    block_size, and keep compact arrays only. Returns (arrays, stats, story lengths)."""
+    block_size, and keep compact arrays only (plus stack-top ids interned in `table`, for φ).
+    Returns (arrays, stats, story lengths)."""
     arrays: List[Dict[str, np.ndarray]] = []
     st: Counter = Counter()
     lengths: List[int] = []
@@ -136,23 +138,31 @@ def build_sequences(stories, lexicon, inventory, acfg, layout, block_size, split
         pieces, dropped = split_at_statements(seq, block_size)
         st["statements_dropped"] += dropped
         st["pieces"] += len(pieces)
-        arrays.extend(sequence_to_arrays(p) for p in pieces)
+        arrays.extend(sequence_to_arrays(p, table) for p in pieces)
         if k % 2000 == 0:
             print(f"  {split}: {k}/{len(stories)} stories linearized ({time.time() - t0:.0f}s)", flush=True)
     return arrays, st, lengths
 
 
+def to_device(batch, device):
+    return {k: v.to(device) if k == "phi_plan" else v.to(device, non_blocking=True) for k, v in batch.items()}
+
+
+def run_batch(model, batch):
+    return model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"],
+                 phi_plan=batch.get("phi_plan"), phi_top=batch.get("phi_top"))
+
+
 @torch.no_grad()
-def evaluate(model, arrays, layout, device, batch_size, use_amp):
+def evaluate(model, arrays, collate_fn, device, batch_size, use_amp):
     model.eval()
     order = sorted(range(len(arrays)), key=lambda i: arrays[i]["actions"].shape[0])
     nats_a = nats_e = 0.0
     n_a = n_e = 0
     for i in range(0, len(order), batch_size):
-        batch = collate_arrays([arrays[j] for j in order[i:i + batch_size]], layout)
-        batch = {k: v.to(device, non_blocking=True) for k, v in batch.items()}
+        batch = to_device(collate_fn([arrays[j] for j in order[i:i + batch_size]]), device)
         with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=use_amp):
-            out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"])
+            out = run_batch(model, batch)
         nats_a += float(out["nats_action"])
         nats_e += float(out["nats_ext"])
         n_a += int(out["n_action_targets"])
@@ -254,9 +264,18 @@ def main() -> None:
     acfg = cfg.action_space()
     layout = ActionLayout(acfg)
     t0 = time.time()
-    train_arrays, tst, train_lengths = build_sequences(train_stories, lexicon, inventory, acfg, layout, cfg.block_size, "train")
-    valid_arrays, vst, valid_lengths = build_sequences(valid_stories, lexicon, inventory, acfg, layout, cfg.block_size, "valid")
+    table = ConstituentTable() if cfg.use_phi else None
+    train_arrays, tst, train_lengths = build_sequences(train_stories, lexicon, inventory, acfg, layout, cfg.block_size, "train", table)
+    valid_arrays, vst, valid_lengths = build_sequences(valid_stories, lexicon, inventory, acfg, layout, cfg.block_size, "valid", table)
     print(f"linearized in {time.time() - t0:.0f}s")
+    if table is not None:
+        print(f"φ: {len(table):,} distinct constituents in the table (stack tops of train + valid and their subtrees); "
+              f"combiner {cfg.phi_combiner}, dim {cfg.phi_dim}, β {cfg.phi_beta}{' (learned)' if cfg.phi_learn_beta else ''}, "
+              f"margin {cfg.phi_margin} × weight {cfg.phi_margin_weight}"
+              + (f"; SHUFFLED lemma → function assignment (seed {cfg.phi_shuffle_seed})" if cfg.phi_shuffle_seed >= 0 else ""))
+
+    def collate_fn(items):
+        return collate_arrays(items, layout, table, cfg.n_lemma_actions, cfg.n_feats_actions)
     for name, st, lengths in (("train", tst, train_lengths), ("valid", vst, valid_lengths)):
         q = np.percentile(lengths, [50, 95, 100]) if lengths else [0, 0, 0]
         print(f"{name}: {st['stories']} stories ({st['stories_failed']} failed), {st['statements']} statements, {st['actions']} actions, "
@@ -271,13 +290,24 @@ def main() -> None:
               f"{st['statements_exact_order'] / max(1, st['statements']):.2%} rebuilt exactly from one bit per vertex; "
               f"{st['order_bits']} bits for the model to predict ({st['order_bits_dep_after'] / max(1, st['order_bits']):.1%} dependent-after)")
 
-    v_tokens, v_miss, v_miss_bytes = realization.misses(valid_sents)
     valid_chars = sum(valid_meta[k]["n_chars"] for k in valid_stories)
     valid_bytes = sum(valid_meta[k]["n_bytes"] for k in valid_stories)
-    residue_bits_ub = 8.0 * v_miss_bytes
-    print(f"residue (valid, text side): {v_miss}/{v_tokens} tokens = {v_miss / max(1, v_tokens):.2%} miss the realization lookup "
-          f"(with sentence-initial capitalization applied); crude upper bound 8 bits/byte on their forms = "
-          f"{residue_bits_ub / valid_chars:.3f} bits/char; inter-token spacing and sentence segmentation are not coded at all")
+    # residue coder (core/residue.py): forms, spacing, non-planar order and receipts given what E emits, so
+    # E's code length plus this is the complete code length of the original text
+    t0 = time.time()
+    coder = ResidueCoder(lexicon, cfg.n_lemma_actions, cfg.n_feats_actions, cfg.max_spell_bytes, load_surface(data_dir))
+    coder.fit((train_stories[k], train_meta[k]["text"]) for k in train_stories)
+    residue = Counter()
+    residue_exact = 0
+    for k, sents in valid_stories.items():
+        nats, exact = coder.cost(sents, valid_meta[k]["text"])
+        residue.update(nats)
+        residue_exact += exact
+    residue_nats = sum(residue[s] for s in STREAMS)
+    print(f"residue coder (fitted on train, {time.time() - t0:.0f}s): valid " + ", ".join(
+          f"{s} {bits_per_char(residue[s], valid_chars):.4f}" for s in STREAMS)
+          + f" = {bits_per_char(residue_nats, valid_chars):.4f} bits/char; {residue_exact}/{len(valid_stories)} stories rebuilt "
+          f"exactly before receipts")
 
     # ---- model ------------------------------------------------------------------------------
     model = EXARCH(cfg).to(device)
@@ -310,11 +340,14 @@ def main() -> None:
           f"{steps_per_epoch} steps/epoch, {total_steps} steps total, warmup {warmup}, lr {args.lr:g} → {args.lr * args.min_lr_ratio:g} cosine")
 
     def report_eval(step):
-        na, ne, ka, ke = evaluate(model, valid_arrays, layout, device, args.eval_batch_size, use_amp)
+        na, ne, ka, ke = evaluate(model, valid_arrays, collate_fn, device, args.eval_batch_size, use_amp)
+        if device.type == "cuda":
+            torch.cuda.empty_cache()   # eval's large-vocabulary blocks otherwise stay reserved and push training into host RAM
         bpc = bits_per_char(na + ne, valid_chars)
         print(f"eval step {step} | valid nats/action {na / max(1, ka):.4f} nats/ext {ne / max(1, ke):.4f} | "
-              f"bits/char {bpc:.4f} (bits/byte {bits_per_char(na + ne, valid_bytes):.4f}) derivation+externalization, LOWER BOUND "
-              f"| plus residue upper bound = {bpc + residue_bits_ub / valid_chars:.4f}", flush=True)
+              f"E bits/char {bpc:.4f} + residue {bits_per_char(residue_nats, valid_chars):.4f} "
+              f"= COMPLETE {bits_per_char(na + ne + residue_nats, valid_chars):.4f} bits/char "
+              f"({bits_per_char(na + ne + residue_nats, valid_bytes):.4f} bits/byte)", flush=True)
         return na, ne, ka, ke, bpc
 
     rng = random.Random(args.seed)
@@ -331,11 +364,10 @@ def main() -> None:
             if pos + args.batch_size > len(order):
                 rng.shuffle(order)
                 pos = 0
-            batch = collate_arrays([train_arrays[i] for i in order[pos:pos + args.batch_size]], layout)
+            batch = to_device(collate_fn([train_arrays[i] for i in order[pos:pos + args.batch_size]]), device)
             pos += args.batch_size
-            batch = {k: v.to(device, non_blocking=True) for k, v in batch.items()}
             with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=use_amp):
-                out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"])
+                out = run_batch(model, batch)
             scaler.scale(out["loss"] / args.grad_accum).backward()
         scaler.unscale_(opt)
         torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
@@ -343,10 +375,11 @@ def main() -> None:
         scaler.update()
         if step % 50 == 0 or step == total_steps - 1:
             el = time.time() - t_start
-            m = {k: float(out[k].detach()) for k in ("loss", "loss_action", "loss_ext")}
+            m = {k: float(out[k].detach()) for k in ("loss", "loss_action", "loss_ext", "loss_phi", "phi_sep")}
             mem = f" | peak {torch.cuda.max_memory_allocated() / 2**30:.2f}G" if device.type == "cuda" else ""
+            phi = f" φ margin {m['loss_phi']:.4f} sep {m['phi_sep']:.4f}" if cfg.use_phi else ""
             print(f"step {step:5d}/{total_steps} | loss {m['loss']:.4f} action {m['loss_action']:.4f} "
-                  f"ext {m['loss_ext']:.4f} | lr {lr_at(step):.2e} | {el:,.0f}s | eta {el / (step + 1) * (total_steps - step - 1):,.0f}s{mem}", flush=True)
+                  f"ext {m['loss_ext']:.4f}{phi} | lr {lr_at(step):.2e} | {el:,.0f}s | eta {el / (step + 1) * (total_steps - step - 1):,.0f}s{mem}", flush=True)
         if args.eval_every and step > 0 and step % args.eval_every == 0:
             report_eval(step)
 
@@ -357,11 +390,14 @@ def main() -> None:
         "train": dict(tst), "valid": dict(vst), "valid_chars": valid_chars, "valid_bytes": valid_bytes,
         "valid_nats_action": na, "valid_nats_ext": ne, "valid_action_targets": ka, "valid_ext_targets": ke,
         "valid_bits_per_char_lower_bound": bpc, "valid_bits_per_byte_lower_bound": bits_per_char(na + ne, valid_bytes),
-        "residue_tokens": v_tokens, "residue_misses": v_miss, "residue_miss_bytes": v_miss_bytes,
-        "residue_upper_bound_bits_per_char": residue_bits_ub / valid_chars,
+        "residue_nats": {s: residue[s] for s in STREAMS}, "residue_bits_per_char": bits_per_char(residue_nats, valid_chars),
+        "residue_stories_rebuilt_exactly": residue_exact,
+        "valid_bits_per_char_complete": bits_per_char(na + ne + residue_nats, valid_chars),
+        "valid_bits_per_byte_complete": bits_per_char(na + ne + residue_nats, valid_bytes),
         "valid_statements_exact_order": vst["statements_exact_order"] / max(1, vst["statements"]),
         "dedup_ratio_first_2000_stories": dag.dedup_ratio, "hash_reproducible": h1 == h2,
         "train_time_s": train_time, "total_steps": total_steps, "lexicon_lemmas": len(lexicon.lemmas), "lexicon_feats": len(lexicon.feats),
+        "phi_distinct_constituents": len(table) if table is not None else 0,
     }
     with open(run_dir / "stats.json", "w", encoding="utf-8") as fh:
         json.dump(stats, fh, indent=2)

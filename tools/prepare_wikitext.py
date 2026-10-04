@@ -26,7 +26,9 @@
 # A document is one article: the rows from its " = Title = " row up to the next title row, concatenated
 # verbatim (HF rows end in "\n"; blank lines are empty rows). The .jsonl therefore holds the standard raw
 # WT-103 text, and every bits/char figure is over it, headings and " @-@ " artifacts included. The parser
-# reads the same rows separated by blank lines, so a heading never runs into the next paragraph's sentence.
+# reads each row detokenized (README §3.A item 5: " @-@ " → "-", " @,@ " → ",", " @.@ " → "."), rows
+# separated by blank lines so a heading never runs into the next paragraph's sentence. surface.json names
+# core.corpus.wikitext_surface, which maps that parsed text back to the raw format for the residue coder.
 # --match-jsonl takes the shortest article prefix whose characters reach another record's total, for
 # size-matched comparisons (e.g. against TinyStories 1%).
 
@@ -36,7 +38,8 @@ import re
 import sys
 from pathlib import Path
 
-from prepare_tinystories import parse_to_record
+from prepare_tinystories import parse_to_record   # also puts the repo root on sys.path
+from core.corpus import wikitext_detokenize
 
 ROOT = Path(__file__).resolve().parent.parent
 HF_DATASETS = Path.home() / ".cache" / "huggingface" / "datasets"
@@ -99,7 +102,7 @@ def main() -> None:
     texts, parse_texts, chars = [], [], 0
     for rows in read_articles(paths):
         texts.append("".join(rows))
-        parse_texts.append("\n\n".join(r.strip() for r in rows if r.strip()))
+        parse_texts.append("\n\n".join(wikitext_detokenize(r.strip()) for r in rows if r.strip()))
         chars += len(texts[-1])
         if (args.n and len(texts) >= args.n) or (target is not None and chars >= target):
             break
@@ -124,6 +127,8 @@ def main() -> None:
 
     out_dir = ROOT / args.out
     out_dir.mkdir(parents=True, exist_ok=True)
+    with open(out_dir / "surface.json", "w", encoding="utf-8") as fh:
+        json.dump({"surface": "wikitext", "parser_reads": "detokenized rows (@-@ @,@ @.@ joined), separated by blank lines"}, fh)
     t_parse = parse_to_record(texts, ids, out_dir, tag, bounds, cpu=args.cpu, resume=args.resume, parse_texts=parse_texts)
     if args.pilot:
         pilot_words = sum(len(t.split()) for t in parse_texts)

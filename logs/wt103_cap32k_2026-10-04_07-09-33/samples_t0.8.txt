@@ -1,0 +1,489 @@
+generate.py --run logs/wt103_cap32k_2026-10-04_07-09-33 --n 5 --trees --out logs/wt103_cap32k_2026-10-04_07-09-33/samples_t0.8.txt
+run wt103_cap32k_2026-10-04_07-09-33: 14,543,874 params, vocab 37341, 86967 lemmas, 2048 closed + 2048 context fragments
+
+=== sample 0 | 900 actions, 72 statements, ended=False, 341 fragment actions, 483 constituents, 7.8s
+  , as one of the low concept was applied of the technology .
+      {. {{as {one* {of {{{{apply* be}* {concept* low}}* {of {technology* the}*}}* the}*}}*}* ,}*}
+  The critical song has a Alice 's top of identity he also said a way , causing the chorus with WrestleMania MS 's game .
+      {{{{{song* critical}* the} {{a {{'s Alice*} {{identity* of} top*}*}*} have*}*}* {{{{{the chorus*} cause*}* {{{{MS* 's} game*}* WrestleMania}* with}}* ,} {he {{also say*}* {a way*}}*}*}}* .}
+  First version was released with its role
+      {{{role* its}* with} {{first version*} {release* be}*}*}
+  That became who had drawn in a title without her ultimate divorce , "
+      {" {, {that {{become* {{who {have draw*}*}* {in {a title*}*}}}* {without {{divorce* ultimate}* her}*}}*}*}*}
+  He considered a his list " .
+      {{{consider* {{a {his list*}*}* "}}* he}* .}
+  And dismissed she wrote Eaton .
+      {{and {dismiss* {{Eaton write*}* she}}*}* .}
+  She was the fourth said a relationship " .
+      {{she {{{fourth {{" {a relationship*}*} say*}*}* the}* be}*}* .}
+  " dance XIII " "
+      {" {" {{dance* XIII}* "}*}*}
+  He considered and listed the song .
+      {{he {consider* {and {list* {song* the}}*}}*}* .}
+  A it only old on radio 2012 , added . "
+      {{. {{, {a {{on {radio* 2012}*} {it {old* only}*}*}*}*} add*}*}* "}
+  He ultimately held the convoy where it was also summed in 2005 .
+      {. {{{where {{{also sum*}* be}* it}*} {he {{convoy* the} {hold* ultimately}*}*}*}* {in 2005*}}*}
+  He single ran that I jump their feel .
+      {{he {{that {{{feel* their} jump*}* I}*} {single run*}*}*}* .}
+  During accompany finally said Dick !
+      {! {{{Dick {finally say*}*}* accompany}* during}*}
+  That I released it in the tune "
+      {{{{{it release*}* I}* {in {tune* the}*}}* that}* "}
+  The critic was " the involvement population and he is their previous release to them .
+      {. {{{critic* the} {be {" {{population* involvement}* the}*}*}*}* {and {{he {be {{previous release*}* their}*}*}* {to they*}}*}}*}
+  That she played one of the release "
+      {" {{she {play* {one* {{release* the}* of}}}*}* that}*}
+  She believed here to me :
+      {{{I* to} {{here believe*}* she}*}* :}
+  I had " things about big songs as a third
+      {{{" {thing* {{about {big song*}*}* {as {third* a}*}}}*} have*}* I}
+  Went
+      go
+  = = reception = =
+      {= {= {= {reception =*}*}*}*}
+  I used "
+      {" {use* I}*}
+  ' become 't set on them , I not defend through way ... .
+      {' {become* {{{... {{{through way*} {{defend* not}* I}*}* {, {on they*}*}}*}* .} {set* 's}*}}*}
+  To " I wrote well "
+      {" {{" {{write* well}* I}*}* to}*}
+  Said that the audience said the she song the grand fought of the idea .
+      {. {say* {that {{audience* the} {{{{of {idea* the}*} {she {song* {{fight* grand}* the}}*}*}* the} say*}*}*}}*}
+  That I and his political tour played all she was not sell " .
+      {{{that {{{and {{his {tour* political}*} play*}*}* {{she {{not sell*}* be}*} all*}}* I}*}* "}* .}
+  It is to also felt song I have " .
+      {. {{{to {{feel* also}* {" {{I have*} song*}*}}*}* be}* it}*}
+  That I able that I mpelittrecon it I wanted " "
+      {" {{{able* {" {that {{{want* I} {it mpelittrecon*}*}* I}*}*}}* I}* that}*}
+  Because I would see learns "
+      {" {{{{learn see*}* would}* I}* because}*}
+  Because she was seen "
+      {" {{{see* be}* she}* because}*}
+  You 're ,
+      {{you be*}* ,}
+  That I is the real version "
+      {" {that {{{the {real version*}*}* be}* I}*}*}
+  I is better . "
+      {" {{{good* be}* I}* .}*}
+  Is " he was beautiful I wrote " I comment this " to fighting above the song . "
+      {{{{{{{above {song* the}*} fight*}* to} {{{" {{{comment* this}* I}* "}*} write*}* I}*}* .}* "} {{{he {beautiful* be}*}* "}* be}*}
+  " music " he led tone for him . "
+      {" {{{for he*} {{{" music*}* "} {{tone lead*}* he}*}*}* .}*}
+  fiorerstell , , said he said s " . " "
+      {{{say* {, {fiorerstell* ,}*}}* {" {{he {say* {" s*}}*}* .}*}}* "}
+  They tried .
+      {{they try*}* .}
+  The team praises me to you .
+      {{{team* the} {{praise* I}* {you* to}}*}* .}
+  Instead performed R " "
+      {{{{perform* instead}* R}* "}* "}
+  On functional R "
+      {{on {R* functional}*}* "}
+  98 /
+      {/ 98*}
+  I " think " ...
+      {{" {... {think* "}*}*}* I}
+  " you have 't wanting , "
+      {" {, {" {you {have {want* 's}*}*}*}*}*}
+  To use of ballad to not cause it "
+      {" {{{{of ballad*} use*}* {{it {cause* not}*}* to}}* to}*}
+  " , that he was not asked
+      {{, {that {{{ask* not}* be}* he}*}*}* "}
+  That we commented again "
+      {{that {we {comment* again}*}*}* "}
+  " considers out you tinelily @-@ read ... "
+      {" {{... {{you {read* {tinelily* @-@}}*} {consider* out}*}*}* "}*}
+  In fact , "
+      {" {{in fact*}* ,}*}
+  It is " " " focuses " " "
+      {" {{{" {" {" {" {" focus*}*}*}*}*}* be}* it}*}
+  To " May contains working to offer for our circle
+      {{{{circle* our}* for} {" {{to offer*} {{contain* work} May*}*}*}*}* to}
+  That the things will have been performed "
+      {" {that {{{have {be perform*}*}* will}* {thing* the}}*}*}
+  That we " feel "
+      {{{we {" feel*}*}* that}* "}
+  I " first , and owned "
+      {" {{" {{{own* and}* ,} first*}*}* I}*}
+  , that " I was truly so we had her "
+      {" {, {that {" {{be {truly {{we {have* her}*}* so}*}*}* I}*}*}*}*}
+  Said largely .
+      {{largely say*}* .}
+  " I " said "
+      {" {{" {" say*}*}* I}*}
+  He described the only " from his performance "
+      {" {{{{{" only*}* {{his performance*}* from}}* the} describe*}* he}*}
+  Until he is the third song from full "
+      {{{{{{{third song*}* {full* from}}* the}* be}* he}* until}* "}
+  A goes to live " .
+      {{{a {go* {live* to}}*}* "}* .}
+  " had to elaborate about rumour 's sense , but running out in the season
+      {{, {but {{in {season* the}*} {run* out}*}*}*} {{{to {elaborate* {sense* {'s {rumour* about}*}}}*} have*}* "}*}
+  I he had would beat have .
+      {{{{{have {would beat*}*}* he} have*}* I}* .}
+  I think .
+      {{think* I}* .}
+  ' in 1981
+      {' {in 1981*}*}
+  ... "
+      {...* "}
+  Refers @-@ arrangement
+      {{arrangement* alk} refer*}
+  And " marriage " because it describes "
+      {" {and {{" {" marriage*}*} {because {describe* it}*}*}*}*}
+  Felt in a sethesad
+      {feel* {in {a sethesad*}*}}
+  That I do think a expression the information " "
+      {" {that {" {{{{information* the} {{a expression*} think*}*}* do}* I}*}*}*}
+  That he becoming her "
+      {{that {he {her become*}*}*}* "}
+  " 't anything when I was
+      {{{anything* 's}* "}* {{be* I}* when}}
+  I following her no perspective addition members , .
+      {{{, {follow {{{{no perspective*} addition*} member*}* her}*}*}* I}* .}
+  " not do ? "
+      {" {? {" {do* not}*}*}*}
+  Say
+      say
+
+=== sample 1 | 900 actions, 40 statements, ended=False, 236 fragment actions, 405 constituents, 8.4s
+  The @-@ passed men town the fighting to water travels .
+      {{travel* {{{town* {{pass man*}* @-@}}* {{{water* to} fight*}* the}}* the}}* .}
+  The lowest thin part to reach some action a east trail in different situation and also replacing up .
+      {{{{{also replace*}* up}* and} {{{{part* thin}* low}* the} {{{a {trail* east}*} {{reach* {action* some}}* to}*}* {in {situation* different}*}}*}*}* .}
+  He described , , and used and of many of the population editing must enter Mllsakien calling land and case at running the aid .
+      {{{he {describe* {, {{land* call} {, {and {use* {and {of {many* {of {{population {{{must enter*}* editing}* Mllsakien}*}* the}*}}*}*}}*}*}*}*}}*}* {and {{at {run* {aid* the}}*} case*}*}}* .}
+  Teachings , praising the State was more unable .
+      {. {{be {more unable*}*}* {{, {prais* {State* the}}*} teaching*}}*}
+  Radio the Legislature that maintains branches Irving intersects away .
+      {{Radio {{away intersect*}* {{{that {{branch* Irving} maintain*}*} Legislature*}* the}}*}* .}
+  The water the concerns was subsequently introduces .
+      {{{water* the} {{concern* the} {{introduce* subsequently}* be}*}*}* .}
+  Its confrontation are considered by encode of right .
+      {. {{{encode* {of right*}}* by} {{its confrontation*} {consider* be}*}*}*}
+  Earned who lookout features on the islands .
+      {{{who {lookout* {{on {island* the}*} feature*}}*} earn*}* .}
+  They the incidents added Commandos = = = by then their addition trying police .
+      {{{{{{{= {=* =}*}* Commando} add*}* {incident* the}}* they}* {{{try* police} {then {addition* their}*}*}* by}}* .}
+  They usually look the tales .
+      {{they {{look* usually}* {tale* the}}*}* .}
+  A Conservative @-@ command received a improved in the display to the legal decade .
+      {{{{receive* {a {{in {the display*}*} improve*}*}}* {a {command* {@-@* Conservative}}*}}* {{{legal decade*}* the}* to}}* .}
+  The novel 's debate , Combs conducted his ongoras .
+      {{{{conduct* {his ongoras*}}* Comb}* {, {{'s {novel* the}*} debate*}*}}* .}
+  Believes this witness that he later begin in 1816 .
+      {{{that {{in 1816*} {he {begin* late}*}*}*} {believe* {witness* this}}*}* .}
+  She ask the floor across ditch .
+      {{{across ditch*} {{{floor* the} ask*}* she}*}* .}
+  Another market effect was also replaced .
+      {{{{replace* also}* be}* {another {effect* market}*}}* .}
+  Marco feature the reaching between two molecules , writing more little .
+      {{{, {write* {more little*}}*} {Marco {feature* {{reach* {{two molecule*}* between}}* the}}*}*}* .}
+  Did brings remaster to act and the levels relates .
+      {{{{do {remaster bring*}*}* {to act*}}* {and {relate* {level* the}}*}}* .}
+  The tower believes exponent sticking in North America .
+      {{{exponent* {stick* {in {America* North}*}}} {believe* {tower* the}}*}* .}
+  The Gulf are developed to kill the love .
+      {{{be {develop* {{{love* the} kill*}* to}}*}* {Gulf* the}}* .}
+  For its poncos system , Freeway also estimates .
+      {. {{Freeway {also estimate*}*}* {{{{system* poncos}* its}* for}* ,}}*}
+  Has been dispatched into operational immediately to excess , which did not supply .
+      {{{{excess* {, {which {do {supply* not}*}*}*}}* to} {{{be dispatch*}* have}* {into {immediately operational*}*}}*}* .}
+  However , the spur is considered , but what began places .
+      {{{{, however*} {{be consider*}* {spur* the}}*}* {, {but {{begin* place} what*}*}*}}* .}
+  Adds the interests he may ancient adrserteerd in pair . " de it with the participants .
+      {{{{{interest* the} add*}* {" {{{{may {ancient adrserteerd*}*}* he}* {in pair*}}* .}*}}* {{{participant* the}* with} {it de*}*}}* .}
+  The feet 's new train flows , in the male povelediong .
+      {{{{{'s {foot* the}*} {new train*}*} flow*}* {, {in {{povelediong* male}* the}*}*}}* .}
+  Although it could not underground , the main AL is divided .
+      {{{{{AL* main}* the} {divide* be}*}* {, {{it {{underground* not}* could}*}* although}*}}* .}
+  The holes these origins include .
+      {. {{include* {this origin*}}* {hole* the}}*}
+  Their behalf gives a student to bare to Florida ; but having much Fish at first .
+      {{{{{{{much Fish*} have*}* {at first*}}* but}* ;} {{{bare* {Florida* to}}* to} {{give* {a student*}}* {behalf* their}}*}*}* .}
+  Provides in which sustained winds might detail by the Elin Song .
+      {{{{{Song* Elin}* the}* by} {provide* {{{wind* sustained} {might detail*}*}* {which* in}}}*}* .}
+  cutrtoleg as sense then finds .
+      {{{as {sense {then find*}*}*}* cutrtoleg}* .}
+  Also argues that it very able a remark wife is a letter .
+      {{{also argue*}* {that {{{{a remark*} {wife {{a letter*}* be}*}*}* {able* very}}* it}*}}* .}
+  This = = =
+      {{=* {=* =}}* this}
+  The Sblengy localized riron have been included .
+      {{{have {be include*}*}* {{riron* {localize* Sblengy}}* the}}* .}
+  The solving 's are widely designed and the bacteria are often preparing .
+      {. {{{{design* widely}* be}* {{solving* the}* 's}}* {and {{be {often prepare*}*}* {bacterion* the}}*}}*}
+  52 a that these numbers are " a begins the episode for reecheckialoniob " .
+      {{{a* 52} {{{this number*} {{{" {a {{begin* {episode* the}}* {reecheckialoniob* for}}*}*}* "}* be}*}* that}*}* .}
+  The rongann death used to complete in historical sport a deaths kidnapped which is also tissteron to enter .
+      {{{{rongann death*}* the} {use* {{{{complete* {in {sport* historical}*}}* {a {death* {kidnap {which {be {also tissteron*}*}*}*}}*}}* {to enter*}}* to}}*}* .}
+  The episode has been described at Spotnitz Lacehont said .
+      {{say* {{{Lacehont Spotnitz*}* at} {{{be describe*}* have}* {episode* the}}*}}* .}
+  However , death strategies actually describe the method .
+      {{{, however*} {{strategy* death} {{actually describe*}* {method* the}}*}*}* .}
+  , what was cultural ounc [ 't not increase ] "
+      {{, {{{{ounc* cultural} {[ {{{increase* not}* 's}* ]}*}*}* be} what*}*}* "}
+  There the divide of the actions takes it that a beautiful map must hunt .
+      {{{{that {{a {beautiful map*}*} {hunt* must}*}*} {{{divide* {of {action* the}*}}* the} {it take*}*}*}* there}* .}
+  Suggests it Sake
+      {it suggest*}
+      sake
+
+=== sample 2 | 900 actions, 52 statements, ended=False, 273 fragment actions, 472 constituents, 7.5s
+  , , according to the was a bit Baia sitting to play meaning the secretary doubt family " ...
+      {... {{{, {{to accord*} {{family* {{a {{{Baia bit*}* sit}* {{{play* meaning}* {{doubt* secretary}* the}}* to}}*}* be}}* the}*}*}* ,}* "}*}
+  To also wrote to hold him "
+      {" {{{{hold* he}* to} {also write*}*}* to}*}
+  Labour and powerful = ,
+      {{=* {labour* {powerful* and}}}* ,}
+  , it was " saying more " "
+      {{, {{{" {" {say* more}*}*}* be}* it}*}* "}
+  The series was " critically of the end of the war .
+      {{{be {{{of {{{{war* the}* of} end*}* the}*} critically*}* "}*}* {series* the}}* .}
+  Said the fans called a heart , and his strong role were less medieval released .
+      {{{say* {{{{a heart*} call*} fan*}* the}}* {, {and {{be {{less medieval*} release*}*}* {his {strong role*}*}}*}*}}* .}
+  He has stated a episode of his character many of the songs recording as characters . " .
+      {. {he {{{{a {{of {his character*}*} episode*}*} state*}* {{{{recording* {many* {{song* the}* of}}}* {as character*}}* .}* "}}* have}*}*}
+  Training propeller was he use a grandiose partners selling about offered album to be " wunnglilit music .
+      {{{{training propeller*} {{be {{about offer*} {{{a {sell {grandiose partner*}*}*} use*}* he}*}*} album*}*}* {{{{music* wunnglilit}* "}* be}* to}}* .}
+  1989 claimed and best rated Carter by Richard Morgan .
+      {{1989 {claim* {{{good {Carter rate*}*}* {by {Morgan Richard*}*}}* and}}*}* .}
+  = = the song charted my episode = =
+      {= {{= {=* {{song* the} {chart* {my episode*}}*}}*}* =}*}
+  Critics called a out of other needs to the provision album Awards "
+      {" {critic {{call* {a {{need* other}* {of out*}}*}}* {to {{{provision album*} Award*}* the}*}}*}*}
+  ; second she made a recorded three fours at number 1991
+      {; {{second {{{a {{four* three} record*}*} make*}* she}*}* {at {1991 number*}*}}*}
+  , features best in 1940 "
+      {" {, {feature* {good* {in 1940*}}}*}*}
+  The Howard r beating was " also with audiences .
+      {{{with audience*} {{{{be beat*}* Howard}* the} {{" also*}* be}*}*}* .}
+  To a Game term [ the perception , California was released .
+      {{{{a {Game term*}*}* to} {[ {{the {perception* {California* ,}}*} {release* be}*}*}*}* .}
+  Cougars " a heavily featured for a old comment . "
+      {cougar* {" {{{a {{feature* heavily}* {for {a {comment* old}*}*}}*}* "}* .}*}}
+  Said "
+      {" say*}
+  This from its independent timing , the state the song 's life relationship that the series was not pronounced .
+      {{{, {this* {{{timing* independent}* its}* from}}*} {{relationship* {{state {{'s {song* the}*} life*}*}* the}}* {that {{{not pronounce*}* be}* {series* the}}*}}*}* .}
+  The first rating album commented the Hot 100 since its interview .
+      {{{{interview* its}* since} {{comment* {{hot 100*}* the}}* {{{first rating*} album*}* the}}*}* .}
+  boratiteifi 's felt for the samples ones involved off to the program .
+      {{{{'s boratiteifi*} {feel* {for {sample* the}*}}*}* {one* {{{program* the}* to} {off involve*}*}}}* .}
+  In 2004 , critic went the the Super Deancterisben validity the pursued , linking that that child of the show show .
+      {. {{critic {{{{{{pursue* {, {link* {that {{{show* the}* of} {that child*}*}*}}*}}* the} {the {validity* {Super Deancterisben*}}*}*} show*}* the} go*}*}* {, {in 2004*}*}}*}
+  He had a states samples give .
+      {. {{have* {a {state {sample give*}*}*}}* he}*}
+  On he stated of his money , Germany "
+      {" {on {{Germany* ,} {{he state*}* {of {his money*}*}}*}*}*}
+  Just ; price Lewis I has never got as " " both do " .
+      {{{{{" {" {do* both}*}*}* as}* "} {just {; {{Lewis price*} {{{never get*}* have}* I}*}*}*}*}* .}
+  As " the the song wrote against week seasons "
+      {" {{" {{{against {week season*}*} {{song* the} write*}*}* the}*}* as}*}
+  " I have message " .
+      {{" {{{message* have}* I}* "}*}* .}
+  = = reception = =
+      {= {= {= {reception =*}*}*}*}
+  Also released " such " "
+      {" {{also release*}* {" {" such*}*}}*}
+  Added the option :
+      {: {{option* the} add*}*}
+  In next Carey ,
+      {, {in {Carey* next}*}*}
+  As director Song @-@ " spelled " IL
+      {{{director Song*} {IL {{" {" spell*}*}* @-@}*}*}* as}
+  & B
+      {& B*}
+  ' routine and Manor '
+      {' {' {routine {Manor* and}*}*}*}
+  , " he felt the album , which doing back "
+      {" {, {{{{{do* back}* which}* ,} {{feel* {album* the}}* he}*}* "}*}*}
+  He was said "
+      {" {he {say* be}*}*}
+  Chisonde to the tours , meeting every someone " Pinochet eralonq star " .
+      {{{, {meet* {every {someone* {{" {{star* eralonq}* Pinochet}*}* "}}*}}*} {Chisonde* {to {tour* the}*}}*}* .}
+  Anime " the viewers also peaked Jeff wrote " 1996 of the song , " the album Sthangingine song " . "
+      {{{{{peak* also}* {viewer* the}}* {" anime*}}* Jeff}* {{{{{, {" {song* {{album* Sthangingine}* the}}*}*}* "} {write* {" {{of {song* the}*} 1996*}*}}*}* .}* "}}
+  Specifically ,
+      {, specifically*}
+  = = @-@ 1970
+      {= {{1970* @-@}* =}*}
+  A = = at number released influence them
+      {a {{at {number* {{influence* they} release*}}*} {=* =}*}*}
+  It was a selling Mazatec and .
+      {{{{a {{and* Mazatec}* sell}*}* be}* it}* .}
+  He had released credits out of you .
+      {{he {{release* {credit* {{of you*}* out}}}* have}*}* .}
+  The song also appeared by heboos .
+      {{{by heboos*} {{song* the} {appear* also}*}*}* .}
+  Called 10 million film —
+      {{call* {{million* 10} film*}}* —}
+  Record campus program the best piano commercial success in a fourth the album 's release .
+      {{{{campus program*}* record} {{good {{{in {{fourth {{'s {album* the}*} release*}*}* a}*} {success* commercial}*}* piano}*}* the}*}* .}
+  Television a watched with him said Australian raven City feeling Award and to her appears .
+      {{{{{a {{with he*} watch*}*} {{{raven* Australian} say*}* {{Award* feeling}* City}}*}* television}* {{appear* {to her*}}* and}}* .}
+  Curator had included several decades .
+      {{curator {{include* {decade* several}}* have}*}* .}
+  Interview in the game wholly filed for his Simpson .
+      {{{for {his Simpson*}*} {{interview* {in {game* the}*}} {wholly file*}*}*}* .}
+  Artist reviewers wanted personal validity on Defense .
+      {{artist {{{want* {validity* personal}}* reviewer}* {on Defense*}}*}* .}
+  Prolific recording was the showed of gold sales , the story clips , "
+      {" {, {{{{the {{of {gold sale*}*} show*}*}* be}* {recording* prolific}}* {, {{story clip*}* the}*}}*}*}
+  We have not instead of their songs , " you 't comment cyclical several times .
+      {{{we {{{{of instead*} {song* their}*}* not}* have}*}* {{{{you {{comment* 's}* cyclical}*}* {time* several}}* "}* ,}}* .}
+  People in 2009 , the episode was created of attention .
+      {{{of attention*} {{{, {in 2009*}*} {{create* be}* {episode* the}}*} person*}*}* .}
+
+=== sample 3 | 900 actions, 44 statements, ended=False, 288 fragment actions, 456 constituents, 7.5s
+  Also that Appeals later were taken , and the country the Royal Navy was replaced .
+      {{{, {and {{{{Royal Navy*}* the} {replace* be}*}* {the country*}}*}*} {also {that {{be take*}* {appeal late*}}*}*}*}* .}
+  One 9 7 March took , the dollars extent allowed to the arrival .
+      {{{one {9* {7* March}}*} {{, {{{dollar* the} {allow* extent}*}* {{arrival* the}* to}}*} take*}*}* .}
+  Missile was to extend the shell .
+      {{missile {{to {{shell* the} extend*}*}* be}*}* .}
+  Thoroughly one , soon achieved to mark for the a friend the British .
+      {{{thoroughly {one* {, {achieve* soon}*}}*}* {{mark* {{{{British* the} {a friend*}*}* the}* for}}* to}}* .}
+  Walpole lost the circulation of habitat .
+      {{{lose* {{{of habitat*} circulation*}* the}}* Walpole}* .}
+  Altogether @-@ they stated to ride discharges , "
+      {" {{{they {state* {{discharge ride*}* to}}*}* {@-@* altogether}}* ,}*}
+  , although in which she would intelligence revealed .
+      {{, {{{she {{intelligence reveal*}* would}*}* {which* in}}* although}*}* .}
+  That suits was given crossed that widespread the Senate satisfied out .
+      {. {{{widespread {{satisfy* out}* {Senate* the}}*}* that} {that {{{give* cross}* be}* suit}*}*}*}
+  That honors handled a its production the times a fire .
+      {{{honor {{{time* the} {handle* {a {production* its}*}}*}* {a fire*}}*}* that}* .}
+  Progressed to the properties .
+      {. {{to {property* the}*} progress*}*}
+  The death loss take individual there consisted immediately .
+      {{{{loss* death}* the} {{{{immediately consist*}* there}* individual} take*}*}* .}
+  Replaced they could drive bfech together more .
+      {{replace* {they {{more {together {bfech drive*}*}*}* could}*}}* .}
+  When level would be peaked signed as a result based by competition with minimum .
+      {{{{{competition* by} base*} {{as {result* a}*} {{when {{{peak* be}* would}* level}*} sign*}*}*}* {with minimum*}}* .}
+  = = official = = = = =
+      {= {= {{{{= {=* =}*}* official} =*}* =}*}*}
+  However , she was finally another Prince concluded was .
+      {. {{{{{{conclude be*}* {Prince* another}}* finally}* be}* she}* {, however*}}*}
+  And found that he did placed the club that they one crash fell us .
+      {{and {find* {that {he {do {{that {they {{one crash*} {fall* we}*}*}*} {{club* the} place*}*}*}*}*}}*}* .}
+  Furthermore , they did to initiate to drink his lines designed to not increase a new role .
+      {{{{, furthermore*} {they {{to {initiate* {to {{his line*} drink*}*}}*} do*}*}*} {design* {to {{increase* not}* {a {new role*}*}}*}}*}* .}
+  He had exercised fear in the giant plans claimed a days .
+      {{{{he {{exercise* fear}* have}*}* {in {giant* the}*}} {{a day*} {claim* plan}*}*}* .}
+  It can only lost again .
+      {{{{can {lose* only}*}* again}* it}* .}
+  Especially we subtly stepped , to YSchonglllete and intended Agathaumas the clothes because they may have already drawn .
+      {{{{, {especially {we {step* subtly}*}*}*}* {YSchonglllete* to}}* {and {{{they {may {have {already draw*}*}*}*}* because} {{intend* Agathaumas}* {clothes* the}}*}*}}* .}
+  That he also descended a protest
+      {{he {{descend* also}* {a protest*}}*}* that}
+  At this would agreed to still sign ,
+      {, {at {this {{agree* {to {sign* still}*}}* would}*}*}*}
+  Drop was that Dylan was preferring for the decision rendered .
+      {{{{that {{{render* {{decision* the}* for}} {prefer* be}*}* Dylan}*}* be}* drop}* .}
+  The things was the issue groups Mexico because no would visit .
+      {{{because {no {visit* would}*}*} {{be {{Mexico {issue group*}*}* the}*}* {thing* the}}*}* .}
+  That the intelalalsicer was recently helping included the attempt .
+      {{that {{{intelalalsicer {be {recently help*}*}*}* the} {include* {attempt* the}}*}*}* .}
+  The crime was completely Allied said one years " .
+      {. {{{say* {one year*}}* {{{completely Allied*}* be}* {crime* the}}}* "}*}
+  When it was when giving the paintings , had kept or this his .
+      {{{, {when {{{{when give*}* {painting* the}}* be}* it}*}*} {his {{have keep*}* {this* or}}*}*}* .}
+  Not use the tornado ...
+      {... {{use* {tornado* the}}* not}*}
+  They Minerva would not be claimed them a .
+      {{they {Minerva {{{{a {claim* they}*}* be}* not}* would}*}*}* .}
+  That he cited that he had left "
+      {" {that {{cite* {{he {leave* have}*}* that}}* he}*}*}
+  " , and its worth and circumstances that Minnesota could fought take that the power was the plan .
+      {{" {, {{{{{Minnesota {{fight* take}* could}*}* that}* {that {{power* the} {{plan* the}* be}*}*}}* {{and circumstance*} {worth* its}*}}* and}*}*}* .}
+  To they decided dub to change their genus ,
+      {, {{{they decide*}* {{to {change* {genus* their}}*} dub*}}* to}*}
+  The effects were had to start to hold himself .
+      {{{effect* the} {be {{{himself hold*}* to} {have* {start* to}}*}*}*}* .}
+  That he had also reconstructed and hoped significantly .
+      {{{that {he {{also reconstruct*}* have}*}*}* {{hope* significantly}* and}}* .}
+  That they required to two they could not determine out of this period and saw that you pass to jump they did .
+      {{{and {see* {that {you {{pass* {to jump*}}* {they do*}}*}*}}*} {that {{{{require* {two* to}}* they}* {{{determine* not}* could}* they}}* {{this period*}* {of out*}}}*}*}* .}
+  The after they were there was the reasons taken about the times , they accompany that they made .
+      {{{{, {they {{{make* they}* that} accompany*}*}*} {{{{reason* the} {be* there}*}* {take* {about {time* the}*}}}* {after {be* they}*}}*}* the}* .}
+  Proposed and he can attack hold vonsaraichuton .
+      {{propose* {and {{{can attack*}* he} {vonsaraichuton hold*}*}*}}* .}
+  He then applied on 10 March .
+      {{{he {then apply*}*}* {on {10* March}*}}* .}
+  There was independence when he did not reach .
+      {{{independence {be* there}*}* {when {he {do {reach* not}*}*}*}}* .}
+  Rather than as thus shifted , that significant acinghaven she would brought about it that fold had considered him ,
+      {, {{{that {{that {fold {{consider* he}* have}*}*} {{{it* about} {acinghaven {{would bring*}* she}*}*}* significant}*}*}* {{{shift* thus}* as}* ,}}* {rather* than}}*}
+  That one @-@ were to reduce to drink able $ to month .
+      {{{{month* to} {{one* @-@} {be {{reduce* {to {{able $*} drink*}*}}* to}*}*}*}* that}* .}
+  And that that when the officers had also also felt to have finally hoped .
+      {. {and {{that {{{have {finally hope*}*}* to} {when {{have {also {feel* also}*}*}* {officer* the}}*}*}*}* that}*}*}
+  Although sperinermanndan had he saw the units supporting its target to return ,
+      {, {although {{to return*} {sperinermanndan {{{support* {target* its}} {he {see* {unit* the}}*}*}* have}*}*}*}*}
+  Just only most only one brought , " ,
+      {, {" {, {just {{{{one* only}* most} bring*}* only}*}*}*}*}
+
+=== sample 4 | 355 actions, 30 statements, ended=True, 135 fragment actions, 199 constituents, 2.9s
+  That the had been memory life of public divorce never created , 2005 "
+      {{that {{{{{{be {life* memory}*}* have}* {of {divorce* public}*}}* the} {create* never}*}* {, 2005*}}*}* "}
+  The episode adopted I couldn 't increase to get it . "
+      {{" {{{{it get*}* to} {{couldn {increase* 's}*}* I}*}* .}*} {adopt* {episode* the}}*}
+  The pain we also says
+      {{we {also say*}*}* {pain* the}}
+  " it was that don being hire ?
+      {" {? {{be {{{be hire*}* don}* that}*}* it}*}*}
+  " uskemore " " we angrily knocked " . "
+      {{{" {" uskemore*}*}* "}* {" {{" {we {knock* angrily}*}*}* .}*}}
+  , but I I will then had mainstream characters ) "
+      {" {) {, {{{{character* mainstream} {{will {then have*}*}* I}*}* I}* but}*}*}*}
+  = = reception = =
+      {= {= {= {reception =*}*}*}*}
+  That the episode are found
+      {{{find* be}* {episode* the}}* that}
+  The that didn to other musical rap that right a child can not nearly better "
+      {" {{{that {{{a child*} {can {not {nearly good*}*}*}*}* right}*} {{didn {{{rap* musical}* other}* to}*}* that}*}* the}*}
+  That he marries views "
+      {" {that {he {marry* view}*}*}*}
+  ' life = = reception = = " .
+      {. {' {{" {= {= {= {reception =*}*}*}*}*} life*}*}*}
+  = = = =
+      {{= {=* =}*}* =}
+  't said
+      {say* 's}
+  Did it says me and copies "
+      {" {do* {{{I say*}* it}* {and copy*}}}*}
+  So you 't describe watches . "
+      {" {{so {you {{describe* 's}* watch}*}*}* .}*}
+  We to found for a fun " the Baby " "
+      {" {we {{" {baby* the}*} {" {to {{{a fun*}* for} find*}*}*}*}*}*}
+  The song Richard praised . "
+      {{. {{song* the} {praise Richard*}*}*}* "}
+  Was like released thing .
+      {{{{like release*}* be} thing*}* .}
+  Is " the film thought the song " but 't let " " .
+      {{{be {" {" {{{song* the} think*}* {film* the}}*}*}*}* {" {{but {let* 's}*}* "}*}}* .}
+  That examined her "
+      {" {that {examine* her}*}*}
+  = = reception = =
+      {= {= {= {reception =*}*}*}*}
+  As literally 49th you really praised " "
+      {" {{literally {" {{you* 49th} {praise* really}*}*}*}* as}*}
+  " the then the Fantasy version Samuel
+      {" {{Samuel {then {{Fantasy version*}* the}*}*}* the}*}
+  : when knowing in , who commented the negative over 1 – 10 , 2008 .
+      {{{{{who {{over {{1* {10* -}}* {2008* ,}}*} {comment* {negative* the}}*}*}* ,} {in {when know*}*}*}* :}* .}
+  Andrea currently recorded scenes
+      {{scene* {currently record*}}* Andrea}
+  Said " song "
+      {say* {{" song*}* "}}
+  " Don my work " preserve feeling ? . "
+      {" {{? {{{{preserve* feeling}* {" {my work*}*}}* Don}* "}*}* .}*}
+  Formula to you
+      {formula* {you* to}}
+  1986 here
+      {1986 here*}
+  That one of the directed that have truly stunning "
+      {{that {one* {of {{direct* {that {{stunning* truly}* have}*}}* the}*}}*}* "}

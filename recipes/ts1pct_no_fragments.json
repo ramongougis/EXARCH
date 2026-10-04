@@ -1,0 +1,25 @@
+{
+  "_comment": "Ablation of the fragment layer (README §3.B): tinystories_1pct with no closed fragments and no contexts-with-a-hole, so every derivation is built leaf by leaf with REDUCE (pure External Merge). Compare against logs/tinystories_1pct_planar_* (E v2). Non-embedding parameters are unchanged; the action vocabulary shrinks by the 4,096 fragment rows.",
+
+  "n_lemma_actions": 8192,
+  "n_feats_actions": 256,
+  "n_closed_fragments": 0,
+  "n_context_fragments": 0,
+  "max_internal_merge_index": 8,
+  "max_stack_depth": 64,
+  "max_spell_bytes": 24,
+
+  "max_nodes_per_action": 8,
+
+  "fragment_max_depth": 3,
+  "fragment_min_count": 5,
+
+  "n_layer": 6,
+  "n_head": 8,
+  "n_embd": 256,
+  "block_size": 1024,
+  "dropout": 0.1,
+  "bias": false,
+
+  "use_phi": false
+}

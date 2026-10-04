@@ -1,0 +1,23 @@
+{
+  "run": "tinystories_1pct_planar_2026-10-03_23-50-46",
+  "data": "data/tinystories",
+  "valid_chars": 1591942,
+  "documents": 2000,
+  "documents_rebuilt_exactly": 1977,
+  "residue_nats": {
+    "forms": 30620.86822551822,
+    "spacing": 23225.28091585027,
+    "order": 4272.429528053478,
+    "receipts": 630.5319406847813
+  },
+  "residue_bits_per_char": {
+    "forms": 0.02775011573076756,
+    "spacing": 0.02104787586516988,
+    "order": 0.0038718828278105155,
+    "receipts": 0.000571418622002578
+  },
+  "residue_bits_per_char_total": 0.05324129304575054,
+  "e_bits_per_char": 1.0955069610604802,
+  "complete_bits_per_char": 1.1487482541062308,
+  "residue_share_of_bits": 0.046347224342181276
+}

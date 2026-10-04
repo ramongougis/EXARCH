@@ -68,7 +68,7 @@ from .merge import (
     movable_terms, n_movable, order_bit, pair_hash, planar_bits, planar_key, quotient_contraction,
     quotient_deletion, so_from_json, so_to_json, substitute, subtree_at,
 )
-from .phi import CompositionPlan
+from .phi import CompositionPlan, ConstituentTable
 
 MODE_TREE, MODE_FEATS, MODE_SPELL = 0, 1, 2
 
@@ -854,17 +854,23 @@ def split_at_statements(seq: ActionSequence, max_len: int) -> Tuple[List[ActionS
     return pieces, dropped
 
 
-def sequence_to_arrays(seq: ActionSequence) -> Dict[str, np.ndarray]:
-    """Compact φ-less storage of one sequence (what the trainer keeps for a whole corpus):
+def sequence_to_arrays(seq: ActionSequence, table: Optional[ConstituentTable] = None) -> Dict[str, np.ndarray]:
+    """Compact storage of one sequence (what the trainer keeps for a whole corpus):
     actions int32 [L], state_ids int16 [L], ext_targets int8 [L] (order bit 0/1; −1 = no decision
-    or residue); all aligned to the ACTION index, shifted by `collate_arrays`."""
+    or residue); all aligned to the ACTION index, shifted by `collate_arrays`. With a constituent
+    table, also top int32 [L]: the table id of the stack top after each action (−1: none), for φ."""
     ext = np.array([-1 if e is None or e < 0 else e for e in seq.ext], dtype=np.int8)
-    return {"actions": np.asarray(seq.actions, dtype=np.int32), "state_ids": np.asarray(seq.state_ids, dtype=np.int16),
-            "ext_targets": ext}
+    out = {"actions": np.asarray(seq.actions, dtype=np.int32), "state_ids": np.asarray(seq.state_ids, dtype=np.int16),
+           "ext_targets": ext}
+    if table is not None:
+        out["top"] = np.array([-1 if t is None else table.intern(t) for t in seq.top], dtype=np.int32)
+    return out
 
 
-def collate_arrays(items: Sequence[Dict[str, np.ndarray]], layout: ActionLayout) -> Dict[str, torch.Tensor]:
-    """Batch of `sequence_to_arrays` records → the same tensors as `collate` (without φ)."""
+def collate_arrays(items: Sequence[Dict[str, np.ndarray]], layout: ActionLayout, table: Optional[ConstituentTable] = None,
+                   n_lemma_actions: int = 0, n_feats_actions: int = 0) -> Dict[str, object]:
+    """Batch of `sequence_to_arrays` records → the same tensors as `collate`; with the constituent
+    table the records were stored against, also phi_plan and phi_top (as `collate(build_phi=True)`)."""
     B = len(items)
     T = max(int(it["actions"].shape[0]) for it in items)
     x = torch.full((B, T), layout.PAD, dtype=torch.long)
@@ -881,7 +887,18 @@ def collate_arrays(items: Sequence[Dict[str, np.ndarray]], layout: ActionLayout)
         if n > 1:
             et = torch.from_numpy(it["ext_targets"][:n - 1].astype(np.int64))
             ext_targets[b, 1:n] = torch.where(et >= 0, et, torch.full_like(et, -100))
-    return {"x": x, "y": y, "state_ids": state_ids, "ext_targets": ext_targets}
+    out: Dict[str, object] = {"x": x, "y": y, "state_ids": state_ids, "ext_targets": ext_targets}
+    if table is not None:
+        plan, rows = table.plan(np.concatenate([it["top"] for it in items]).astype(np.int64), n_lemma_actions, n_feats_actions)
+        phi_top = torch.full((B, T), -1, dtype=torch.long)
+        off = 0
+        for b, it in enumerate(items):
+            n = int(it["top"].shape[0])
+            if n > 1:
+                phi_top[b, 1:n] = torch.from_numpy(rows[off:off + n - 1])
+            off += n
+        out.update(phi_plan=plan, phi_top=phi_top)
+    return out
 
 
 def collate(seqs: Sequence[ActionSequence], cfg: ActionSpaceConfig, layout: ActionLayout,

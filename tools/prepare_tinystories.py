@@ -51,7 +51,8 @@ def conllu_block(doc_id: str, doc, misc_offsets: bool = True) -> str:
         for tok in sent.to_dict():
             tid = tok["id"]
             if isinstance(tid, (tuple, list)):
-                lines.append(f"{tid[0]}-{tid[-1]}\t{tok.get('text', '_')}\t_\t_\t_\t_\t_\t_\t_\t_")
+                # the range carries the token's own MISC (SpaceAfter): the words inside it do not
+                lines.append(f"{tid[0]}-{tid[-1]}\t{tok.get('text', '_')}\t_\t_\t_\t_\t_\t_\t_\t{tok.get('misc') or '_'}")
                 continue
             misc = tok.get("misc") or "_"
             if not misc_offsets:

@@ -100,6 +100,7 @@ class EXARCHConfig:
     phi_margin: float = 0.1
     phi_margin_weight: float = 0.1
     phi_margin_max_triples: int = 1024
+    phi_shuffle_seed: int = -1         # ≥ 0: random lemma → function assignment (README Phase 3 control)
 
     def action_space(self) -> ActionSpaceConfig:
         return ActionSpaceConfig(
@@ -165,6 +166,8 @@ class EXARCH(nn.Module):
         self.register_buffer("action_enabled", torch.ones(V, dtype=torch.bool), persistent=False)
         self.apply(init_gpt_weights)
         scale_residual_projections(self, cfg.n_layer)
+        if cfg.use_phi and cfg.phi_shuffle_seed >= 0:
+            self.lexical.shuffle_assignment(cfg.phi_shuffle_seed)
 
     def set_fragment_counts(self, n_closed: int, n_contexts: int) -> None:
         """Disable FRAG/CTX action ids beyond the inventory actually in use, so a configured
@@ -218,6 +221,9 @@ class EXARCH(nn.Module):
                 ext_targets: Optional[torch.Tensor] = None, cond: Optional[torch.Tensor] = None,
                 phi_plan: Optional[CompositionPlan] = None, phi_top: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
         cfg = self.cfg
+        if cfg.use_phi and y is not None and (phi_plan is None or phi_top is None):
+            raise ValueError("use_phi=true needs phi_plan and phi_top in every training/eval batch; without them φ "
+                             "would silently be inactive (collate_arrays builds both from a ConstituentTable)")
         phi_table = self._phi_table(phi_plan)
         phi_feats = None
         if phi_table is not None and phi_top is not None:

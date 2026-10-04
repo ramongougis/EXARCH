@@ -1,0 +1,25 @@
+{
+  "_comment": "Best build so far on the size-matched WikiText-103 slice (2026-10-04): no fragments (TinyStories ablation) and the lemma cap at 32,768 (WT cap run), on the detokenized parse (data/wikitext103_detok, README §3.A item 5). Run with --batch-size 4 --grad-accum 3 (effective batch 12) for the 6 GiB laptop GPU.",
+
+  "n_lemma_actions": 32768,
+  "n_feats_actions": 256,
+  "n_closed_fragments": 0,
+  "n_context_fragments": 0,
+  "max_internal_merge_index": 8,
+  "max_stack_depth": 64,
+  "max_spell_bytes": 24,
+
+  "max_nodes_per_action": 8,
+
+  "fragment_max_depth": 3,
+  "fragment_min_count": 5,
+
+  "n_layer": 6,
+  "n_head": 8,
+  "n_embd": 256,
+  "block_size": 1024,
+  "dropout": 0.1,
+  "bias": false,
+
+  "use_phi": false
+}

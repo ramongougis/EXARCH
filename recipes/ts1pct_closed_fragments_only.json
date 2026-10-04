@@ -1,0 +1,25 @@
+{
+  "_comment": "Ablation of contexts-with-a-hole (README §3.B, the Δ^c side of the coproduct): tinystories_1pct with closed fragments kept (2,048) and no context fragments. Compare against logs/tinystories_1pct_planar_* (E v2, both kinds) and the no-fragments ablation. Non-embedding parameters are unchanged; the action vocabulary shrinks by the 2,048 context rows.",
+
+  "n_lemma_actions": 8192,
+  "n_feats_actions": 256,
+  "n_closed_fragments": 2048,
+  "n_context_fragments": 0,
+  "max_internal_merge_index": 8,
+  "max_stack_depth": 64,
+  "max_spell_bytes": 24,
+
+  "max_nodes_per_action": 8,
+
+  "fragment_max_depth": 3,
+  "fragment_min_count": 5,
+
+  "n_layer": 6,
+  "n_head": 8,
+  "n_embd": 256,
+  "block_size": 1024,
+  "dropout": 0.1,
+  "bias": false,
+
+  "use_phi": false
+}

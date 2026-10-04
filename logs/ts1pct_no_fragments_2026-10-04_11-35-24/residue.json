@@ -1,0 +1,23 @@
+{
+  "run": "ts1pct_no_fragments_2026-10-04_11-35-24",
+  "data": "data/tinystories",
+  "valid_chars": 1591942,
+  "documents": 2000,
+  "documents_rebuilt_exactly": 1977,
+  "residue_nats": {
+    "forms": 30620.86822551822,
+    "spacing": 23225.28091585027,
+    "order": 4272.429528053478,
+    "receipts": 630.5319406847813
+  },
+  "residue_bits_per_char": {
+    "forms": 0.02775011573076756,
+    "spacing": 0.02104787586516988,
+    "order": 0.0038718828278105155,
+    "receipts": 0.000571418622002578
+  },
+  "residue_bits_per_char_total": 0.05324129304575054,
+  "e_bits_per_char": 0.9949468326711091,
+  "complete_bits_per_char": 1.0481881257168597,
+  "residue_share_of_bits": 0.050793642610040664
+}

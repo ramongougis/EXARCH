@@ -38,7 +38,7 @@ from core.merge import (
 )
 from core.corpus import Lexicon, RealizationTable, Sentence, Token, read_conllu, realize_tokens, sentence_to_trees
 from core.phi import (
-    CompositionPlan, LexicalWavelets, MergeCombiner, bracketing_margin_loss, compose, compose_so, haar_analysis,
+    CompositionPlan, ConstituentTable, LexicalWavelets, MergeCombiner, bracketing_margin_loss, compose, compose_so, haar_analysis,
     haar_synthesis, interior_fraction, renyi2_add, scale_band_energy, shannon_add,
 )
 from core.actions import (
@@ -46,6 +46,7 @@ from core.actions import (
     collate, collate_arrays, encode_state, linearize, replay, sequence_to_arrays, split_at_statements,
 )
 from core.baseline import TokenLM, TokenLMConfig, body_params, pick_width
+from core.residue import ResidueCoder, rebuilt_order
 from core.corpus import group_by_document, open_text
 from model import EXARCH, EXARCHConfig, bits_per_char
 
@@ -258,6 +259,33 @@ def test_corpus():
         assert b"\r" not in raw and raw.decode("utf-8") == two      # LF on every platform, bytes exactly as written
     ok("CoNLL-U → lexicon → trees; lexicon save/load; realization lookup + sentence-initial rule; newdoc ids; .zst round trip")
 
+    # residue coder: MWT + MISC spacing rebuild the exact text; costs are finite; a changed text needs receipts
+    doc = ("# newdoc id = d1\n# sent_id = 1\n# text = He couldn't go.\n"
+           "1\tHe\the\tPRON\tPRP\tCase=Nom\t4\tnsubj\t_\t_\n"
+           "2-3\tcouldn't\t_\t_\t_\t_\t_\t_\t_\t_\n"
+           "2\tcould\tcould\tAUX\tMD\tVerbForm=Fin\t4\taux\t_\t_\n"
+           "3\tn't\tnot\tPART\tRB\tPolarity=Neg\t4\tadvmod\t_\t_\n"
+           "4\tgo\tgo\tVERB\tVB\tVerbForm=Inf\t0\troot\t_\tSpaceAfter=No\n"
+           "5\t.\t.\tPUNCT\t.\t_\t4\tpunct\t_\tSpacesAfter=\\n\\n\n\n"
+           "# sent_id = 2\n# text = The dog barked.\n"
+           "1\tThe\tthe\tDET\tDT\tDefinite=Def|PronType=Art\t2\tdet\t_\t_\n"
+           "2\tdog\tdog\tNOUN\tNN\tNumber=Sing\t3\tnsubj\t_\t_\n"
+           "3\tbarked\tbark\tVERB\tVBD\tMood=Ind|Tense=Past|VerbForm=Fin\t0\troot\t_\tSpaceAfter=No\n"
+           "4\t.\t.\tPUNCT\t.\t_\t3\tpunct\t_\tSpaceAfter=No\n\n")
+    rs = list(read_conllu(doc))
+    assert rs[0].mwt == [(1, 2, "couldn't", None)] and rs[0].tokens[3].space_after == "" and rs[0].tokens[4].space_after == "\n\n"
+    text = "He couldn't go.\n\nThe dog barked."
+    assert ResidueCoder.rebuild_text(rs) == text
+    rlex = Lexicon.build(rs)
+    coder = ResidueCoder(rlex, len(rlex.lemmas), len(rlex.feats), 24).fit([(rs, text)])
+    nats, exact = coder.cost(rs, text)
+    assert exact and all(math.isfinite(v) and v >= 0 for v in nats.values())
+    nats2, exact2 = coder.cost(rs, text.replace("go.", "go!"))
+    assert not exact2 and nats2["receipts"] > nats["receipts"]
+    assert all(rebuilt_order(t) == sorted(rebuilt_order(t)) for s in rs for t in sentence_to_trees(s, rlex))
+    ok(f"residue coder: multiword token + SpaceAfter/SpacesAfter rebuild the exact text; costs finite "
+       f"({sum(nats.values()):.2f} nats); a changed character costs receipts ({nats2['receipts']:.2f} nats)")
+
 
 # ------------------------------------------------------------------------------
 # 3. φ combiner
@@ -461,6 +489,27 @@ def test_actions():
         assert torch.equal(ref[k], arr[k]), k
     ok("sequence_to_arrays + collate_arrays match collate on every tensor")
 
+    # φ through the corpus constituent table (the trainer's path) matches collate(build_phi=True)
+    ctab = ConstituentTable()
+    arr_phi = collate_arrays([sequence_to_arrays(p, ctab) for p in pieces], layout, ctab, cfg.n_lemma_actions, cfg.n_feats_actions)
+    ref_phi = collate(pieces, cfg, layout, build_phi=True)
+    assert torch.equal(arr_phi["phi_top"] >= 0, ref_phi["phi_top"] >= 0)
+    assert arr_phi["phi_plan"].n_rows == ref_phi["phi_plan"].n_rows
+    assert arr_phi["phi_plan"].rot_triples.shape == ref_phi["phi_plan"].rot_triples.shape
+    torch.manual_seed(0)
+    lexw = LexicalWavelets(cfg.n_lemma_actions + 1, cfg.n_feats_actions, 64)
+    for kind in ("renyi2", "shannon"):
+        comb = MergeCombiner(kind, 64)
+        feats = []
+        for b in (ref_phi, arr_phi):
+            tab = compose(b["phi_plan"], lexw, comb)
+            feats.append((tab[b["phi_top"].clamp(min=0)] * (b["phi_top"] >= 0).unsqueeze(-1),
+                          bracketing_margin_loss(tab, comb, b["phi_plan"].rot_triples, 0.1)[0]))
+        assert torch.allclose(feats[0][0], feats[1][0], atol=1e-5), kind
+        assert torch.allclose(feats[0][1], feats[1][1], atol=1e-5), kind
+    ok(f"ConstituentTable φ path: {len(ctab)} constituents; plan rows, φ(stack top) at every position and the bracketing "
+       f"margin loss match collate(build_phi=True) under renyi2 and shannon")
+
     # masks vs transition validity agree on every reachable (state, class) pair we touched
     seqs = [linearize(r, cfg, layout, lexicon=lex, fragments=inv) for r in trees[:64]]
     for s in seqs:
@@ -510,6 +559,15 @@ def test_model(sents, lex, trees, inv, acfg, layout, train: bool):
     v = {k: float(out[k].detach()) for k in ("loss", "loss_action", "loss_ext", "loss_phi", "phi_interior")}
     ok(f"forward/backward finite; {model.num_params()/1e6:.2f}M params; masked actions carry zero probability; "
        f"loss {v['loss']:.3f} (action {v['loss_action']:.3f}, ext {v['loss_ext']:.3f}, φ {v['loss_phi']:.3f}, φ interior {v['phi_interior']:.2f})")
+    try:
+        model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"])
+        raise AssertionError("use_phi=true without a composition plan must raise, not train φ-less")
+    except ValueError:
+        pass
+    shuffled = EXARCH(EXARCHConfig(**{**cfg.__dict__, "phi_shuffle_seed": 3}))
+    perm = shuffled.lexical.lemma_perm
+    assert sorted(perm.tolist()) == list(range(perm.numel())) and not torch.equal(perm, torch.arange(perm.numel()))
+    ok("use_phi without a plan raises; phi_shuffle_seed installs a non-identity lemma → function permutation")
 
     # config JSON round trip + the shipped config and recipe load
     with tempfile.TemporaryDirectory() as td:
