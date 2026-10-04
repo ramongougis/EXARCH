@@ -8,7 +8,7 @@
 
 ---
 
-# Complete Architectural Blueprint
+# Architectural Blueprint
 
 ```
                       [ Exact Storage Tier (Layers A–D) ]
