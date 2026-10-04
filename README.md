@@ -6,8 +6,6 @@
 
 <br>
 
-Here is the complete, uninterrupted architectural blueprint for the pure **Chomsky–Marcolli–Berwick algebraic-neurobiological engine**. The entire derivation is modeled as a Hopf algebra Markov chain operating over a workspace of continuous wave packets in a deformed semiring.
-
 ---
 
 # Complete Architectural Blueprint
