@@ -1,0 +1,84 @@
+EXARCH train.py | 2026-10-04T14:00:21 | run ts1pct_phi_renyi2_2026-10-04_14-00-21
+args: {"data": "data/tinystories", "train_name": "train", "valid_name": "valid", "config": "config.json", "override": "recipes/ts1pct_phi_renyi2.json", "run": "ts1pct_phi_renyi2", "epochs": 3.0, "batch_size": 12, "grad_accum": 1, "lr": 0.0006, "min_lr_ratio": 0.1, "warmup_frac": 0.1, "weight_decay": 0.1, "grad_clip": 1.0, "eval_every": 500, "eval_batch_size": 8, "fragment_sketch_bits": 23, "samples": 3, "seed": 1337, "device": "cuda"}
+device: NVIDIA GeForce RTX 2060 with Max-Q Design 6.0 GiB; fp16 autocast
+loaded train: 21197 stories, 407493 sentences, 4453383 tokens; valid: 2000 stories, 30508 sentences, 365605 tokens (45s)
+lexicon: 8712 lemmas, 176 feature bundles from training; valid appended 259 lemmas and 1 bundles; action caps lemma=8192 feats=176
+fragments: 0 closed + 0 contexts (depth ≤ 3, count ≥ 5, count-min sketch 2×2^23) in 378s; most frequent closed: 
+dag (first 2000 stories): 359033 internal nodes → 248037 distinct (dedup ×1.45); 393732 leaves → 8328 distinct; hash reproducibility across two regenerations: identical
+  train: 2000/21197 stories linearized (41s)
+  train: 4000/21197 stories linearized (76s)
+  train: 6000/21197 stories linearized (110s)
+  train: 8000/21197 stories linearized (149s)
+  train: 10000/21197 stories linearized (192s)
+  train: 12000/21197 stories linearized (237s)
+  train: 14000/21197 stories linearized (287s)
+  train: 16000/21197 stories linearized (325s)
+  train: 18000/21197 stories linearized (370s)
+  train: 20000/21197 stories linearized (408s)
+  valid: 2000/2000 stories linearized (36s)
+linearized in 467s
+φ: 2,390,757 distinct constituents in the table (stack tops of train + valid and their subtrees); combiner renyi2, dim 256, β 1.0, margin 0.1 × weight 0.1
+train: 21197 stories (0 failed), 407493 statements, 13364598 actions, 23444 pieces ≤ 1024; story length p50/p95/max = 540/1314/3171 actions; statements dropped (longer than block): 0; multi-root sentences: 0
+  leaves 4453383 (UNK spell-out 520 = 0.01%, COPY 0 = 0.00%, 3929 spelling actions, truncated 0, feats overflow 0); internal nodes 4045890: inexpressible 4248 = 0.10%, covered by fragments 0 = 0.0% (0 FRAG + 0 CTX actions)
+  word order: 404393/407493 statements = 99.24% rebuilt exactly from one bit per vertex; 4041642 bits for the model to predict (41.8% dependent-after)
+valid: 2000 stories (0 failed), 30508 statements, 1101043 actions, 2059 pieces ≤ 1024; story length p50/p95/max = 516/811/2890 actions; statements dropped (longer than block): 0; multi-root sentences: 0
+  leaves 365605 (UNK spell-out 578 = 0.16%, COPY 0 = 0.00%, 3650 spelling actions, truncated 0, feats overflow 1); internal nodes 335097: inexpressible 326 = 0.10%, covered by fragments 0 = 0.0% (0 FRAG + 0 CTX actions)
+  word order: 30273/30508 statements = 99.23% rebuilt exactly from one bit per vertex; 334771 bits for the model to predict (41.0% dependent-after)
+residue coder (fitted on train, 93s): valid forms 0.0278, spacing 0.0210, order 0.0039, receipts 0.0006 = 0.0532 bits/char; 1977/2000 stories rebuilt exactly before receipts
+model E: vocab 8639, 6L × 256 × 8h, block 1024; params total 9,404,162 (non-embedding 6,930,434)
+training: 23444 pieces, 13,364,598 actions/epoch, batch 12×1 pieces, 1953 steps/epoch, 5859 steps total, warmup 585, lr 0.0006 → 6e-05 cosine
+step     0/5859 | loss 8.4659 action 7.7295 ext 0.7326 φ margin 0.0370 sep 0.0630 | lr 1.03e-06 | 2s | eta 14,331s | peak 2.27G
+step    50/5859 | loss 6.4537 action 5.8045 ext 0.6455 φ margin 0.0366 sep 0.0635 | lr 5.23e-05 | 32s | eta 3,620s | peak 2.37G
+step   100/5859 | loss 5.0265 action 4.4292 ext 0.5937 φ margin 0.0357 sep 0.0643 | lr 1.04e-04 | 62s | eta 3,562s | peak 2.37G
+step   150/5859 | loss 3.7264 action 3.1960 ext 0.5269 φ margin 0.0350 sep 0.0650 | lr 1.55e-04 | 104s | eta 3,921s | peak 2.37G
+step   200/5859 | loss 3.2612 action 2.7641 ext 0.4936 φ margin 0.0355 sep 0.0645 | lr 2.06e-04 | 152s | eta 4,279s | peak 2.37G
+step   250/5859 | loss 2.8916 action 2.4524 ext 0.4356 φ margin 0.0364 sep 0.0636 | lr 2.57e-04 | 216s | eta 4,831s | peak 2.37G
+step   300/5859 | loss 2.4799 action 2.1302 ext 0.3461 φ margin 0.0356 sep 0.0644 | lr 3.09e-04 | 266s | eta 4,911s | peak 2.37G
+step   350/5859 | loss 2.4463 action 2.0920 ext 0.3506 φ margin 0.0365 sep 0.0635 | lr 3.60e-04 | 327s | eta 5,124s | peak 2.38G
+step   400/5859 | loss 2.2420 action 1.8997 ext 0.3386 φ margin 0.0360 sep 0.0640 | lr 4.11e-04 | 379s | eta 5,164s | peak 2.38G
+step   450/5859 | loss 2.1547 action 1.8354 ext 0.3159 φ margin 0.0352 sep 0.0648 | lr 4.63e-04 | 428s | eta 5,137s | peak 2.38G
+step   500/5859 | loss 2.0481 action 1.7634 ext 0.2810 φ margin 0.0366 sep 0.0634 | lr 5.14e-04 | 465s | eta 4,972s | peak 2.38G
+eval step 500 | valid nats/action 1.6761 nats/ext 0.2534 | E bits/char 1.7493 + residue 0.0532 = COMPLETE 1.8025 bits/char (1.8003 bits/byte)
+step   550/5859 | loss 1.9586 action 1.7130 ext 0.2420 φ margin 0.0357 sep 0.0643 | lr 5.65e-04 | 504s | eta 4,851s | peak 2.38G
+step   600/5859 | loss 1.8028 action 1.5879 ext 0.2114 φ margin 0.0355 sep 0.0646 | lr 6.00e-04 | 523s | eta 4,576s | peak 2.38G
+step   650/5859 | loss 1.6890 action 1.5244 ext 0.1610 φ margin 0.0358 sep 0.0642 | lr 6.00e-04 | 541s | eta 4,329s | peak 2.38G
+step   700/5859 | loss 1.6903 action 1.5349 ext 0.1519 φ margin 0.0355 sep 0.0645 | lr 5.99e-04 | 562s | eta 4,134s | peak 2.38G
+step   750/5859 | loss 1.6707 action 1.5405 ext 0.1267 φ margin 0.0349 sep 0.0651 | lr 5.99e-04 | 579s | eta 3,940s | peak 2.38G
+step   800/5859 | loss 1.6409 action 1.5119 ext 0.1255 φ margin 0.0355 sep 0.0646 | lr 5.98e-04 | 602s | eta 3,802s | peak 2.38G
+step   850/5859 | loss 1.6784 action 1.5281 ext 0.1467 φ margin 0.0361 sep 0.0639 | lr 5.97e-04 | 625s | eta 3,679s | peak 2.38G
+step   900/5859 | loss 1.5734 action 1.4477 ext 0.1221 φ margin 0.0354 sep 0.0646 | lr 5.95e-04 | 652s | eta 3,587s | peak 2.38G
+step   950/5859 | loss 1.5634 action 1.4613 ext 0.0987 φ margin 0.0348 sep 0.0653 | lr 5.94e-04 | 680s | eta 3,508s | peak 2.38G
+step  1000/5859 | loss 1.5249 action 1.4137 ext 0.1077 φ margin 0.0358 sep 0.0642 | lr 5.92e-04 | 709s | eta 3,440s | peak 2.38G
+eval step 1000 | valid nats/action 1.3689 nats/ext 0.0779 | E bits/char 1.3896 + residue 0.0532 = COMPLETE 1.4428 bits/char (1.4410 bits/byte)
+step  1050/5859 | loss 1.4505 action 1.3577 ext 0.0893 φ margin 0.0352 sep 0.0648 | lr 5.90e-04 | 840s | eta 3,844s | peak 2.38G
+step  1100/5859 | loss 1.4581 action 1.3584 ext 0.0961 φ margin 0.0357 sep 0.0644 | lr 5.87e-04 | 1,012s | eta 4,372s | peak 2.38G
+step  1150/5859 | loss 1.4682 action 1.3852 ext 0.0796 φ margin 0.0344 sep 0.0656 | lr 5.85e-04 | 1,101s | eta 4,503s | peak 2.38G
+step  1200/5859 | loss 1.4104 action 1.3436 ext 0.0632 φ margin 0.0352 sep 0.0648 | lr 5.82e-04 | 1,182s | eta 4,586s | peak 2.38G
+step  1250/5859 | loss 1.3571 action 1.2784 ext 0.0753 φ margin 0.0335 sep 0.0665 | lr 5.79e-04 | 1,269s | eta 4,674s | peak 2.38G
+step  1300/5859 | loss 1.3980 action 1.3166 ext 0.0780 φ margin 0.0342 sep 0.0659 | lr 5.76e-04 | 1,369s | eta 4,798s | peak 2.38G
+step  1350/5859 | loss 1.2799 action 1.2206 ext 0.0559 φ margin 0.0344 sep 0.0657 | lr 5.72e-04 | 1,449s | eta 4,835s | peak 2.38G
+step  1400/5859 | loss 1.2663 action 1.1871 ext 0.0759 φ margin 0.0335 sep 0.0665 | lr 5.69e-04 | 1,538s | eta 4,893s | peak 2.38G
+step  1450/5859 | loss 1.2680 action 1.2033 ext 0.0611 φ margin 0.0360 sep 0.0640 | lr 5.65e-04 | 1,625s | eta 4,937s | peak 2.38G
+step  1500/5859 | loss 1.2822 action 1.2364 ext 0.0423 φ margin 0.0356 sep 0.0644 | lr 5.61e-04 | 1,707s | eta 4,957s | peak 2.38G
+eval step 1500 | valid nats/action 1.2290 nats/ext 0.0492 | E bits/char 1.2413 + residue 0.0532 = COMPLETE 1.2945 bits/char (1.2929 bits/byte)
+step  1550/5859 | loss 1.2527 action 1.1883 ext 0.0609 φ margin 0.0349 sep 0.0651 | lr 5.57e-04 | 1,809s | eta 5,025s | peak 2.38G
+step  1600/5859 | loss 1.2611 action 1.2217 ext 0.0359 φ margin 0.0345 sep 0.0655 | lr 5.52e-04 | 1,841s | eta 4,896s | peak 2.38G
+step  1650/5859 | loss 1.2311 action 1.1576 ext 0.0701 φ margin 0.0335 sep 0.0666 | lr 5.47e-04 | 1,876s | eta 4,780s | peak 2.38G
+step  1700/5859 | loss 1.2698 action 1.2235 ext 0.0430 φ margin 0.0337 sep 0.0663 | lr 5.43e-04 | 1,912s | eta 4,675s | peak 2.38G
+step  1750/5859 | loss 1.2451 action 1.2025 ext 0.0392 φ margin 0.0349 sep 0.0652 | lr 5.38e-04 | 1,949s | eta 4,573s | peak 2.38G
+step  1800/5859 | loss 1.2691 action 1.2006 ext 0.0652 φ margin 0.0325 sep 0.0675 | lr 5.32e-04 | 1,988s | eta 4,479s | peak 2.38G
+step  1850/5859 | loss 1.2004 action 1.1343 ext 0.0627 φ margin 0.0332 sep 0.0668 | lr 5.27e-04 | 2,017s | eta 4,368s | peak 2.38G
+step  1900/5859 | loss 1.3153 action 1.2519 ext 0.0598 φ margin 0.0361 sep 0.0639 | lr 5.21e-04 | 2,054s | eta 4,276s | peak 2.38G
+step  1950/5859 | loss 1.1477 action 1.1009 ext 0.0435 φ margin 0.0335 sep 0.0666 | lr 5.16e-04 | 2,088s | eta 4,182s | peak 2.38G
+step  2000/5859 | loss 1.1902 action 1.1390 ext 0.0477 φ margin 0.0343 sep 0.0658 | lr 5.10e-04 | 2,131s | eta 4,109s | peak 2.38G
+eval step 2000 | valid nats/action 1.1545 nats/ext 0.0375 | E bits/char 1.1634 + residue 0.0532 = COMPLETE 1.2166 bits/char (1.2151 bits/byte)
+step  2050/5859 | loss 1.2650 action 1.2183 ext 0.0432 φ margin 0.0353 sep 0.0647 | lr 5.04e-04 | 2,242s | eta 4,162s | peak 2.38G
+step  2100/5859 | loss 1.2413 action 1.1802 ext 0.0577 φ margin 0.0338 sep 0.0663 | lr 4.97e-04 | 2,310s | eta 4,131s | peak 2.38G
+step  2150/5859 | loss 1.1598 action 1.1245 ext 0.0318 φ margin 0.0347 sep 0.0654 | lr 4.91e-04 | 2,377s | eta 4,098s | peak 2.38G
+step  2200/5859 | loss 1.1645 action 1.1129 ext 0.0482 φ margin 0.0334 sep 0.0666 | lr 4.84e-04 | 2,427s | eta 4,034s | peak 2.38G
+step  2250/5859 | loss 1.2244 action 1.1712 ext 0.0497 φ margin 0.0350 sep 0.0650 | lr 4.78e-04 | 2,491s | eta 3,993s | peak 2.38G
+step  2300/5859 | loss 1.1390 action 1.0802 ext 0.0555 φ margin 0.0326 sep 0.0675 | lr 4.71e-04 | 2,572s | eta 3,978s | peak 2.38G
+step  2350/5859 | loss 1.1735 action 1.1284 ext 0.0417 φ margin 0.0331 sep 0.0670 | lr 4.64e-04 | 2,654s | eta 3,961s | peak 2.38G
+step  2400/5859 | loss 1.2422 action 1.1844 ext 0.0543 φ margin 0.0345 sep 0.0656 | lr 4.57e-04 | 2,736s | eta 3,940s | peak 2.38G
+step  2450/5859 | loss 1.1388 action 1.1032 ext 0.0322 φ margin 0.0344 sep 0.0656 | lr 4.50e-04 | 2,799s | eta 3,892s | peak 2.38G
+step  2500/5859 | loss 1.2082 action 1.1523 ext 0.0526 φ margin 0.0331 sep 0.0669 | lr 4.43e-04 | 2,902s | eta 3,896s | peak 2.38G

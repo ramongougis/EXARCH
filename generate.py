@@ -37,7 +37,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from core.actions import FragmentInventory
+from core.actions import FragmentInventory, PieceTable
 from core.corpus import Lexicon, RealizationTable, read_conllu, realize_tokens, sentence_to_trees
 from core.merge import bracket, internal_postorder
 from model import EXARCH, EXARCHConfig
@@ -104,6 +104,7 @@ def main() -> None:
     lexicon = Lexicon.load(run / "lexicon.json")
     realization = RealizationTable.load(run / "realization.json")
     inventory = FragmentInventory.load(run / "fragments.json")
+    pieces = PieceTable.load(run / "pieces.json") if (run / "pieces.json").exists() else None
     device = torch.device(args.device)
     model = EXARCH(cfg).to(device)
     state = torch.load(run / "ckpt.pt", map_location=device)
@@ -124,7 +125,7 @@ def main() -> None:
         t0 = time.time()
         g = model.generate(fragments=inventory, lexicon=lexicon, max_steps=args.max_steps, temperature=args.temperature,
                            top_k=args.top_k, novelty_penalty=args.novelty if store is not None else 0.0,
-                           known_hashes=store, seed=args.seed + i, ext_temperature=args.ext_temperature)
+                           known_hashes=store, seed=args.seed + i, ext_temperature=args.ext_temperature, pieces=pieces)
         statements = [(trees, ys) for trees, ys in zip(g.statements, g.statement_yields)] + ([(g.workspace, g.yields)] if g.workspace else [])
         kinds = [layout.kind(a)[0] for a in g.actions]
         n_frag = kinds.count("FRAG") + kinds.count("CTX")

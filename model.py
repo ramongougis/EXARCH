@@ -53,7 +53,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from core.actions import (
-    ActionLayout, ActionSpaceConfig, FragmentInventory, TransitionState, build_class_valid_table, n_states,
+    ActionLayout, ActionSpaceConfig, FragmentInventory, PieceTable, TransitionState, build_class_valid_table, n_states,
 )
 from core.merge import SO
 from core.phi import CompositionPlan, LexicalWavelets, MergeCombiner, bracketing_margin_loss, compose, compose_so, interior_fraction
@@ -78,6 +78,10 @@ class EXARCHConfig:
     require_single_tree: bool = True
     # externalization: one order bit per created vertex; fragments carry their own bits
     max_nodes_per_action: int = 8
+    # rare-word path (README §3.E "subword/character path"): BPE pieces for spelling, and COPY(j) of a
+    # lemma spelled earlier in the same sequence; 0 / 0 = byte spelling only
+    n_spell_pieces: int = 0
+    max_copy: int = 0
     ext_loss_weight: float = 1.0
     # fragment inventory (capped DOP extraction, README §3.B)
     fragment_max_depth: int = 3
@@ -109,6 +113,7 @@ class EXARCHConfig:
             max_internal_merge_index=self.max_internal_merge_index, max_stack_depth=self.max_stack_depth,
             max_spell_bytes=self.max_spell_bytes, allow_internal_merge=self.allow_internal_merge,
             require_single_tree=self.require_single_tree, max_nodes_per_action=self.max_nodes_per_action,
+            n_spell_pieces=self.n_spell_pieces, max_copy=self.max_copy,
         )
 
     @classmethod
@@ -177,7 +182,7 @@ class EXARCH(nn.Module):
             raise ValueError("inventory larger than the configured action space")
         en = torch.ones(L.vocab_size, dtype=torch.bool)
         en[L.FRAG_BASE + n_closed:L.CTX_BASE] = False
-        en[L.CTX_BASE + n_contexts:L.vocab_size] = False
+        en[L.CTX_BASE + n_contexts:L.COPY_BASE] = False          # COPY actions follow the contexts
         self.action_enabled.copy_(en.to(self.action_enabled.device))
 
     def num_params(self, non_embedding: bool = True) -> int:
@@ -276,11 +281,13 @@ class EXARCH(nn.Module):
     def generate(self, fragments: Optional[FragmentInventory] = None, lexicon=None, max_steps: int = 512,
                  temperature: float = 1.0, top_k: Optional[int] = None, cond: Optional[int] = None,
                  novelty_penalty: float = 0.0, known_hashes: Optional[Set[int]] = None, novelty_top_k: int = 32,
-                 seed: Optional[int] = None, ext_temperature: Optional[float] = None) -> GenerationResult:
+                 seed: Optional[int] = None, ext_temperature: Optional[float] = None,
+                 pieces: Optional[PieceTable] = None) -> GenerationResult:
         """Sample one derivation. Masks guarantee well-formedness; `novelty_penalty` lowers the
         logit of any structural action whose resulting content hash is in `known_hashes`
         (README operating mode "Generation"). Order bits are sampled at `ext_temperature`
-        (default: `temperature`; 0 = most likely side), independently of the structure."""
+        (default: `temperature`; 0 = most likely side), independently of the structure.
+        `pieces` is the run's PieceTable when spelling uses BPE pieces (n_spell_pieces > 0)."""
         was_training = self.training
         self.eval()
         cfg, layout = self.cfg, self.layout
@@ -288,7 +295,8 @@ class EXARCH(nn.Module):
         gen = torch.Generator(device="cpu")
         if seed is not None:
             gen.manual_seed(seed)
-        state = TransitionState(self.acfg, layout, fragments=fragments, lexicon=lexicon, class_valid=self.class_valid.cpu())
+        state = TransitionState(self.acfg, layout, fragments=fragments, lexicon=lexicon, class_valid=self.class_valid.cpu(),
+                                pieces=pieces)
         tokens: List[int] = [layout.BOS]
         phis: List[Optional[torch.Tensor]] = [None]
         cache: Dict[int, torch.Tensor] = {}

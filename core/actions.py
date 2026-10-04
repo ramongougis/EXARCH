@@ -85,11 +85,96 @@ class ActionSpaceConfig:
     allow_internal_merge: bool = True
     require_single_tree: bool = True      # END only with one component (False: forests)
     max_nodes_per_action: int = 8         # J_max: internal nodes a fragment may create
+    n_spell_pieces: int = 0               # BPE merges on top of the 256 bytes for spelling (README §3.E subword path)
+    max_copy: int = 0                     # COPY(1..max_copy): reuse a recently spelled lemma of the same piece
 
 
 # ==============================================================================
-# 1. ACTION LAYOUT
+# 1. SPELLING PIECES AND ACTION LAYOUT
 # ==============================================================================
+
+class PieceTable:
+    """Byte-level BPE for spelling lemmas outside the lemma cap. Piece ids 0–255 are single bytes,
+    256 + r is the r-th merge, so every byte string stays spellable; `encode` applies merges by rank
+    (deterministic), `piece_bytes[p]` is the bytes piece p stands for."""
+
+    def __init__(self, merges: Sequence[Tuple[int, int]]):
+        self.merges = [tuple(m) for m in merges]
+        self.rank = {m: r for r, m in enumerate(self.merges)}
+        self.piece_bytes: List[bytes] = [bytes([b]) for b in range(256)]
+        for a, b in self.merges:
+            self.piece_bytes.append(self.piece_bytes[a] + self.piece_bytes[b])
+        self._cache: Dict[bytes, List[int]] = {}
+
+    def __len__(self) -> int:
+        return len(self.piece_bytes)
+
+    @classmethod
+    def train(cls, words: Iterable[bytes], n_merges: int) -> "PieceTable":
+        """Classic BPE over distinct words (each weighted once), ties broken by the smaller pair."""
+        import heapq
+        seqs = [list(w) for w in sorted(set(words)) if w]
+        counts: Counter = Counter()
+        where: Dict[Tuple[int, int], set] = {}
+        for i, s in enumerate(seqs):
+            for p in zip(s, s[1:]):
+                counts[p] += 1
+                where.setdefault(p, set()).add(i)
+        heap = [(-c, p) for p, c in counts.items()]
+        heapq.heapify(heap)
+        merges: List[Tuple[int, int]] = []
+        while heap and len(merges) < n_merges:
+            c, p = heapq.heappop(heap)
+            if -c != counts.get(p, 0) or c == 0:
+                continue                                        # stale heap entry
+            new = 256 + len(merges)
+            merges.append(p)
+            touched: Counter = Counter()
+            for i in where.pop(p, ()):
+                s, out, k = seqs[i], [], 0
+                for q in zip(s, s[1:]):
+                    counts[q] -= 1
+                    touched[q] += 0
+                while k < len(s):
+                    if k + 1 < len(s) and (s[k], s[k + 1]) == p:
+                        out.append(new)
+                        k += 2
+                    else:
+                        out.append(s[k])
+                        k += 1
+                seqs[i] = out
+                for q in zip(out, out[1:]):
+                    counts[q] += 1
+                    where.setdefault(q, set()).add(i)
+                    touched[q] += 0
+            counts.pop(p, None)
+            for q in touched:
+                if counts.get(q, 0) > 0:
+                    heapq.heappush(heap, (-counts[q], q))
+        return cls(merges)
+
+    def encode(self, b: bytes) -> List[int]:
+        out = self._cache.get(b)
+        if out is None:
+            out = list(b)
+            while len(out) > 1:
+                best = min(((self.rank.get(q, len(self.rank)), k) for k, q in enumerate(zip(out, out[1:]))), default=None)
+                if best is None or best[0] == len(self.rank):
+                    break
+                k = best[1]
+                out[k:k + 2] = [256 + best[0]]
+            self._cache[b] = out
+        return list(out)
+
+    def save(self, path: Union[str, Path]) -> None:
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"merges": self.merges}, fh)
+
+    @classmethod
+    def load(cls, path: Union[str, Path]) -> "PieceTable":
+        with open(path, encoding="utf-8") as fh:
+            return cls([tuple(m) for m in json.load(fh)["merges"]])
+
 
 class ActionLayout:
     """Integer layout of the action vocabulary and the class of every action."""
@@ -104,10 +189,12 @@ class ActionLayout:
         self.LEMMA_BASE = self.IM_BASE + self.K
         self.FEATS_BASE = self.LEMMA_BASE + cfg.n_lemma_actions
         self.BYTE_BASE = self.FEATS_BASE + cfg.n_feats_actions
-        self.FRAG_BASE = self.BYTE_BASE + 256
+        self.FRAG_BASE = self.BYTE_BASE + 256 + cfg.n_spell_pieces      # BYTE(p): bytes, then BPE pieces
         self.CTX_BASE = self.FRAG_BASE + cfg.n_closed_fragments
-        self.vocab_size = self.CTX_BASE + cfg.n_context_fragments
-        self.n_classes = self.C_IM_BASE + self.K
+        self.COPY_BASE = self.CTX_BASE + cfg.n_context_fragments
+        self.vocab_size = self.COPY_BASE + cfg.max_copy
+        self.C_COPY_BASE = self.C_IM_BASE + self.K
+        self.n_classes = self.C_COPY_BASE + cfg.max_copy
 
     def im(self, k: int) -> int:
         if not 1 <= k <= self.K:
@@ -128,6 +215,11 @@ class ActionLayout:
 
     def ctx(self, c: int) -> int:
         return self.CTX_BASE + c
+
+    def copy(self, j: int) -> int:
+        if not 1 <= j <= self.cfg.max_copy:
+            raise ValueError(f"COPY index {j} outside 1..{self.cfg.max_copy}")
+        return self.COPY_BASE + j - 1
 
     def kind(self, a: int) -> Tuple[str, int]:
         if a == self.PAD:
@@ -154,8 +246,10 @@ class ActionLayout:
             return "BYTE", a - self.BYTE_BASE
         if a < self.CTX_BASE:
             return "FRAG", a - self.FRAG_BASE
-        if a < self.vocab_size:
+        if a < self.COPY_BASE:
             return "CTX", a - self.CTX_BASE
+        if a < self.vocab_size:
+            return "COPY", a - self.COPY_BASE + 1
         raise ValueError(f"action {a} outside vocabulary of size {self.vocab_size}")
 
     _CLASS_OF_KIND = {
@@ -167,6 +261,8 @@ class ActionLayout:
         kind, arg = self.kind(a)
         if kind == "IM":
             return self.C_IM_BASE + arg - 1
+        if kind == "COPY":
+            return self.C_COPY_BASE + arg - 1
         return self._CLASS_OF_KIND[kind]
 
     def class_of_action_tensor(self) -> torch.Tensor:
@@ -179,7 +275,7 @@ class ActionLayout:
         if kind == "FEATS" and lexicon is not None:
             return f"FEATS({lexicon.feats_string(arg)})"
         if kind == "BYTE":
-            return f"BYTE({bytes([arg])!r})"
+            return f"BYTE({bytes([arg])!r})" if arg < 256 else f"PIECE({arg})"
         return kind if kind in ("PAD", "BOS", "END", "REDUCE", "UNK", "BYTE_END", "NEXT") else f"{kind}({arg})"
 
 
@@ -188,17 +284,19 @@ class ActionLayout:
 # ==============================================================================
 
 def n_tree_states(cfg: ActionSpaceConfig) -> int:
-    return (cfg.max_stack_depth + 1) * (cfg.max_internal_merge_index + 1)
+    return (cfg.max_stack_depth + 1) * (cfg.max_internal_merge_index + 1) * (cfg.max_copy + 1)
 
 
 def n_states(cfg: ActionSpaceConfig) -> int:
     return n_tree_states(cfg) + 1 + (cfg.max_spell_bytes + 1)
 
 
-def encode_state(cfg: ActionSpaceConfig, mode: int, depth: int, acc_top: int, spell_len: int) -> int:
-    K = cfg.max_internal_merge_index
+def encode_state(cfg: ActionSpaceConfig, mode: int, depth: int, acc_top: int, spell_len: int, copy_avail: int = 0) -> int:
+    """Tree states are (depth, movable terms of the top, copy-cache entries); with max_copy = 0 the
+    ids are exactly those of the copy-less layout."""
+    K, C = cfg.max_internal_merge_index, cfg.max_copy
     if mode == MODE_TREE:
-        return min(depth, cfg.max_stack_depth) * (K + 1) + min(acc_top, K)
+        return (min(depth, cfg.max_stack_depth) * (K + 1) + min(acc_top, K)) * (C + 1) + min(copy_avail, C)
     if mode == MODE_FEATS:
         return n_tree_states(cfg)
     return n_tree_states(cfg) + 1 + min(spell_len, cfg.max_spell_bytes)
@@ -209,7 +307,7 @@ _VALID_ROWS_CACHE: Dict[tuple, List[List[bool]]] = {}
 
 def _valid_table_key(cfg: ActionSpaceConfig, layout: ActionLayout) -> tuple:
     return (cfg.max_stack_depth, cfg.max_internal_merge_index, cfg.max_spell_bytes, cfg.allow_internal_merge,
-            cfg.require_single_tree, cfg.n_closed_fragments > 0, cfg.n_context_fragments > 0, layout.n_classes)
+            cfg.require_single_tree, cfg.n_closed_fragments > 0, cfg.n_context_fragments > 0, cfg.max_copy, layout.n_classes)
 
 
 def build_class_valid_rows(cfg: ActionSpaceConfig, layout: ActionLayout) -> List[List[bool]]:
@@ -224,19 +322,22 @@ def build_class_valid_rows(cfg: ActionSpaceConfig, layout: ActionLayout) -> List
     rows = [[False] * L.n_classes for _ in range(n_states(cfg))]
     for depth in range(cfg.max_stack_depth + 1):
         for acc in range(K + 1):
-            r = rows[encode_state(cfg, MODE_TREE, depth, acc, 0)]
-            can_push = depth < cfg.max_stack_depth
-            r[L.C_LEMMA] = can_push
-            r[L.C_UNK] = can_push
-            r[L.C_FRAG] = can_push and cfg.n_closed_fragments > 0
-            r[L.C_REDUCE] = depth >= 2
-            r[L.C_CTX] = depth >= 1 and cfg.n_context_fragments > 0
-            closes = (depth == 1) if cfg.require_single_tree else (depth >= 1)
-            r[L.C_END] = closes
-            r[L.C_NEXT] = closes
-            if cfg.allow_internal_merge and depth >= 1:
-                for k in range(1, K + 1):
-                    r[L.C_IM_BASE + k - 1] = k <= acc
+            for avail in range(cfg.max_copy + 1):
+                r = rows[encode_state(cfg, MODE_TREE, depth, acc, 0, avail)]
+                can_push = depth < cfg.max_stack_depth
+                r[L.C_LEMMA] = can_push
+                r[L.C_UNK] = can_push
+                r[L.C_FRAG] = can_push and cfg.n_closed_fragments > 0
+                r[L.C_REDUCE] = depth >= 2
+                r[L.C_CTX] = depth >= 1 and cfg.n_context_fragments > 0
+                closes = (depth == 1) if cfg.require_single_tree else (depth >= 1)
+                r[L.C_END] = closes
+                r[L.C_NEXT] = closes
+                if cfg.allow_internal_merge and depth >= 1:
+                    for k in range(1, K + 1):
+                        r[L.C_IM_BASE + k - 1] = k <= acc
+                for j in range(1, cfg.max_copy + 1):
+                    r[L.C_COPY_BASE + j - 1] = can_push and j <= avail
     rows[encode_state(cfg, MODE_FEATS, 0, 0, 0)][L.C_FEATS] = True
     for ln in range(cfg.max_spell_bytes + 1):
         r = rows[encode_state(cfg, MODE_SPELL, 0, 0, ln)]
@@ -352,7 +453,10 @@ class FragmentInventory:
         (deterministic, 8·2^b bytes per fragment kind) and materializes a fragment only when its
         estimated count reaches min_count, so memory is bounded by the number of frequent fragments;
         reported counts are then sketch estimates (upper bounds).
+        With both caps 0 nothing is kept, so nothing is counted.
         """
+        if max_closed <= 0 and max_contexts <= 0:
+            return cls()
         counters = (_ExactCounter(), _ExactCounter()) if sketch_bits <= 0 else (_SketchCounter(sketch_bits), _SketchCounter(sketch_bits))
         closed_c, ctx_c = counters
         for root in trees:
@@ -467,11 +571,13 @@ class TransitionState:
     """
 
     def __init__(self, cfg: ActionSpaceConfig, layout: ActionLayout, fragments: Optional[FragmentInventory] = None,
-                 lexicon=None, class_valid: Optional[torch.Tensor] = None):
+                 lexicon=None, class_valid: Optional[torch.Tensor] = None, pieces: Optional[PieceTable] = None):
         self.cfg = cfg
         self.layout = layout
         self.fragments = fragments
         self.lexicon = lexicon
+        self.pieces = pieces
+        self.copy_cache: List[bytes] = []      # spelled lemmas of this sequence, most recent first, distinct
         if fragments is not None:
             if len(fragments.closed) > cfg.n_closed_fragments or len(fragments.contexts) > cfg.n_context_fragments:
                 raise ValueError("fragment inventory exceeds the configured action space")
@@ -504,7 +610,11 @@ class TransitionState:
         return n_movable(self.stack[-1]) if self.stack else 0
 
     def state_id(self) -> int:
-        return encode_state(self.cfg, self.mode, self.depth, self.acc_top, len(self._spell))
+        return encode_state(self.cfg, self.mode, self.depth, self.acc_top, len(self._spell), len(self.copy_cache))
+
+    def copy_index(self, spelled: bytes) -> int:
+        """COPY index (1-based) of a spelled lemma in the cache, or 0 when it is not there."""
+        return self.copy_cache.index(spelled) + 1 if spelled in self.copy_cache else 0
 
     def is_valid(self, a: int) -> bool:
         return (not self.done) and self._valid[self.state_id()][self.layout.class_of(a)]
@@ -574,11 +684,20 @@ class TransitionState:
             self.mode = MODE_SPELL
             self._after(after_structure, self.top)
         elif kind == "BYTE":
-            self._spell.append(arg)
+            if arg < 256:
+                self._spell.append(arg)
+            elif self.pieces is None:
+                raise ValueError(f"piece {arg} needs the PieceTable the action space was built with")
+            else:
+                self._spell += self.pieces.piece_bytes[arg]
             self._after(after_structure, self.top)
         elif kind == "BYTE_END":
             self._pending = (None, bytes(self._spell))
             self._spell = bytearray()
+            self.mode = MODE_FEATS
+            self._after(after_structure, self.top)
+        elif kind == "COPY":
+            self._pending = (None, self.copy_cache[arg - 1])
             self.mode = MODE_FEATS
             self._after(after_structure, self.top)
         elif kind == "FEATS":
@@ -595,6 +714,11 @@ class TransitionState:
             self.orders.append([inst])
             self._pending = None
             self.mode = MODE_TREE
+            if spelled is not None and self.cfg.max_copy > 0:
+                if spelled in self.copy_cache:
+                    self.copy_cache.remove(spelled)
+                self.copy_cache.insert(0, spelled)
+                del self.copy_cache[self.cfg.max_copy:]
             self._after(after_structure, self.top)
         elif kind == "REDUCE":
             X, oX = self.stack.pop(), self.orders.pop()
@@ -714,12 +838,16 @@ class ActionSequence:
 
 
 def linearize(roots: Union[SO, Sequence[SO]], cfg: ActionSpaceConfig, layout: ActionLayout, lexicon=None,
-              fragments: Optional[FragmentInventory] = None) -> ActionSequence:
+              fragments: Optional[FragmentInventory] = None, pieces: Optional[PieceTable] = None,
+              use_copy: bool = True, last_action: Optional[int] = None) -> ActionSequence:
     """Deterministic derivation of one tree, or of a story given as a sequence of trees
-    (statements separated by NEXT, the last closed by END): head-first, largest stored fragment
-    first. Trees must carry occurrence indices. Every statement's word order is rebuilt through the
-    transition system and compared with the surface order (`n_statements_exact`)."""
-    state = TransitionState(cfg, layout, fragments=fragments)
+    (statements separated by NEXT, the last closed by END, or by `last_action` = NEXT for a piece
+    of a longer story): head-first, largest stored fragment first. A lemma outside the cap is
+    COPY(j) when it was spelled earlier in this sequence (max_copy > 0 and use_copy), else spelled
+    in pieces (bytes without a PieceTable). Trees must carry occurrence indices. Every statement's
+    word order is rebuilt through the transition system and compared with the surface order
+    (`n_statements_exact`)."""
+    state = TransitionState(cfg, layout, fragments=fragments, pieces=pieces)
     seq = ActionSequence()
     pending: List[int] = []
 
@@ -751,16 +879,20 @@ def linearize(roots: Union[SO, Sequence[SO]], cfg: ActionSpaceConfig, layout: Ac
         else:
             if lexicon is None:
                 raise LinearizationError("a lemma outside the action vocabulary needs a lexicon for spell-out")
-            emit(layout.UNK_LEMMA)
             b = lexicon.lemma_string(rank).encode("utf-8")
             if len(b) > cfg.max_spell_bytes:
                 b = b[:cfg.max_spell_bytes]
                 seq.n_spell_truncated += 1
             if not b:
                 b = b"?"
-            for byte in b:
-                emit(layout.byte(byte))
-            emit(layout.BYTE_END)
+            j = state.copy_index(b) if use_copy else 0
+            if j:
+                emit(layout.copy(j))
+            else:
+                emit(layout.UNK_LEMMA)
+                for p in (pieces.encode(b) if pieces is not None else b):
+                    emit(layout.byte(p))
+                emit(layout.BYTE_END)
         feats_action = leaf.feats
         if feats_action >= cfg.n_feats_actions:
             feats_action = 0
@@ -789,9 +921,9 @@ def linearize(roots: Union[SO, Sequence[SO]], cfg: ActionSpaceConfig, layout: Ac
         raise LinearizationError("nothing to linearize")
     for i, root in enumerate(roots_list):
         build(root, leaf_spans(root))
-        last = i == len(roots_list) - 1
-        emit(layout.END if last else layout.NEXT)
-        rebuilt = state.orders if last else state.statement_orders[-1]
+        close = (layout.END if last_action is None else last_action) if i == len(roots_list) - 1 else layout.NEXT
+        emit(close)
+        rebuilt = state.orders if close == layout.END else state.statement_orders[-1]
         if [p for o in rebuilt for p in o] == sorted(l.inst for l in leaves(root)):
             seq.n_statements_exact += 1
     seq.n_statements = len(roots_list)
@@ -799,12 +931,41 @@ def linearize(roots: Union[SO, Sequence[SO]], cfg: ActionSpaceConfig, layout: Ac
 
 
 def replay(actions: Sequence[int], cfg: ActionSpaceConfig, layout: ActionLayout,
-           fragments: Optional[FragmentInventory] = None, lexicon=None) -> TransitionState:
+           fragments: Optional[FragmentInventory] = None, lexicon=None, pieces: Optional[PieceTable] = None) -> TransitionState:
     """Rebuild the workspace from an action sequence (the generation-side path)."""
-    state = TransitionState(cfg, layout, fragments=fragments, lexicon=lexicon)
+    state = TransitionState(cfg, layout, fragments=fragments, lexicon=lexicon, pieces=pieces)
     for a in actions:
         state.apply(a)
     return state
+
+
+def statement_groups(seq: ActionSequence, max_len: int) -> Tuple[List[List[int]], int]:
+    """The statement indices `split_at_statements` puts into each piece (same greedy packing; a
+    statement longer than `max_len` is dropped and closes the current piece), and the number dropped.
+    Used to re-linearize each piece from the fresh state when COPY must not reach across a cut."""
+    groups: List[List[int]] = []
+    cur: List[int] = []
+    cur_len = dropped = start = k = 0
+    for i, a in enumerate(seq.actions):
+        if a not in (ActionLayout.NEXT, ActionLayout.END):
+            continue
+        n = i + 1 - start
+        start = i + 1
+        if n > max_len:
+            if cur:
+                groups.append(cur)
+            cur, cur_len = [], 0
+            dropped += 1
+        else:
+            if cur and cur_len + n > max_len:
+                groups.append(cur)
+                cur, cur_len = [], 0
+            cur.append(k)
+            cur_len += n
+        k += 1
+    if cur:
+        groups.append(cur)
+    return groups, dropped
 
 
 def split_at_statements(seq: ActionSequence, max_len: int) -> Tuple[List[ActionSequence], int]:
@@ -856,11 +1017,11 @@ def split_at_statements(seq: ActionSequence, max_len: int) -> Tuple[List[ActionS
 
 def sequence_to_arrays(seq: ActionSequence, table: Optional[ConstituentTable] = None) -> Dict[str, np.ndarray]:
     """Compact storage of one sequence (what the trainer keeps for a whole corpus):
-    actions int32 [L], state_ids int16 [L], ext_targets int8 [L] (order bit 0/1; −1 = no decision
+    actions int32 [L], state_ids int32 [L], ext_targets int8 [L] (order bit 0/1; −1 = no decision
     or residue); all aligned to the ACTION index, shifted by `collate_arrays`. With a constituent
     table, also top int32 [L]: the table id of the stack top after each action (−1: none), for φ."""
     ext = np.array([-1 if e is None or e < 0 else e for e in seq.ext], dtype=np.int8)
-    out = {"actions": np.asarray(seq.actions, dtype=np.int32), "state_ids": np.asarray(seq.state_ids, dtype=np.int16),
+    out = {"actions": np.asarray(seq.actions, dtype=np.int32), "state_ids": np.asarray(seq.state_ids, dtype=np.int32),
            "ext_targets": ext}
     if table is not None:
         out["top"] = np.array([-1 if t is None else table.intern(t) for t in seq.top], dtype=np.int32)

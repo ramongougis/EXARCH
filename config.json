@@ -12,6 +12,8 @@
   "require_single_tree": true,
 
   "max_nodes_per_action": 8,
+  "n_spell_pieces": 0,
+  "max_copy": 0,
   "ext_loss_weight": 1.0,
 
   "fragment_max_depth": 3,

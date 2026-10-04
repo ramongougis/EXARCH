@@ -32,6 +32,7 @@
 # fragments.json, ckpt.pt}; only log.txt, config.json and stats.json are meant to be committed.
 
 import argparse
+import gc
 import json
 import math
 import random
@@ -47,8 +48,8 @@ import numpy as np
 import torch
 
 from core.actions import (
-    ActionLayout, FragmentInventory, LinearizationError, collate_arrays, linearize, sequence_to_arrays,
-    split_at_statements,
+    ActionLayout, FragmentInventory, LinearizationError, PieceTable, collate_arrays, linearize, sequence_to_arrays,
+    split_at_statements, statement_groups,
 )
 from core.corpus import Lexicon, RealizationTable, group_by_document, load_surface, read_conllu, realize_tokens, sentence_to_trees
 from core.merge import Dag, bracket
@@ -95,10 +96,12 @@ def iter_trees(stories, lexicon):
             yield from sentence_to_trees(s, lexicon)
 
 
-def build_sequences(stories, lexicon, inventory, acfg, layout, block_size, split, table=None):
+def build_sequences(stories, lexicon, inventory, acfg, layout, block_size, split, table=None, pieces=None):
     """Linearize every story (statements separated by NEXT), split at statement boundaries to
     block_size, and keep compact arrays only (plus stack-top ids interned in `table`, for φ).
-    Returns (arrays, stats, story lengths)."""
+    With COPY (max_copy > 0) each piece is re-linearized from the fresh state so a copy never
+    reaches across a cut; the copy-free sequence fixes the cuts (copies only shorten a piece).
+    Returns (arrays, stats, story lengths in trained actions)."""
     arrays: List[Dict[str, np.ndarray]] = []
     st: Counter = Counter()
     lengths: List[int] = []
@@ -110,35 +113,49 @@ def build_sequences(stories, lexicon, inventory, acfg, layout, block_size, split
             st["multi_root_sentences"] += int(len(trees) > 1)
             roots.extend(trees)
         try:
-            seq = linearize(roots, acfg, layout, lexicon=lexicon, fragments=inventory)
+            seq = linearize(roots, acfg, layout, lexicon=lexicon, fragments=inventory, pieces=pieces, use_copy=False)
+            if acfg.max_copy > 0:
+                groups, dropped = statement_groups(seq, block_size)
+                parts = [linearize([roots[i] for i in g], acfg, layout, lexicon=lexicon, fragments=inventory, pieces=pieces,
+                                   last_action=layout.END if g[-1] == len(roots) - 1 else layout.NEXT) for g in groups]
+                if any(len(p) > block_size for p in parts):
+                    raise LinearizationError("a piece re-linearized with COPY outgrew block_size")
+            else:
+                parts, dropped = split_at_statements(seq, block_size)
         except LinearizationError:
             st["stories_failed"] += 1
             continue
+        # structure is the same with or without COPY: story-level counts come from the copy-free sequence
         st["stories"] += 1
         st["statements"] += seq.n_statements
         st["statements_exact_order"] += seq.n_statements_exact
-        st["actions"] += len(seq)
         st["nodes"] += seq.n_nodes
         st["nodes_covered_by_fragments"] += seq.n_fragment_nodes
         st["inexpressible_nodes"] += seq.n_inexpressible
         st["spell_truncated"] += seq.n_spell_truncated
         st["feats_overflow"] += seq.n_feats_overflow
-        for a, e in zip(seq.actions, seq.ext):
-            kind = layout.kind(a)[0]
-            if kind in ("FRAG", "CTX"):
-                st[f"{kind}_actions"] += 1
-            elif kind == "UNK":
-                st["unk_leaves"] += 1
-            elif kind == "FEATS":
-                st["leaves"] += 1
-            if e is not None and e >= 0:
-                st["order_bits"] += 1
-                st["order_bits_dep_after"] += e
-        lengths.append(len(seq))
-        pieces, dropped = split_at_statements(seq, block_size)
+        for p in parts:                         # action counts: what is actually trained on
+            for a, e in zip(p.actions, p.ext):
+                kind = layout.kind(a)[0]
+                if kind in ("FRAG", "CTX"):
+                    st[f"{kind}_actions"] += 1
+                elif kind == "UNK":
+                    st["unk_leaves"] += 1
+                elif kind == "COPY":
+                    st["copy_leaves"] += 1
+                elif kind == "BYTE":
+                    st["spell_actions"] += 1
+                elif kind == "FEATS":
+                    st["leaves"] += 1
+                if e is not None and e >= 0:
+                    st["order_bits"] += 1
+                    st["order_bits_dep_after"] += e
+        n_actions = sum(len(p) for p in parts)
+        st["actions"] += n_actions
+        lengths.append(n_actions)
         st["statements_dropped"] += dropped
-        st["pieces"] += len(pieces)
-        arrays.extend(sequence_to_arrays(p, table) for p in pieces)
+        st["pieces"] += len(parts)
+        arrays.extend(sequence_to_arrays(p, table) for p in parts)
         if k % 2000 == 0:
             print(f"  {split}: {k}/{len(stories)} stories linearized ({time.time() - t0:.0f}s)", flush=True)
     return arrays, st, lengths
@@ -237,6 +254,16 @@ def main() -> None:
             lexicon.add_feats(t.feats)
     print(f"lexicon: {n_train_lemmas} lemmas, {n_train_feats} feature bundles from training; "
           f"valid appended {appended_l} lemmas and {appended_f} bundles; action caps lemma={cfg.n_lemma_actions} feats={cfg.n_feats_actions}")
+    pieces = None
+    if cfg.n_spell_pieces > 0:
+        t0 = time.time()
+        spelled = [lexicon.lemma_string(r).encode("utf-8")[:cfg.max_spell_bytes] for r in range(1, n_train_lemmas)]
+        pieces = PieceTable.train(spelled, cfg.n_spell_pieces)
+        cfg.n_spell_pieces = len(pieces.merges)         # the action space holds exactly the pieces learned
+        rare = [lexicon.lemma_string(r).encode("utf-8")[:cfg.max_spell_bytes] for r in range(cfg.n_lemma_actions, len(lexicon.lemmas))]
+        print(f"spelling pieces: {len(pieces.merges)} BPE merges over {len(spelled)} training lemma types ({time.time() - t0:.0f}s); "
+              f"a lemma past the cap spells in {sum(len(pieces.encode(b)) for b in rare) / max(1, len(rare)):.2f} pieces on average "
+              f"(bytes: {sum(len(b) for b in rare) / max(1, len(rare)):.2f}) over {len(rare)} such lemma types")
 
     t0 = time.time()
     inventory = FragmentInventory.build(iter_trees(train_stories, lexicon), max_depth=cfg.fragment_max_depth,
@@ -260,13 +287,15 @@ def main() -> None:
     print(f"dag (first {len(subset)} stories): {dag.n_internal_seen} internal nodes → {dag.n_distinct_internal} distinct "
           f"(dedup ×{dag.dedup_ratio:.2f}); {dag.n_leaves_seen} leaves → {dag.n_distinct_leaves} distinct; "
           f"hash reproducibility across two regenerations: {'identical' if h1 == h2 else 'MISMATCH'}")
+    dedup_ratio, hashes_identical = dag.dedup_ratio, h1 == h2
+    del subset, dag, h1, h2
 
     acfg = cfg.action_space()
     layout = ActionLayout(acfg)
     t0 = time.time()
     table = ConstituentTable() if cfg.use_phi else None
-    train_arrays, tst, train_lengths = build_sequences(train_stories, lexicon, inventory, acfg, layout, cfg.block_size, "train", table)
-    valid_arrays, vst, valid_lengths = build_sequences(valid_stories, lexicon, inventory, acfg, layout, cfg.block_size, "valid", table)
+    train_arrays, tst, train_lengths = build_sequences(train_stories, lexicon, inventory, acfg, layout, cfg.block_size, "train", table, pieces)
+    valid_arrays, vst, valid_lengths = build_sequences(valid_stories, lexicon, inventory, acfg, layout, cfg.block_size, "valid", table, pieces)
     print(f"linearized in {time.time() - t0:.0f}s")
     if table is not None:
         print(f"φ: {len(table):,} distinct constituents in the table (stack tops of train + valid and their subtrees); "
@@ -282,6 +311,7 @@ def main() -> None:
               f"{st['pieces']} pieces ≤ {cfg.block_size}; story length p50/p95/max = {q[0]:.0f}/{q[1]:.0f}/{q[2]:.0f} actions; "
               f"statements dropped (longer than block): {st['statements_dropped']}; multi-root sentences: {st['multi_root_sentences']}")
         print(f"  leaves {st['leaves']} (UNK spell-out {st['unk_leaves']} = {st['unk_leaves'] / max(1, st['leaves']):.2%}, "
+              f"COPY {st['copy_leaves']} = {st['copy_leaves'] / max(1, st['leaves']):.2%}, {st['spell_actions']} spelling actions, "
               f"truncated {st['spell_truncated']}, feats overflow {st['feats_overflow']}); "
               f"internal nodes {st['nodes']}: inexpressible {st['inexpressible_nodes']} = {st['inexpressible_nodes'] / max(1, st['nodes']):.2%}, "
               f"covered by fragments {st['nodes_covered_by_fragments']} = {st['nodes_covered_by_fragments'] / max(1, st['nodes']):.1%} "
@@ -309,6 +339,13 @@ def main() -> None:
           + f" = {bits_per_char(residue_nats, valid_chars):.4f} bits/char; {residue_exact}/{len(valid_stories)} stories rebuilt "
           f"exactly before receipts")
 
+    # parses, stories and the residue tables are not needed past this point: on a corpus they are gigabytes
+    # that would otherwise be paged in and out during training (the φ table keeps only its integer columns)
+    del train_sents, valid_sents, train_stories, valid_stories, train_meta, valid_meta, coder
+    if table is not None:
+        table.freeze()
+    gc.collect()
+
     # ---- model ------------------------------------------------------------------------------
     model = EXARCH(cfg).to(device)
     model.set_fragment_counts(len(inventory.closed), len(inventory.contexts))
@@ -317,6 +354,8 @@ def main() -> None:
           f"params total {params_total:,} (non-embedding {params_body:,})")
     cfg.to_json(run_dir / "config.json")
     lexicon.save(run_dir / "lexicon.json")
+    if pieces is not None:
+        pieces.save(run_dir / "pieces.json")
     realization.save(run_dir / "realization.json")
     inventory.save(run_dir / "fragments.json")
 
@@ -395,7 +434,7 @@ def main() -> None:
         "valid_bits_per_char_complete": bits_per_char(na + ne + residue_nats, valid_chars),
         "valid_bits_per_byte_complete": bits_per_char(na + ne + residue_nats, valid_bytes),
         "valid_statements_exact_order": vst["statements_exact_order"] / max(1, vst["statements"]),
-        "dedup_ratio_first_2000_stories": dag.dedup_ratio, "hash_reproducible": h1 == h2,
+        "dedup_ratio_first_2000_stories": dedup_ratio, "hash_reproducible": hashes_identical,
         "train_time_s": train_time, "total_steps": total_steps, "lexicon_lemmas": len(lexicon.lemmas), "lexicon_feats": len(lexicon.feats),
         "phi_distinct_constituents": len(table) if table is not None else 0,
     }
@@ -405,7 +444,8 @@ def main() -> None:
     print(f"saved {run_dir / 'stats.json'} and ckpt.pt; training took {train_time / 60:.1f} min")
 
     for i in range(args.samples):
-        g = model.generate(fragments=inventory, lexicon=lexicon, max_steps=min(900, cfg.block_size - 1), temperature=0.8, seed=args.seed + i)
+        g = model.generate(fragments=inventory, lexicon=lexicon, max_steps=min(900, cfg.block_size - 1), temperature=0.8,
+                           seed=args.seed + i, pieces=pieces)
         statements = [y for ys in g.statement_yields for y in ys] + g.yields
         text = " ".join(" ".join(realize_tokens(y, lexicon, realization)) for y in statements)
         print(f"sample {i} ({len(statements)} statements, ended={g.ended}): {text}")

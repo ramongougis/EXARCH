@@ -297,14 +297,25 @@ class ConstituentTable:
     for the closure of the ids, without touching any tree object."""
 
     def __init__(self):
-        self.index: Dict[int, int] = {}
-        self._cols: Tuple[List[int], ...] = ([], [], [], [], [])   # lemma, feats, left, right, height
+        self.index: Optional[Dict[int, int]] = {}
+        self._cols: Optional[Tuple[List[int], ...]] = ([], [], [], [], [])   # lemma, feats, left, right, height
         self._frozen: Optional[Tuple[np.ndarray, ...]] = None
 
     def __len__(self) -> int:
-        return len(self.index)
+        return len(self.index) if self.index is not None else len(self._frozen[0])
+
+    def freeze(self) -> None:
+        """Columns → numpy, and drop the hash index and Python lists (gigabytes on a corpus): no more
+        interning after this, only `plan`."""
+        if self._frozen is None:
+            lemma, feats, left, right, height = (np.asarray(c, dtype=np.int64) for c in self._cols)
+            # scratch columns reused across calls (reset after each), so a batch costs O(its closure)
+            self._frozen = (lemma, feats, left, right, height, np.zeros(len(lemma), dtype=bool), np.full(len(lemma), -1, dtype=np.int64))
+            self.index, self._cols = None, None
 
     def intern(self, so: SO) -> int:
+        if self.index is None:
+            raise RuntimeError("ConstituentTable is frozen: intern every sequence before the first plan()")
         i = self.index.get(so.dhash)
         if i is not None:
             return i
@@ -315,16 +326,12 @@ class ConstituentTable:
         for col, v in zip(self._cols, row):
             col.append(v)
         self.index[so.dhash] = i
-        self._frozen = None
         return i
 
     def plan(self, ids: np.ndarray, n_lemma_actions: int, n_feats_actions: int) -> Tuple[CompositionPlan, np.ndarray]:
         """Plan of every constituent reachable from `ids` (−1 entries ignored), and the plan row
         of each entry of `ids` (−1 where the id is −1)."""
-        if self._frozen is None:
-            lemma, feats, left, right, height = (np.asarray(c, dtype=np.int64) for c in self._cols)
-            # scratch columns reused across calls (reset after each), so a batch costs O(its closure)
-            self._frozen = (lemma, feats, left, right, height, np.zeros(len(lemma), dtype=bool), np.full(len(lemma), -1, dtype=np.int64))
+        self.freeze()
         lemma, feats, left, right, height, mark, local = self._frozen
         frontier = np.unique(ids[ids >= 0])
         while frontier.size:

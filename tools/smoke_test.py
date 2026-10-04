@@ -42,8 +42,8 @@ from core.phi import (
     haar_synthesis, interior_fraction, renyi2_add, scale_band_energy, shannon_add,
 )
 from core.actions import (
-    MODE_TREE, ActionLayout, ActionSpaceConfig, FragmentInventory, TransitionState, build_class_valid_table,
-    collate, collate_arrays, encode_state, linearize, replay, sequence_to_arrays, split_at_statements,
+    MODE_TREE, ActionLayout, ActionSpaceConfig, FragmentInventory, PieceTable, TransitionState, build_class_valid_table,
+    collate, collate_arrays, encode_state, linearize, replay, sequence_to_arrays, split_at_statements, statement_groups,
 )
 from core.baseline import TokenLM, TokenLMConfig, body_params, pick_width
 from core.residue import ResidueCoder, rebuilt_order
@@ -398,6 +398,35 @@ def test_actions():
     assert n_inexp < n_nodes and n_unk_exact > 0 and n_trunc > 0
     ok(f"linearize → replay round trip on 200 trees ({n_unk_exact} with exact UNK spell-out, {n_trunc} truncated = residue); "
        f"inexpressible nodes {n_inexp}/{n_nodes}")
+
+    # rare-word path: BPE pieces spell every byte string; COPY(j) reuses a lemma spelled earlier in the sequence
+    words = [lex.lemma_string(r).encode("utf-8") for r in range(1, len(lex.lemmas))]
+    pt = PieceTable.train(words, 40)
+    assert 0 < len(pt.merges) <= 40
+    for w in words + ["naïve-ünseen".encode("utf-8"), b"zzqx"]:
+        assert b"".join(pt.piece_bytes[p] for p in pt.encode(w)) == w
+    cfg_rw = ActionSpaceConfig(**{**cfg.__dict__, "n_spell_pieces": len(pt.merges), "max_copy": 4})
+    layout_rw = ActionLayout(cfg_rw)
+    story_rw = [t for t in trees if not linearize(t, cfg, layout, lexicon=lex).n_spell_truncated][:40]
+    plain = linearize(story_rw, cfg_rw, layout_rw, lexicon=lex, pieces=pt, use_copy=False)
+    rw = linearize(story_rw, cfg_rw, layout_rw, lexicon=lex, pieces=pt)
+    n_copy = [layout_rw.kind(a)[0] for a in rw.actions].count("COPY")
+    n_bytes_only = len(linearize(story_rw, cfg, layout, lexicon=lex).actions)
+    assert n_copy > 0 and len(rw.actions) < len(plain.actions) < n_bytes_only
+    st_rw = replay(rw.actions, cfg_rw, layout_rw, lexicon=lex, pieces=pt)
+    assert [c.dhash for stmt in st_rw.statements for c in stmt] + [c.dhash for c in st_rw.stack] == [t.dhash for t in story_rw]
+    groups, _ = statement_groups(plain, 60)
+    ref, _ = split_at_statements(plain, 60)
+    parts = [linearize([story_rw[i] for i in g], cfg_rw, layout_rw, lexicon=lex, pieces=pt,
+                       last_action=layout_rw.END if g[-1] == len(story_rw) - 1 else layout_rw.NEXT) for g in groups]
+    assert len(parts) == len(ref) and all(len(p.actions) <= len(r.actions) for p, r in zip(parts, ref))
+    assert all(p.actions[-1] == r.actions[-1] for p, r in zip(parts, ref))
+    with tempfile.TemporaryDirectory() as td:
+        pt.save(Path(td) / "pieces.json")
+        assert PieceTable.load(Path(td) / "pieces.json").piece_bytes == pt.piece_bytes
+    ok(f"rare-word path: {len(pt.merges)} BPE pieces spell every byte string; a 40-statement story takes {len(rw.actions)} actions "
+       f"with pieces + {n_copy} COPY ({len(plain.actions)} pieces only, {n_bytes_only} bytes only); replay rebuilds every tree; "
+       f"per-piece re-linearization never outgrows the copy-free cut ({len(parts)} pieces)")
 
     # word order: one bit per vertex rebuilds every (projective) toy sentence exactly
     exact = sum(linearize(root, cfg, layout, lexicon=lex).n_statements_exact for root in trees[:200])

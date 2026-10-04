@@ -1,0 +1,22 @@
+{
+  "_comment": "Rare-word path (README §3.E subword path + a document copy action), component 2 of the build cycle: the WT-103 best build (no fragments, detokenized slice data/wikitext103_detok) with COPY(1..32) only, byte spelling (attribution). Compare against logs/wt103_detok_nofrag_cap32k_*. Run with --batch-size 4 --grad-accum 3.",
+  "n_lemma_actions": 32768,
+  "n_feats_actions": 256,
+  "n_closed_fragments": 0,
+  "n_context_fragments": 0,
+  "max_internal_merge_index": 8,
+  "max_stack_depth": 64,
+  "max_spell_bytes": 24,
+  "max_nodes_per_action": 8,
+  "fragment_max_depth": 3,
+  "fragment_min_count": 5,
+  "n_layer": 6,
+  "n_head": 8,
+  "n_embd": 256,
+  "block_size": 1024,
+  "dropout": 0.1,
+  "bias": false,
+  "use_phi": false,
+  "n_spell_pieces": 0,
+  "max_copy": 32
+}

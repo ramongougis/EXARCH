@@ -34,3 +34,75 @@ step   150/5859 | loss 3.7264 action 3.1960 ext 0.5269 φ margin 0.0350 sep 0.06
 step   200/5859 | loss 3.3071 action 2.7652 ext 0.5384 φ margin 0.0355 sep 0.0645 | lr 2.06e-04 | 48s | eta 1,356s | peak 2.37G
 step   250/5859 | loss 2.8817 action 2.4466 ext 0.4315 φ margin 0.0364 sep 0.0636 | lr 2.57e-04 | 58s | eta 1,294s | peak 2.37G
 step   300/5859 | loss 2.4827 action 2.1358 ext 0.3433 φ margin 0.0356 sep 0.0644 | lr 3.09e-04 | 69s | eta 1,282s | peak 2.37G
+step   350/5859 | loss 2.4880 action 2.1097 ext 0.3747 φ margin 0.0365 sep 0.0635 | lr 3.60e-04 | 81s | eta 1,269s | peak 2.38G
+step   400/5859 | loss 2.2339 action 1.8977 ext 0.3326 φ margin 0.0360 sep 0.0640 | lr 4.11e-04 | 93s | eta 1,270s | peak 2.38G
+step   450/5859 | loss 2.1509 action 1.8358 ext 0.3116 φ margin 0.0352 sep 0.0648 | lr 4.63e-04 | 107s | eta 1,280s | peak 2.38G
+step   500/5859 | loss 2.0309 action 1.7477 ext 0.2795 φ margin 0.0366 sep 0.0634 | lr 5.14e-04 | 120s | eta 1,284s | peak 2.38G
+eval step 500 | valid nats/action 1.6834 nats/ext 0.2587 | E bits/char 1.7582 + residue 0.0532 = COMPLETE 1.8115 bits/char (1.8092 bits/byte)
+step   550/5859 | loss 1.9445 action 1.7035 ext 0.2374 φ margin 0.0357 sep 0.0643 | lr 5.65e-04 | 169s | eta 1,628s | peak 2.38G
+step   600/5859 | loss 1.8064 action 1.5871 ext 0.2158 φ margin 0.0355 sep 0.0646 | lr 6.00e-04 | 191s | eta 1,675s | peak 2.38G
+step   650/5859 | loss 1.7060 action 1.5314 ext 0.1710 φ margin 0.0358 sep 0.0642 | lr 6.00e-04 | 219s | eta 1,749s | peak 2.38G
+step   700/5859 | loss 1.6754 action 1.5286 ext 0.1432 φ margin 0.0355 sep 0.0646 | lr 5.99e-04 | 252s | eta 1,857s | peak 2.38G
+step   750/5859 | loss 1.6604 action 1.5393 ext 0.1176 φ margin 0.0349 sep 0.0651 | lr 5.99e-04 | 292s | eta 1,988s | peak 2.38G
+step   800/5859 | loss 1.6520 action 1.5245 ext 0.1239 φ margin 0.0355 sep 0.0646 | lr 5.98e-04 | 326s | eta 2,057s | peak 2.38G
+step   850/5859 | loss 1.6755 action 1.5284 ext 0.1435 φ margin 0.0361 sep 0.0639 | lr 5.97e-04 | 365s | eta 2,145s | peak 2.38G
+step   900/5859 | loss 1.5805 action 1.4530 ext 0.1239 φ margin 0.0354 sep 0.0646 | lr 5.95e-04 | 401s | eta 2,207s | peak 2.38G
+step   950/5859 | loss 1.5564 action 1.4505 ext 0.1025 φ margin 0.0348 sep 0.0653 | lr 5.94e-04 | 436s | eta 2,249s | peak 2.38G
+step  1000/5859 | loss 1.5220 action 1.4032 ext 0.1152 φ margin 0.0358 sep 0.0642 | lr 5.92e-04 | 470s | eta 2,283s | peak 2.38G
+eval step 1000 | valid nats/action 1.3575 nats/ext 0.0756 | E bits/char 1.3775 + residue 0.0532 = COMPLETE 1.4308 bits/char (1.4290 bits/byte)
+step  1050/5859 | loss 1.4660 action 1.3789 ext 0.0836 φ margin 0.0352 sep 0.0648 | lr 5.90e-04 | 554s | eta 2,536s | peak 2.38G
+step  1100/5859 | loss 1.4910 action 1.3636 ext 0.1238 φ margin 0.0357 sep 0.0644 | lr 5.87e-04 | 589s | eta 2,545s | peak 2.38G
+step  1150/5859 | loss 1.4482 action 1.3758 ext 0.0690 φ margin 0.0344 sep 0.0656 | lr 5.85e-04 | 623s | eta 2,549s | peak 2.38G
+step  1200/5859 | loss 1.4230 action 1.3416 ext 0.0779 φ margin 0.0352 sep 0.0648 | lr 5.82e-04 | 661s | eta 2,563s | peak 2.38G
+step  1250/5859 | loss 1.3708 action 1.2843 ext 0.0832 φ margin 0.0335 sep 0.0665 | lr 5.79e-04 | 698s | eta 2,570s | peak 2.38G
+step  1300/5859 | loss 1.3970 action 1.3199 ext 0.0737 φ margin 0.0342 sep 0.0659 | lr 5.76e-04 | 735s | eta 2,574s | peak 2.38G
+step  1350/5859 | loss 1.2836 action 1.2212 ext 0.0589 φ margin 0.0344 sep 0.0657 | lr 5.72e-04 | 772s | eta 2,576s | peak 2.38G
+step  1400/5859 | loss 1.2371 action 1.1721 ext 0.0616 φ margin 0.0336 sep 0.0665 | lr 5.69e-04 | 805s | eta 2,560s | peak 2.38G
+step  1450/5859 | loss 1.2763 action 1.2104 ext 0.0623 φ margin 0.0360 sep 0.0640 | lr 5.65e-04 | 844s | eta 2,565s | peak 2.38G
+step  1500/5859 | loss 1.2911 action 1.2377 ext 0.0499 φ margin 0.0356 sep 0.0644 | lr 5.61e-04 | 882s | eta 2,560s | peak 2.38G
+eval step 1500 | valid nats/action 1.2246 nats/ext 0.0467 | E bits/char 1.2361 + residue 0.0532 = COMPLETE 1.2893 bits/char (1.2877 bits/byte)
+step  1550/5859 | loss 1.2444 action 1.1771 ext 0.0639 φ margin 0.0349 sep 0.0651 | lr 5.57e-04 | 956s | eta 2,656s | peak 2.38G
+step  1600/5859 | loss 1.2665 action 1.2252 ext 0.0379 φ margin 0.0345 sep 0.0655 | lr 5.52e-04 | 992s | eta 2,637s | peak 2.38G
+step  1650/5859 | loss 1.2279 action 1.1623 ext 0.0622 φ margin 0.0335 sep 0.0666 | lr 5.47e-04 | 1,031s | eta 2,628s | peak 2.38G
+step  1700/5859 | loss 1.2703 action 1.2268 ext 0.0402 φ margin 0.0337 sep 0.0663 | lr 5.43e-04 | 1,070s | eta 2,616s | peak 2.38G
+step  1750/5859 | loss 1.2361 action 1.1942 ext 0.0384 φ margin 0.0349 sep 0.0651 | lr 5.38e-04 | 1,110s | eta 2,605s | peak 2.38G
+step  1800/5859 | loss 1.2775 action 1.2010 ext 0.0733 φ margin 0.0325 sep 0.0675 | lr 5.32e-04 | 1,151s | eta 2,593s | peak 2.38G
+step  1850/5859 | loss 1.2076 action 1.1424 ext 0.0619 φ margin 0.0332 sep 0.0668 | lr 5.27e-04 | 1,189s | eta 2,574s | peak 2.38G
+step  1900/5859 | loss 1.3161 action 1.2520 ext 0.0604 φ margin 0.0361 sep 0.0639 | lr 5.21e-04 | 1,232s | eta 2,565s | peak 2.38G
+step  1950/5859 | loss 1.1492 action 1.0955 ext 0.0504 φ margin 0.0335 sep 0.0666 | lr 5.16e-04 | 1,276s | eta 2,555s | peak 2.38G
+step  2000/5859 | loss 1.1954 action 1.1363 ext 0.0557 φ margin 0.0343 sep 0.0658 | lr 5.10e-04 | 1,323s | eta 2,550s | peak 2.38G
+eval step 2000 | valid nats/action 1.1507 nats/ext 0.0378 | E bits/char 1.1596 + residue 0.0532 = COMPLETE 1.2129 bits/char (1.2114 bits/byte)
+step  2050/5859 | loss 1.2672 action 1.2171 ext 0.0466 φ margin 0.0353 sep 0.0647 | lr 5.04e-04 | 1,396s | eta 2,591s | peak 2.38G
+step  2100/5859 | loss 1.2452 action 1.1856 ext 0.0563 φ margin 0.0338 sep 0.0663 | lr 4.97e-04 | 1,458s | eta 2,607s | peak 2.38G
+step  2150/5859 | loss 1.1552 action 1.1172 ext 0.0345 φ margin 0.0347 sep 0.0654 | lr 4.91e-04 | 1,527s | eta 2,632s | peak 2.38G
+step  2200/5859 | loss 1.1681 action 1.1158 ext 0.0489 φ margin 0.0334 sep 0.0666 | lr 4.84e-04 | 1,579s | eta 2,624s | peak 2.38G
+step  2250/5859 | loss 1.2185 action 1.1712 ext 0.0438 φ margin 0.0350 sep 0.0650 | lr 4.78e-04 | 1,632s | eta 2,616s | peak 2.38G
+step  2300/5859 | loss 1.1424 action 1.0829 ext 0.0562 φ margin 0.0326 sep 0.0675 | lr 4.71e-04 | 1,688s | eta 2,610s | peak 2.38G
+step  2350/5859 | loss 1.1730 action 1.1350 ext 0.0347 φ margin 0.0331 sep 0.0670 | lr 4.64e-04 | 1,744s | eta 2,602s | peak 2.38G
+step  2400/5859 | loss 1.2569 action 1.1918 ext 0.0617 φ margin 0.0345 sep 0.0656 | lr 4.57e-04 | 1,796s | eta 2,587s | peak 2.38G
+step  2450/5859 | loss 1.1319 action 1.0970 ext 0.0315 φ margin 0.0345 sep 0.0656 | lr 4.50e-04 | 1,847s | eta 2,568s | peak 2.38G
+step  2500/5859 | loss 1.2170 action 1.1552 ext 0.0585 φ margin 0.0331 sep 0.0669 | lr 4.43e-04 | 1,909s | eta 2,564s | peak 2.38G
+eval step 2500 | valid nats/action 1.1017 nats/ext 0.0325 | E bits/char 1.1092 + residue 0.0532 = COMPLETE 1.1624 bits/char (1.1610 bits/byte)
+step  2550/5859 | loss 1.0681 action 1.0331 ext 0.0315 φ margin 0.0349 sep 0.0652 | lr 4.35e-04 | 2,035s | eta 2,638s | peak 2.38G
+step  2600/5859 | loss 1.0073 action 0.9863 ext 0.0177 φ margin 0.0331 sep 0.0669 | lr 4.28e-04 | 2,081s | eta 2,607s | peak 2.38G
+step  2650/5859 | loss 1.0727 action 1.0336 ext 0.0359 φ margin 0.0321 sep 0.0679 | lr 4.20e-04 | 2,135s | eta 2,583s | peak 2.38G
+step  2700/5859 | loss 1.1494 action 1.1089 ext 0.0370 φ margin 0.0342 sep 0.0658 | lr 4.13e-04 | 2,201s | eta 2,573s | peak 2.38G
+step  2750/5859 | loss 1.1269 action 1.0954 ext 0.0282 φ margin 0.0330 sep 0.0670 | lr 4.05e-04 | 2,267s | eta 2,561s | peak 2.38G
+step  2800/5859 | loss 1.1192 action 1.0701 ext 0.0460 φ margin 0.0319 sep 0.0681 | lr 3.97e-04 | 2,354s | eta 2,570s | peak 2.38G
+step  2850/5859 | loss 1.1670 action 1.1343 ext 0.0293 φ margin 0.0340 sep 0.0661 | lr 3.89e-04 | 2,442s | eta 2,576s | peak 2.38G
+step  2900/5859 | loss 1.0025 action 0.9810 ext 0.0182 φ margin 0.0328 sep 0.0672 | lr 3.81e-04 | 2,537s | eta 2,587s | peak 2.38G
+step  2950/5859 | loss 1.0192 action 0.9963 ext 0.0195 φ margin 0.0335 sep 0.0665 | lr 3.74e-04 | 2,680s | eta 2,641s | peak 2.38G
+step  3000/5859 | loss 1.0376 action 1.0062 ext 0.0284 φ margin 0.0304 sep 0.0697 | lr 3.66e-04 | 2,909s | eta 2,770s | peak 2.38G
+eval step 3000 | valid nats/action 1.0650 nats/ext 0.0284 | E bits/char 1.0713 + residue 0.0532 = COMPLETE 1.1245 bits/char (1.1231 bits/byte)
+step  3050/5859 | loss 1.1153 action 1.0868 ext 0.0251 φ margin 0.0339 sep 0.0661 | lr 3.58e-04 | 3,093s | eta 2,847s | peak 2.38G
+step  3100/5859 | loss 1.0895 action 1.0594 ext 0.0268 φ margin 0.0333 sep 0.0667 | lr 3.50e-04 | 3,162s | eta 2,812s | peak 2.38G
+step  3150/5859 | loss 1.0833 action 1.0481 ext 0.0319 φ margin 0.0336 sep 0.0664 | lr 3.42e-04 | 3,338s | eta 2,869s | peak 2.38G
+step  3200/5859 | loss 1.0906 action 1.0464 ext 0.0409 φ margin 0.0332 sep 0.0669 | lr 3.34e-04 | 3,425s | eta 2,844s | peak 2.38G
+step  3250/5859 | loss 1.0475 action 1.0118 ext 0.0324 φ margin 0.0329 sep 0.0671 | lr 3.25e-04 | 3,502s | eta 2,809s | peak 2.38G
+step  3300/5859 | loss 1.0149 action 0.9835 ext 0.0280 φ margin 0.0337 sep 0.0664 | lr 3.17e-04 | 3,575s | eta 2,770s | peak 2.38G
+step  3350/5859 | loss 1.0089 action 0.9709 ext 0.0348 φ margin 0.0330 sep 0.0671 | lr 3.09e-04 | 3,640s | eta 2,724s | peak 2.38G
+step  3400/5859 | loss 1.1005 action 1.0481 ext 0.0492 φ margin 0.0319 sep 0.0682 | lr 3.01e-04 | 3,715s | eta 2,685s | peak 2.38G
+step  3450/5859 | loss 1.0447 action 1.0144 ext 0.0270 φ margin 0.0325 sep 0.0676 | lr 2.93e-04 | 3,843s | eta 2,682s | peak 2.38G
+step  3500/5859 | loss 1.0644 action 1.0266 ext 0.0345 φ margin 0.0329 sep 0.0672 | lr 2.85e-04 | 3,974s | eta 2,676s | peak 2.38G
+eval step 3500 | valid nats/action 1.0311 nats/ext 0.0256 | E bits/char 1.0366 + residue 0.0532 = COMPLETE 1.0899 bits/char (1.0885 bits/byte)
+step  3550/5859 | loss 1.0232 action 0.9901 ext 0.0299 φ margin 0.0318 sep 0.0683 | lr 2.78e-04 | 4,092s | eta 2,660s | peak 2.38G
