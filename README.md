@@ -6,297 +6,562 @@
 
 <br>
 
-# Components and Construction Plan
-
-*Exact* names the system's core guarantee (byte-for-byte recall); *retrieval* and *composition* are its two roles (recall and generation); the *Hopf algebra* is the shared structure underneath both, whose coproduct splits trees into the subtrees and contexts the system indexes and generates from.
-
-EXARCH pairs a compressed, losslessly recoverable text record with a Merge-based structural layer that serves three purposes at once: a structural index for lookup, a fragment inventory for generation, and a replay source for consolidation. A generative model over Merge derivations acts as both an entropy coder and a sampler, and a separately maintained discourse state carries document-level coherence.
-
-All numeric thresholds are proposed starting values. Tune them after Phase 0 measurements, but fix them before running each phase's evaluation so the gates stay honest.
+Here is the complete, uninterrupted architectural blueprint for the pure **Chomsky–Marcolli–Berwick algebraic-neurobiological engine**. The entire derivation is modeled as a Hopf algebra Markov chain operating over a workspace of continuous wave packets in a deformed semiring.
 
 ---
 
-## 1. Design principles
-
-- **Raw text is the source of truth.** Exact recall comes from the stored text itself, not from reconstructing it out of trees. Every other layer is derived from it and must round-trip to it.
-- **Persist what is expensive or nondeterministic; regenerate what is cheap and deterministic.** Parsing is persisted (as versioned standoff annotations). Merge conversion, hashing, DAG construction, φ values, and action sequences are regenerated on demand and treated as disposable caches.
-- **Identity is a property of content, not storage history.** Fragments are identified by Merkle content hashes, so any regeneration yields the same identifiers.
-- **Every permanent layer is decodable without a model.** Only the arithmetic-coded cache depends on a model version.
-- **Every speculative component must be removable.** Each phase has a gate and a kill criterion.
-- **Order lives in externalization.** Merge trees are unordered; word order, morphology, and information-structure choices are modeled separately and conditioned on discourse state.
-- **Plain language only.** EXARCH handles prose. Non-language spans (code, LaTeX, tables, math) are routed to other models in a larger multi-model system.
-
----
-
-## 2. Layers at a glance
-
-| Layer | Contents | Persistent? | Model-independent? |
-| --- | --- | --- | --- |
-| Text record | Raw text, zstd seekable + trained dictionary | Yes (source of truth) | Yes |
-| Annotation record | Standoff parse annotations, column-split, zstd | Yes (versioned) | Yes |
-| Lexicon + config | Frozen leaf rank table, conversion rules, dictionary versions | Yes (versioned) | Yes |
-| Lookup indexes | Structural inverted index (+ optional FM-index) | Yes, but rebuildable | Yes |
-| Fragment layer | Merge trees, hash-consed DAG, fragment inventory | No (regenerated) | Yes |
-| Training caches | Action-sequence shards, φ values | No (disposable) | — |
-| Coded cache | Arithmetic-coded derivations under model C | Optional (version-tagged) | No |
-
----
-
-## 3. Components
-
-### A. Analysis front end (run once per parser version)
-
-Produces the **annotation record**: everything needed to regenerate Merge trees deterministically from raw text.
-
-1. **Span routing.** A small classifier routes spans, not whole documents: prose goes through EXARCH; code, LaTeX, tables, URLs, and similar go to other models. Span boundaries are recorded so routed material reassembles exactly.
-2. **Parse.** UD dependency parsing (Stanza) with coreference (Stanza or fastcoref).
-3. **Standoff annotations** per token: lemma ID, feature-bundle ID, head offset, relation label, coreference ID, parser confidence. Tagged with parser version and model hash.
-4. **Low-confidence routing.** Spans below a confidence threshold are flagged for the residue path rather than forced into trees.
-5. **Corpus hygiene.** For WikiText-103, use the raw version and detokenize `@-@` / `@,@` artifacts before parsing.
-
-**Deterministic conversion (regenerated, not stored):** dependency tree → unordered binary Merge tree. Binarization order for a head's dependents follows the fixed head-first slot frame (VERB, ADV, OBJ, ADJ_O, SUBJ, ADJ_S, OBL, DET). The head function is kept as side information. Leaves (SO₀) are lemmas plus UD feature atoms; functional items (D, T, C, v, P) are leaves like any other.
-
-**Forest outputs.** Fragments, headlines, lists, and telegraphic text may convert to a workspace with several unmerged components (a forest), which the Merge formalism already supports. Only genuinely noisy text needs normalization.
-
-**Optional normalization tier.** For noisy text, a transformer normalizer produces a grammatical version; a deterministic edit script (diff) from normalized to original is stored as a receipt so recall never depends on the normalizer. Measure meaning drift with round-trip checks, and test against the same transformer generating directly without EXARCH.
-
-### B. Fragment layer (derived, regenerable)
-
-Regenerated on demand from text + annotations + lexicon + config.
-
-- **Content hashing (permanent identity):**
-  - hash(leaf) = H(lemma, features)
-  - hash({a, b}) = H(sort(hash(a), hash(b))) — the sort implements commutativity
-  - 128-bit hashes (64-bit carries non-negligible collision risk around 10⁹ distinct nodes)
-- **Hash-consed DAG (cache):** each distinct constituent stored once; children precede parents in creation order.
-- **Compact encoding (index-local):** sequential node IDs assigned per index build, in topological order. Each internal node is a canonical pair (smaller reference first, so no sign bit is needed). Child references are a 1-bit leaf/node flag plus Elias-δ of either (leaf rank + 1) or (parent ID − child ID). Leaf IDs are frequency ranks from the frozen lexicon.
-- **Fragments:** subtrees and contexts-with-a-hole (the two sides of Δ(T) = Σ T_v ⊗ T/T_v). Start with capped DOP extraction (depth ≤ *k*, frequency ≥ *m*, counted in shards); upgrade to MDL pruning or a Bayesian TSG sampler later.
-- **Repetitions:** indexed by occurrence within a statement; fragments shared across statements. Storage sharing (pointers) is kept distinct from semantic identification (copies / FormCopy).
-
-### C. Lookup layer
-
-- **Structural inverted index.** Maps fragment hash → postings of locations in the text record as (frame, offset in decompressed frame), not stored trees. Postings are sorted and gap-encoded, with WebGraph-style reference copying between similar lists. A query probes the index; only hit sentences have their trees regenerated.
-- **Reordering confined to the index.** Graph reordering (reverse Cuthill–McKee, layered label propagation, Gorder) renumbers freely inside the index to shrink gaps, with a stored permutation map. Permanent identity stays with content hashes.
-- **Partner / branching-point queries** ("which constituents does X combine with?") are derived from parent postings.
-- **Optional FM-index** (SDSL-lite; r-index for highly repetitive collections) for exact substring search directly over compressed text. Complements the structural index: fragments handle who-did-what-to-whom queries, the FM-index handles exact strings. Build needs RAM several times the text size; add only if exact-phrase search proves useful.
-- **Hybrid retrieval** for external consumers: structural matching (precise, parse-dependent) combined with embedding matching (robust to paraphrase).
-
-### D. Storage formats
-
-- **Text record:** zstd seekable format. Frames of one document or a fixed \~64–256 KB; a seek table maps uncompressed offsets to frames. Appending adds frames without touching old ones.
-- **Trained dictionary:** `zstd --train` on corpus samples recovers most of the ratio lost to small frames. Frames record their dictionary version; old dictionaries are retained.
-- **Annotation record:** column-split streams (lemma IDs, feature IDs, head offsets, relation labels, coreference IDs, confidences), each compressed separately with zstd, with frames aligned to text frames so one lookup fetches matching blocks.
-- **Not used for the permanent record:** context-mixing (paq8, cmix) and neural compressors (NNCP, ts_zip), which are too slow for lookup and, in the neural case, model-tied.
-
-### E. Generative model (dual role: coder and sampler)
-
-Per-statement factorization given discourse state D:
+# Complete Architectural Blueprint
 
 ```
-P(s | D) = P(derivation | D) · P(externalization | derivation, D) · P(residue | derivation, externalization)
+                      [ Exact Storage Tier (Layers A–D) ]
+                        - zstd seekable raw text record
+                        - 128-bit Merkle inverted index
+                                     │
+                 (Seeds Lexical Items / Numeration)
+                                     ▼
+                        [ algebra/wavelets.py ]
+                        - WaveformGrid (N=1024, L²)
+                        - LexicalWaveletBank (SO₀ → ψ)
+                        - RenyiSemiringCombiner (⊕_{Ry2, β})
+                                     │
+                           (Initializes Forest)
+                                     ▼
+                        [ algebra/workspace.py ]
+                        - SyntacticObject (Merkle DAG + ψ)
+                        - Workspace W = { T₁, T₂, ..., T_k }
+                        - MinimalSearchNavigator (d_tree)
+                                     │
+                     ┌───────────────┴───────────────┐
+                     ▼                               ▼
+       (Mode A: Fixed Forest)              (Mode B: Dynamic SMT)
+       Closed sentence Markov chain        Open workspace selection
+                     └───────────────┬───────────────┘
+                                     │
+                                     ▼
+                        [ engine/hopf_markov.py ]
+                        - HopfTransitionKernel
+                        - Cost Functional H(W → W')
+                          * Minimal Search penalty
+                          * Phase resonance ⟨ψ_X, ψ_Y⟩
+                          * Rényi entropy ΔS₂
+                        - Agree / Feature Filter (Toggleable)
+                        - Gibbs Kernel: P(W → W') ∝ exp(-β·H)
+                                     │
+                         (Derives Root Tree T)
+                                     ▼
+                       [ interface/externalize.py ]
+                        - PhaseExternalizer (Δθ → Order Bits)
+                        - Surface Yield Generation
+                        - core/residue.py Integration
 ```
 
-- **Derivation model:** derivations linearized as action sequences (fragment substitutions or Merge/shift actions as in RNNGs), modeled with nanoGPT.
-- **Action vocabulary capped at \~32–64k:** frequent fragments and lemmas get action IDs; rarer material is built compositionally or falls back to a subword/character path. Consider factorized output (fragment shape, then lexical fill). Uncapped, a WikiText-scale lemma vocabulary alone would dominate parameters.
-- **Action masking:** valid-action masks keep every output a well-formed tree (or forest). Precompute masks as tensors or compute them on GPU; per-step Python masking can halve throughput.
-- **Externalization:** output heads on the same model (order bit, realized form), conditioned on the subtree, D, and a domain/register tag. Morphological realization is a lookup.
-- **Residue:** near-deterministic rules plus a tiny character model.
+---
 
-### F. Lexical functions and Merge combiner (φ) — speculative, removable
+## Module 1: `algebra/wavelets.py` — The Function Space & Semiring Combiner
 
-- Lexical wavelets over SO₀, combined with ⊕\_{Ry₂,β} into compositional embeddings of completed subtrees, fed to E as composition inputs.
-- Trained with a wall-crossing contrastive margin loss (pattern separation for trees differing by one bracketing).
-- **JL-compressed dimension** (\~2048): exact linear independence would need D ≥ N, i.e. a \~10 GB fp32 dictionary at N ≈ 50k.
-- **fp32** for the combiner: the bracketing signal is second-order (≈ β·Δ²) and may vanish in bf16.
-- **Fused level-wise kernels:** all merges at one tree depth across a batch run as one elementwise kernel.
-- **Differentiable keys:** φ provides continuous keys aligned with discrete fragments, enabling soft retrieval during training and exact lookup at inference.
-- **Never used for storage:** a D-sample fp32 function costs far more bits than the tree's entropy.
+Implements the continuous Hilbert space $L^2(\mathbb{R})$, the cross-frequency oscillatory grounding, and the non-associative deformed semiring from Marcolli & Berwick (2025).
 
-### G. Discourse state
+```python
+class WaveformGrid:
+    """
+    Manages the discretization of L^2(R) over N=1024 float samples.
+    Represents continuous wave packets for lexical items and composite structures.
+    """
+    def __init__(self, resolution: int = 1024, sample_rate: float = 1000.0):
+        # resolution: N=1024 discrete samples in the time domain
+        # sample_rate: 1000 Hz, mapping real time to neural oscillatory bands:
+        #   - Theta band (4–8 Hz): syntactic phrase scale
+        #   - Gamma band (30–80 Hz): lexical / atomic feature scale
+        ...
 
-- **Entity grid:** salience rank and grammatical role per entity.
-- **Referent registry (DRT-lite):** accessibility of discourse referents, with timestamps for later belief revision.
-- **SDRT right frontier:** optional, Phase 4.
-- Updated deterministically per statement; **keyframe** snapshots every *k* statements enable random-access decoding of the coded cache.
+    def inner_product(self, psi_1: np.ndarray, psi_2: np.ndarray) -> float:
+        """
+        Computes the standard L^2 inner product <psi_1, psi_2> = \int psi_1(t) psi_2(t) dt.
+        Measures spectral overlap, semantic affinity, and selectional compatibility.
+        """
+        ...
 
-### H. Coded cache
+    def phase_lag(self, psi_1: np.ndarray, psi_2: np.ndarray) -> float:
+        """
+        Computes the relative phase angle Delta theta in [-pi, pi] between the dominant 
+        carrier modes using cross-spectral Fourier density.
+        Used by the externalizer to determine temporal precedence (planar order).
+        """
+        ...
 
-- rANS or arithmetic coding under model E's probabilities: the highest-ratio layer, but tied to a model version.
-- **Determinism:** fixed-point probabilities; deterministic inference (CPU, or deterministic kernels with fixed batch composition). An encode/decode round-trip test runs in CI on every change.
-- **Version tags** on every coded segment. The cache can always be regenerated from the text and annotation records, so model updates never threaten recall.
+    def cross_frequency_couple(self, carrier_theta: np.ndarray, modulator_gamma: np.ndarray) -> np.ndarray:
+        """
+        Implements phase-amplitude coupling (PAC): nests the high-frequency gamma 
+        wave packet inside the phase envelope of the slower theta wave packet.
+        """
+        ...
 
-### Operating modes
 
-| Mode | Mechanism |
-| --- | --- |
-| Recall | Index lookup → text record frame → exact text. No model involved. |
-| Generation | Sample from E with temperature and a novelty control (e.g. penalize derivations whose hashes already exist) |
-| Retrieval-augmented generation | Condition E on fragments retrieved from the index |
-| Memory for external (frozen) models | Hybrid retrieval into context; retrieved content marked as data, never as instructions |
-| Consolidation | Periodic fine-tuning on exact replay from the text record, interleaved with older material (complementary-learning-systems style) |
+class LexicalWaveletBank:
+    """
+    Maps atomic lexical items SO_0 (lemmas + UD feature atoms) to localized wave packets.
+    """
+    def __init__(self, grid: WaveformGrid, n_lemmas: int, n_features: int):
+        # Generates deterministic, mutually distinguishable localized wave packets 
+        # (e.g., continuous Morlet / Meyer wavelets at scale j and translation k).
+        ...
+
+    def get_lexical_waveform(self, lemma_id: int, feature_bundle_id: int) -> np.ndarray:
+        """
+        Retrieves the base packet for the lemma and couples it with feature harmonic 
+        overtones via cross-frequency phase synchronization.
+        """
+        ...
+
+
+class RenyiSemiringCombiner:
+    """
+    Implements the non-associative, commutative semiring (oplus_{Ry2, beta}) 
+    from Marcolli & Berwick (2025).
+    Preserves syntactic bracketings in continuous space via the second Rényi entropy.
+    """
+    def __init__(self, grid: WaveformGrid, beta: float = 1.0):
+        # beta: inverse temperature parameter controlling the deformation strength.
+        ...
+
+    def renyi_entropy(self, psi: np.ndarray) -> float:
+        """
+        Computes the second Rényi entropy S_2(P) = -ln \int |psi(t)|^4 dt.
+        Measures the informational concentration / dispersion of the wave packet.
+        """
+        ...
+
+    def combine(self, psi_1: np.ndarray, psi_2: np.ndarray) -> np.ndarray:
+        """
+        Evaluates the deformed semiring sum:
+            psi_{X, Y} = (1 / beta) * log_{oplus}( exp(beta * psi_1) + exp(beta * psi_2) )
+        Produces an operadic circuit output where the second-order interference term 
+        (~ beta * Delta^2) distinguishes [[A, B], C] from [A, [B, C]] without 
+        symbolic brackets or sequence tags.
+        """
+        ...
+```
 
 ---
 
-## 4. Decisions to freeze before Phase 1
+## Module 2: `algebra/workspace.py` — Syntactic Objects & Forest Dynamics
 
-Revisiting any of these invalidates hashes or annotations, so settle them once:
+Replaces linear sequences and pushdown stacks with the free commutative monoid over trees (the Workspace $W$).
 
-1. **SO₀ definition:** lemma + UD feature atoms.
-2. **Binarization rule:** head-first slot frame order.
-3. **Hashing scheme:** Merkle construction above, hash function choice, 128-bit width.
-4. **Annotation schema:** fields, encodings, column layout.
-5. **Repetition handling:** occurrence-indexed within statements, shared across statements.
-6. **Frame policy:** frame size or per-document framing; dictionary training procedure and versioning.
-7. **Leaf rank table:** frozen at initial ranking; new items appended; re-ranking only at versioned checkpoints with a remap table.
+```python
+class SyntacticObject:
+    """
+    A binary rooted tree / multidominance DAG node representing a syntactic object SO.
+    """
+    def __init__(self, 
+                 left: Optional['SyntacticObject'] = None, 
+                 right: Optional['SyntacticObject'] = None,
+                 waveform: Optional[np.ndarray] = None,
+                 lemma_id: Optional[int] = None,
+                 feature_id: Optional[int] = None,
+                 is_copy: bool = False):
+        self.left = left
+        self.right = right
+        self.waveform = waveform      # Discrete 1024-sample continuous state psi in L^2
+        self.lemma_id = lemma_id      # Present only if leaf (SO_0)
+        self.feature_id = feature_id
+        self.is_copy = is_copy        # True if created via Internal Merge (Move)
+        
+        # Exact identity via 128-bit Merkle content hashing:
+        # hash({a, b}) = H(sort(hash(a), hash(b))) -> guarantees commutativity
+        self.hash: int = self._compute_merkle_hash()
+        
+        # Hopf algebra grading degree (number of internal nodes + leaves)
+        self.degree: int = 1 if self.is_leaf() else (left.degree + right.degree + 1)
+        self.depth: int = 0 if self.is_leaf() else (max(left.depth, right.depth) + 1)
 
----
+    def is_leaf(self) -> bool:
+        return self.left is None and self.right is None
 
-## 5. Corpora
 
-- **Primary:** TinyStories (known baseline), WikiText-103 (raw, detokenized).
-- **Middle stage:** a curated prose-only corpus in the low billions of tokens (e.g. cleaned Wikipedia + Gutenberg + PubMed abstracts).
-- **Not The Pile as a next step:** roughly half of it is not prose; parsing at that scale takes months on one GPU; and an exact-recall store over it would reproduce PII (e.g. Enron emails) and copyrighted material verbatim. If larger web-scale data is used later, restrict the exact-recall store to a curated, licensed, PII-scrubbed subset.
-- **Phase 0 gates set per corpus:** WikiText's residue share and parser error rate will be noticeably higher than TinyStories'.
+class MinimalSearchNavigator:
+    """
+    Implements Chomsky's Minimal Search and path metrics over workspaces.
+    """
+    @staticmethod
+    def accessible_terms(so: SyntacticObject) -> List[Tuple[SyntacticObject, int]]:
+        """
+        Extracts all accessible sub-constituents T_v along with their structural 
+        distance d_tree (path length from root). 
+        Corresponds to the Connes-Kreimer tree coproduct Delta(T) = \sum T_v \otimes T/T_v.
+        """
+        ...
 
----
+    @staticmethod
+    def structural_distance(root: SyntacticObject, target: SyntacticObject) -> int:
+        """
+        Computes shortest structural path / c-command distance between root and target.
+        """
+        ...
 
-## 6. Construction plan and gates
 
-| Phase | Build | Gate (proceed only if…) | Kill / rethink if… |
-| --- | --- | --- | --- |
-| 0 | Front end A, annotation record, storage formats D, round-trip test | 100% exact byte reconstruction (text record → annotations → trees → receipts → text) on ≥100k held-out statements; residue ≤ 10% of total bits under count models; ≤ 2% of tokens routed to residue for low confidence | Residue > 25% of bits |
-| 1 | Fragment layer B + lookup layer C | Fragments with freq ≥ 5 cover ≥ 60% of internal nodes; full regeneration pass completes in minutes to hours with identical hashes across runs; structure + externalization bits within 1.2× of `zstd -19` on raw text | No heavy tail; hashes not reproducible; > 2× zstd |
-| 2 | Model E | Total bits/char within 10% of a parameter-matched nanoGPT token baseline (\~100M params, TinyStories) | Gap > 25% and not shrinking across two scales |
-| 3 | φ module F + ablations | Removing F lowers BLiMP structural subsets by ≥ 1.5 points or attachment accuracy by ≥ 2 points, beyond 3-seed variance; shuffled-assignment control loses the gain | No effect beyond variance → drop F |
-| 4 | Discourse state G + coded cache H, long documents | Discourse conditioning cuts bits by ≥ 3% on a PG-19 subset; median random-access decode ≤ 50 ms/statement (CPU) at chosen *k* | No measurable bit reduction |
-| 5 | Continual learning test | 100% exact recall of all pre-update text; E's perplexity regression on old data ≤ 5%, compared against a baseline transformer's regression | Any recall failure |
-| 6 | Creativity controls + evaluation | Entity-grid coherence of generated documents within 1 SD of real text; MI-decay exponent within ±20% of real text | Coherence far below real text at usable novelty settings |
+class Workspace:
+    """
+    Represents the derivation workspace W = { T_1, T_2, ..., T_k }.
+    An element of the free commutative monoid of binary rooted forests.
+    """
+    def __init__(self, trees: Optional[List[SyntacticObject]] = None):
+        self.trees: List[SyntacticObject] = trees or []
 
-### Phase notes
+    @property
+    def total_grading(self) -> int:
+        """Total degree of the workspace: n = \sum deg(T_i)."""
+        return sum(t.degree for t in self.trees)
 
-**Phase 0.** Start on TinyStories. Build the annotation record, the zstd seekable text record with a trained dictionary, and column-split annotation storage. Measure per-stream empirical entropy under simple count models, and compressed size of each annotation column. This is the cheapest high-information step.
+    def apply_external_merge(self, idx_1: int, idx_2: int, combiner: RenyiSemiringCombiner) -> 'Workspace':
+        """
+        W' = (W \ {T_i, T_j}) U {{T_i, T_j}}
+        Reduces forest cardinality by 1.
+        """
+        ...
 
-**Phase 1.** Regenerate trees from annotations, build the hash-consed DAG and the structural index. Measure:
+    def apply_internal_merge(self, tree_idx: int, target: SyntacticObject, combiner: RenyiSemiringCombiner) -> 'Workspace':
+        """
+        W' = (W \ {T_i}) U {{T_i, target_{copy}}}
+        Maintains forest cardinality while introducing re-entrancy / movement.
+        """
+        ...
 
-- bits per internal node, split into leaf-reference and node-reference bits (leaf identities are expected to dominate, which points effort at E's lexical model);
-- deduplication ratio (internal nodes before vs. after hash-consing);
-- subtree reuse (fraction of new sentences whose largest subtree already exists, and its average size);
-- index bits per posting, with and without reordering and reference copying;
-- hash reproducibility across two independent regeneration runs;
-- lookup latency (index probe → frame decompression → tree regeneration for hits).
-
-**Phase 2.** The critical test; it also answers whether syntactic and distributional representations of the same corpus are complementary or redundant. Expect the structured model to start behind. If the gap does not close, the system reduces to a token model plus a structural index, which syntactic search tools (Odinson, SPIKE) already provide.
-
-**Phase 3.** Ablation comparisons for the composition input: ⊕\_{Ry₂,β}; log-sum-exp (associative, bracketing-blind); σ(W(x+y)) (learned, commutative); no composition input; shuffled lexical-to-function assignment. Evaluate on BLiMP subsets, attachment ambiguities, and morphological bracketing (\[un\[lock-able\]\] vs. \[\[un-lock\]able\]). Also measure the fraction of wall-crossing separation carried by each wavelet scale band, which decides whether coarse-to-fine retrieval is worth building.
-
-**Phase 4.** Measure bits saved by discourse conditioning, keyframe spacing vs. random-access latency, and MI-decay curves for generated vs. real text.
-
-**Phase 5.** Add a new domain or vocabulary. Verify exact recall of all prior text; confine and measure forgetting in E. Test consolidation via exact replay.
-
-**Phase 6.** Calibrate the novelty control; score generated documents on entity-grid coherence, RST relation distributions, and semantic-topology profile against the source corpus.
-
----
-
-## 7. Extensions (after Phase 2 passes)
-
-- **Retrieval-trained model.** Train a model with the structural index from the start, using φ keys for soft retrieval during training. Predictions to test against an embedding-retrieval baseline: (1) factual recall holds at smaller model size, with store/eval overlap controlled; (2) higher accuracy on argument-structure queries; (3) constituency and tree depth more linearly decodable from the residual stream.
-- **Memory for frozen models.** Hybrid structural + embedding retrieval into context, with verified writes, provenance, and timestamped supersession for belief revision.
-- **Semantic tier and proposer–verifier loop.** Merge tree → DRS → first-order logic (in the style of Boxer), with an external prover verifying EXARCH's proposals. Reasoning happens in the loop, not in EXARCH alone. Test: EXARCH as proposer vs. a plain token model as proposer at equal verifier and compute budget.
-- **Multi-model routing.** EXARCH as the structured language component; attention-based specialists for code and other non-language spans.
-
----
-
-## 8. Resource estimates (TinyStories + WikiText-103, \~100M-parameter E)
-
-Rough, uncertain by about 2–3×.
-
-| Item | Estimate |
-| --- | --- |
-| Parsing time | \~half a day to a day on one GPU (Stanza), plus coreference |
-| Training compute | \~1.2 × 10¹⁸ FLOPs for \~2B action tokens; \~10–15 hours on a 4090 |
-| Training VRAM | 10–20 GB with activations; fits 12–16 GB with checkpointing |
-| Host RAM | 32 GB minimum, 64 GB comfortable (fragment counting, index builds, optional FM-index) |
-| Disk | Raw corpora \~2–3 GB; compressed text + annotation records a few GB; index a few GB; checkpoints \~1.2–1.6 GB each; \~50 GB workable, \~100 GB comfortable |
-| Generation VRAM | \< 2 GB per stream; a 4090 can serve on the order of 100 concurrent streams |
-| Generation speed (4090) | \~50–200 words/s naive batch-1; \~300–800 optimized; several thousand aggregate when batched |
-| Recall speed | One index probe + one frame decompression; no GPU |
-
----
-
-## 9. Risks and mitigations
-
-| Risk | Mitigation |
-| --- | --- |
-| Parser errors | Low-confidence routing to residue; track confidence; re-parsing is a deliberate, versioned event and hashes show exactly which fragments changed |
-| Parser version drift | Annotations persisted and version-tagged; never re-parse implicitly |
-| Hash collisions | 128-bit content hashes |
-| Repetition vs. copy ambiguity | Frozen indexing decision (Section 4) |
-| Action vocabulary explosion | Cap at \~32–64k; compositional fallback; factorized outputs |
-| Fragment count explosion | Depth cap *k*, frequency threshold *m*, sharded counting |
-| Coder nondeterminism | CI round-trip test before the model exists |
-| Faint bracketing signal in φ | fp32 combiner; margin monitoring; drop F if Phase 3 fails |
-| Store–model version coupling | Text and annotation records are model-independent; coded cache is version-tagged and regenerable |
-| Overlap inflating retrieval results | Deduplicate store against evaluation sets; report results with and without near-duplicates |
-| PII / copyright in exact recall | Curated, licensed, scrubbed data for the recall store |
-| Memory poisoning (external-model use) | Verified writes, per-entry provenance, retrieved content marked as data |
-| Scope creep | Phases 0–2 alone yield a lossless compressed record with a structural index, a structured LM, and the syntactic-vs-distributional answer. Later phases proceed only if Phase 2 passes. |
+    def apply_lexical_selection(self, item: SyntacticObject) -> 'Workspace':
+        """
+        W' = W U {item}
+        Increases forest cardinality by 1 (used only in Dynamic Mode B).
+        """
+        ...
+```
 
 ---
 
-## 10. Minimal deliverables by stage
+## Module 3: `engine/hopf_markov.py` — The Transition Engine
 
-- **After Phase 0:** Annotation pipeline; compressed text and annotation records; round-trip guarantee; per-stream entropy report.
-- **After Phase 1:** Regenerable fragment layer with reproducible hashes; structural index; coverage, reuse, and compression statistics; lookup latency.
-- **After Phase 2:** Structured LM checkpoint; bits/char comparison vs. token baseline; scaling note.
-- **After Phases 3–6:** Ablation records for φ; discourse-conditioning results; continual-learning recall guarantee; generation evaluations.
+Replaces the 12-block Transformer with the **Hopf algebra Markov chain** (Marcolli & Skigin 2025). Computes transition probabilities via Minimal Search, phase resonance, and entropy dissipation.
+
+```python
+@dataclass
+class DerivationConfig:
+    # Toggle 1: Numeration vs. Dynamic Workspace
+    #   - "fixed_numeration": Closed trajectory starting from initial leaf forest F_0
+    #   - "dynamic_smt": Open workspace starting from W_0, subject to Resource Restriction
+    numeration_mode: str = "fixed_numeration"  # or "dynamic_smt"
+    
+    # Toggle 2: Internal Merge Filter
+    #   - "thermodynamic_ergodic": Pure energy functional (search cost + phase resonance)
+    #   - "agree_filtered": Colored operad filter (requires probe-goal feature checking)
+    im_filter_mode: str = "agree_filtered"     # or "thermodynamic_ergodic"
+    
+    # Thermodynamic weights in the Hamiltonian
+    c_search: float = 1.0       # Minimal Search penalty weight
+    c_resonance: float = 2.0    # Phase resonance attraction weight
+    c_entropy: float = 0.5      # Rényi-2 entropy production weight
+    temperature: float = 0.8    # Gibbs sampling temperature (1 / beta_markov)
+    max_workspace_size: int = 8 # SMT Resource Restriction bound
+
+
+@dataclass
+class TransitionCandidate:
+    action_type: str                   # 'EM' (External), 'IM' (Internal), 'SELECT'
+    tree_idx_1: int
+    tree_idx_2: Optional[int] = None
+    subconstituent: Optional[SyntacticObject] = None
+    new_waveform: Optional[np.ndarray] = None
+
+
+class HopfTransitionKernel:
+    """
+    Computes transition probabilities K(W, W') over the state space of workspaces.
+    """
+    def __init__(self, 
+                 config: DerivationConfig, 
+                 combiner: RenyiSemiringCombiner,
+                 grid: WaveformGrid,
+                 lexicon_bank: LexicalWaveletBank):
+        self.cfg = config
+        self.combiner = combiner
+        self.grid = grid
+        self.lexicon = lexicon_bank
+
+    def enumerate_candidates(self, W: Workspace, available_lexicon: Optional[List[SyntacticObject]] = None) -> List[TransitionCandidate]:
+        """
+        Generates all algebraically permissible transitions from the current workspace W.
+        Applies either the Agree feature filter or pure topological cuts depending on config.
+        """
+        candidates = []
+        
+        # 1. External Merge (between any two distinct trees in W)
+        for i in range(len(W.trees)):
+            for j in range(i + 1, len(W.trees)):
+                candidates.append(TransitionCandidate('EM', i, j))
+                
+        # 2. Internal Merge (between a tree root and one of its accessible terms)
+        for i, t in enumerate(W.trees):
+            accessible = MinimalSearchNavigator.accessible_terms(t)
+            for sub, dist in accessible:
+                if sub is t:
+                    continue
+                # Apply Agree/Feature Filter if enabled
+                if self.cfg.im_filter_mode == "agree_filtered":
+                    if not self._check_agree_compatibility(t, sub):
+                        continue
+                candidates.append(TransitionCandidate('IM', i, subconstituent=sub))
+                
+        # 3. Dynamic Selection (Mode B only, subject to Resource Restriction)
+        if self.cfg.numeration_mode == "dynamic_smt" and len(W.trees) < self.cfg.max_workspace_size:
+            if available_lexicon:
+                for item in available_lexicon:
+                    candidates.append(TransitionCandidate('SELECT', -1, subconstituent=item))
+                    
+        return candidates
+
+    def hamiltonian(self, W: Workspace, cand: TransitionCandidate) -> float:
+        """
+        Computes the cost functional H(W -> W'):
+            H = c_search * Cost_search - c_resonance * <psi_X, psi_Y> + c_entropy * Delta S_2
+        """
+        if cand.action_type == 'EM':
+            t1, t2 = W.trees[cand.tree_idx_1], W.trees[cand.tree_idx_2]
+            # Search cost is minimal for roots in the workspace
+            search_cost = 1.0
+            resonance = self.grid.inner_product(t1.waveform, t2.waveform)
+            combined_psi = self.combiner.combine(t1.waveform, t2.waveform)
+            cand.new_waveform = combined_psi
+            delta_s2 = self.combiner.renyi_entropy(combined_psi) - 0.5 * (
+                self.combiner.renyi_entropy(t1.waveform) + self.combiner.renyi_entropy(t2.waveform)
+            )
+
+        elif cand.action_type == 'IM':
+            t1 = W.trees[cand.tree_idx_1]
+            sub = cand.subconstituent
+            # Minimal Search: deep displacement is heavily penalized
+            search_cost = float(MinimalSearchNavigator.structural_distance(t1, sub))
+            resonance = self.grid.inner_product(t1.waveform, sub.waveform)
+            combined_psi = self.combiner.combine(t1.waveform, sub.waveform)
+            cand.new_waveform = combined_psi
+            delta_s2 = self.combiner.renyi_entropy(combined_psi) - self.combiner.renyi_entropy(t1.waveform)
+
+        elif cand.action_type == 'SELECT':
+            search_cost = 2.0
+            resonance = 0.0
+            delta_s2 = 1.0
+
+        return (self.cfg.c_search * search_cost) - (self.cfg.c_resonance * resonance) + (self.cfg.c_entropy * delta_s2)
+
+    def transition_distribution(self, W: Workspace, candidates: List[TransitionCandidate]) -> np.ndarray:
+        """
+        Computes the canonical Gibbs/Boltzmann distribution over transitions:
+            P(W -> W') = (1 / Z) * exp(-H(W -> W') / T)
+        """
+        energies = np.array([self.hamiltonian(W, c) for c in candidates])
+        logits = -energies / self.cfg.temperature
+        logits -= np.max(logits)  # Numerical stability
+        probs = np.exp(logits)
+        return probs / np.sum(probs)
+
+    def step(self, W: Workspace, available_lexicon: Optional[List[SyntacticObject]] = None) -> Tuple[Workspace, TransitionCandidate]:
+        """
+        Executes one discrete step of the Hopf algebra Markov chain.
+        """
+        candidates = self.enumerate_candidates(W, available_lexicon)
+        if not candidates:
+            raise RuntimeError("Derivation deadlocked: no legal transitions in workspace.")
+            
+        probs = self.transition_distribution(W, candidates)
+        chosen_idx = np.random.choice(len(candidates), p=probs)
+        chosen = candidates[chosen_idx]
+        
+        # Apply transition
+        if chosen.action_type == 'EM':
+            W_next = W.apply_external_merge(chosen.tree_idx_1, chosen.tree_idx_2, self.combiner)
+        elif chosen.action_type == 'IM':
+            W_next = W.apply_internal_merge(chosen.tree_idx_1, chosen.subconstituent, self.combiner)
+        elif chosen.action_type == 'SELECT':
+            W_next = W.apply_lexical_selection(chosen.subconstituent)
+        else:
+            raise ValueError(f"Unknown action type: {chosen.action_type}")
+            
+        return W_next, chosen
+
+    def _check_agree_compatibility(self, probe: SyntacticObject, goal: SyntacticObject) -> bool:
+        """
+        Implements the colored operad / Agree filter (Chomsky Minimalist Agree).
+        Verifies that an unvalued feature atom on the probe (root/phase head) matches 
+        an active, interpretable feature bundle on the goal (subconstituent).
+        Returns True if the movement/agreement is syntactically licit.
+        """
+        if probe.feature_id is None or goal.feature_id is None:
+            return True
+        # In a full UD setting, this checks category-feature compatibility 
+        # (e.g. [wh] feature on C matching [wh] on DP, or case/phi-feature valuation).
+        return (probe.feature_id & goal.feature_id) != 0
+```
 
 ---
 
-## 11. Resources
+## Module 4: `interface/externalize.py` — Planar Readout & Residue
 
-### Core
+Grounds linearization and word order in **continuous phase dynamics** rather than learned attention parameters or 1D positional embeddings. Resolves copy deletion for Internal Merge (Move) and connects directly to the exact-recall storage layer.
 
-- Marcolli, Chomsky & Berwick, *Mathematical Structure of Syntactic Merge: An Algebraic Model for Generative Linguistics* (MIT Press, 2025). The foundation of this project. [MIT Press](https://mitpress.mit.edu/9780262552523/mathematical-structure-of-syntactic-merge/) · [arXiv:2305.18278](https://arxiv.org/abs/2305.18278)
-- Chomsky et al., *Merge and the Strong Minimalist Thesis* (Cambridge Elements, 2023). The linguistic reference standard the book formalizes. [doi:10.1017/9781009343244](https://doi.org/10.1017/9781009343244)
-- Marcolli & Berwick, "Encoding syntactic objects and Merge operations in function spaces" (2025). Lexical wavelets, thermodynamic semirings, ⊕\_{Ry₂,β}; basis for component F. [arXiv:2507.13501](https://arxiv.org/abs/2507.13501)
-- Marcolli, Berwick & Chomsky, "Syntax-semantics interface: an algebraic model" (2023). Interface for discourse updates and the semantic tier. [arXiv:2311.06189](https://arxiv.org/abs/2311.06189)
-- Marcolli & Skigin, "Merge on workspaces as Hopf algebra Markov chain" (2025). [arXiv:2512.18861](https://arxiv.org/abs/2512.18861)
-- Senturia & Marcolli, "The Algebraic Structure of Morphosyntax" (2025). Morphology as a magma of morphological trees. [arXiv:2507.00244](https://arxiv.org/abs/2507.00244)
-- Marcolli & Thorngren, "Thermodynamic Semirings" (2011). Origin of the ⊕\_{S,β} construction. [arXiv:1108.2874](https://arxiv.org/abs/1108.2874)
+```python
+class PhaseExternalizer:
+    """
+    Implements planar embedding of unordered Merge trees (MCB §1.12–1.13).
+    Word order is an externalization artifact determined by oscillatory phase lag, 
+    not narrow syntax.
+    """
+    def __init__(self, grid: WaveformGrid):
+        self.grid = grid
 
-### Fragments, trees and graph compression
+    def determine_order_bit(self, left: SyntacticObject, right: SyntacticObject) -> int:
+        """
+        Computes the relative phase lag Delta theta = phase_lag(psi_left, psi_right).
+        - If Delta theta > 0: left oscillator phase leads -> left precedes right (bit = 0).
+        - If Delta theta <= 0: right oscillator phase leads -> right precedes left (bit = 1).
+        Replaces the learned ext_head (Linear 768 -> 2) with pure oscillatory dynamics.
+        """
+        delta_theta = self.grid.phase_lag(left.waveform, right.waveform)
+        return 0 if delta_theta > 0 else 1
 
-- O'Donnell, *Productivity and Reuse in Language* (MIT Press, 2015). Fragment Grammars; storage vs. computation as inference.
-- Cohn, Goldwater & Blunsom (2010); Post & Gildea (2009). Bayesian tree-substitution grammars.
-- Bod, Data-Oriented Parsing (1990s). Composition from stored fragments.
-- Bille et al., "Tree compression with top trees" (2015); Lohrey et al., TreeRePair / tree straight-line programs. Grammar-based tree compression.
-- Boldi & Vigna, the WebGraph framework (2004). Gap encoding, reference copying, and node reordering for adjacency compression.
-- Cuthill & McKee (1969). Bandwidth-reducing node ordering.
+    def tree_to_yield(self, root: SyntacticObject) -> List[Tuple[int, int]]:
+        """
+        Recursively flattens the Merge tree into an ordered sequence of (lemma_id, feature_id) tuples.
+        
+        Enforces Minimalist copy suppression for Internal Merge:
+        - When an item has undergone Internal Merge, it exists in multiple positions in the tree.
+        - For English (WikiText / TinyStories), only the highest copy (c-commanding landing site)
+          is phonetically overt; lower copies (thematic base positions) are deleted/silenced.
+        """
+        seen_hashes: Set[int] = set()
+        leaves: List[Tuple[int, int]] = []
 
-### Text compression and indexing
+        def traverse(node: SyntacticObject) -> None:
+            if node.is_leaf():
+                # If this leaf is a lower copy whose landing site was already pronounced, suppress it
+                if node.is_copy and node.hash in seen_hashes:
+                    return
+                seen_hashes.add(node.hash)
+                leaves.append((node.lemma_id, node.feature_id))
+                return
 
-- zstd: seekable format and dictionary training.
-- Ferragina & Manzini, FM-index (2000); Gagie, Navarro & Prezza, r-index (2018). Compressed self-indexes. SDSL-lite for implementation.
-- Delétang et al., "Language Modeling Is Compression" (2023). Model-based arithmetic coding.
+            # Read the planar orientation from relative phase dynamics
+            order_bit = self.determine_order_bit(node.left, node.right)
+            
+            if order_bit == 0:
+                # Left branch realized before Right branch
+                traverse(node.left)
+                traverse(node.right)
+            else:
+                # Right branch realized before Left branch
+                traverse(node.right)
+                traverse(node.left)
 
-### Structure, retrieval and memory in neural models
+        traverse(root)
+        return leaves
 
-- Sartran et al., "Transformer Grammars" (TACL, 2022). Composition of constituents inside attention. [doi:10.1162/tacl_a_00526](https://doi.org/10.1162/tacl_a_00526)
-- Dyer et al., Recurrent Neural Network Grammars (2016). Action-sequence derivations.
-- Borgeaud et al., RETRO (2022). Training with a retrieval database; note near-duplicate retrieval effects.
-- McClelland, McNaughton & O'Reilly (1995). Complementary learning systems.
-- Teyler & DiScenna (1986). Hippocampal indexing theory.
-- Valenzuela-Escárcega et al., Odinson; AI2 SPIKE. Syntactic search over corpora (the Phase 2 null baseline for the index).
 
-### Discourse and semantics
+class ResidueBridge:
+    """
+    Bridges the generative algebraic core to the lossless exact-recall storage layer (Phase 0).
+    """
+    def __init__(self, lexicon, realization_table, residue_coder):
+        self.lexicon = lexicon
+        self.realization = realization_table
+        self.coder = residue_coder
 
-- Asher & Lascarides, *Logics of Conversation* (2003). SDRT; right frontier constraint.
-- Grosz, Joshi & Weinstein, "Centering" (1995); Barzilay & Lapata, entity grid (2008).
-- Kamp & Reyle, *From Discourse to Logic* (1993). DRT; accessibility.
-- Bos, Boxer and Nutcracker. DRS construction and theorem-prover-based inference.
-- Lin & Tegmark, "Critical behavior in physics and probabilistic formal languages" (2017). MI-decay evaluation.
-- Scalvini & Mashaghi, "Semantic Topology" (ACL Findings, 2025). Descriptive evaluation profile. [ACL Anthology](https://aclanthology.org/2025.findings-acl.479/)
+    def realize_to_text(self, leaf_yield: List[Tuple[int, int]], receipts: Optional[dict] = None) -> str:
+        """
+        1. Maps (lemma_id, feature_id) -> surface word forms via RealizationTable.
+        2. Applies spacing, capitalization, and punctuation receipts from core/residue.py.
+        3. Returns the byte-for-byte exact surface string.
+        """
+        ...
+```
 
-### Tools
+---
 
-- [Stanza](https://stanfordnlp.github.io/stanza/) (UD parsing, coreference) · [nanoGPT](https://github.com/karpathy/nanoGPT) · zstd · SDSL-lite · BLiMP · TinyStories · WikiText-103 · PG-19
+## Module 5: `engine/orchestrator.py` — The Algebraic Engine Pipeline
+
+Ties the entire architecture together into a cohesive runtime pipeline: **Exact Inverted Index $\to$ Numeration/Workspace $\to$ Hopf Markov Chain $\to$ Planar Externalization $\to$ Exact Recall.**
+
+```python
+class AlgebraicDerivationEngine:
+    """
+    Top-level orchestrator executing the Chomsky–Marcolli–Berwick generative loop.
+    Contains ZERO attention heads, ZERO feed-forward MLPs, and ZERO positional embeddings.
+    """
+    def __init__(self, 
+                 config: DerivationConfig,
+                 grid: WaveformGrid,
+                 lexicon_bank: LexicalWaveletBank,
+                 combiner: RenyiSemiringCombiner,
+                 externalizer: PhaseExternalizer,
+                 residue_bridge: ResidueBridge):
+        self.cfg = config
+        self.grid = grid
+        self.lexicon_bank = lexicon_bank
+        self.combiner = combiner
+        self.externalizer = externalizer
+        self.residue = residue_bridge
+        self.kernel = HopfTransitionKernel(config, combiner, grid, lexicon_bank)
+
+    def initialize_workspace_from_numeration(self, items: List[Tuple[int, int]]) -> Workspace:
+        """
+        Mode A: Closed trajectory.
+        Converts a list of (lemma_id, feature_id) pairs into a disjoint forest of leaves W_0.
+        """
+        leaves = []
+        for l_id, f_id in items:
+            psi = self.lexicon_bank.get_lexical_waveform(l_id, f_id)
+            leaf = SyntacticObject(waveform=psi, lemma_id=l_id, feature_id=f_id)
+            leaves.append(leaf)
+        return Workspace(trees=leaves)
+
+    def derive_statement(self, initial_items: List[Tuple[int, int]], max_steps: int = 128) -> Tuple[SyntacticObject, List[TransitionCandidate]]:
+        """
+        Executes the Hopf Markov chain derivation until the workspace collapses 
+        into a single root tree (or reaches max_steps).
+        """
+        W = self.initialize_workspace_from_numeration(initial_items)
+        history: List[TransitionCandidate] = []
+        
+        for step in range(max_steps):
+            # Derivation halts successfully when all forest components are merged into one root
+            if len(W.trees) == 1 and (self.cfg.numeration_mode == "fixed_numeration" or step > 0):
+                break
+                
+            W, transition = self.kernel.step(W)
+            history.append(transition)
+
+        if len(W.trees) != 1:
+            raise RuntimeError(f"Derivation did not converge to a single root; workspace retains {len(W.trees)} trees.")
+
+        return W.trees[0], history
+
+    def generate_surface_string(self, initial_items: List[Tuple[int, int]]) -> str:
+        """
+        End-to-end execution:
+        Input items -> Hopf Derivation -> Phase Linearization -> Realized Text
+        """
+        root_tree, derivation_history = self.derive_statement(initial_items)
+        leaf_yield = self.externalizer.tree_to_yield(root_tree)
+        surface_prose = self.residue.realize_to_text(leaf_yield)
+        return surface_prose
+```
+
+---
+
+## Summary of the Full-Theory Paradigm Shift
+
+| Feature | Old NanoGPT-Based Model E | New Chomsky–Marcolli–Berwick Engine |
+| :--- | :--- | :--- |
+| **Computational Substrate** | 12 causal self-attention Transformer blocks | Hilbert space $L^2(\mathbb{R})$ with multi-frequency wavelets |
+| **Syntactic Composition** | Soft projection matrix (`phi_proj` $2048 \to 768$) | Non-associative semiring combiner $\oplus_{Ry2, \beta}$ (Rényi-2) |
+| **State Tracking** | 1D pushdown stack + linear token positions (`wpe`) | Commutative Workspace monoid $W = \{T_1, \dots, T_k\}$ |
+| **Derivation Dynamics** | Masked autoregressive categorical logits | Hopf algebra Markov chain with Gibbs-Boltzmann kernel |
+| **Search / Selection** | Dense matrix multiplications ($Q K^T / \sqrt{d}$) | Minimal Search path cost $d_{\text{tree}}$ + Phase resonance $\langle \psi_X, \psi_Y \rangle$ |
+| **Word Order (Externalization)**| Learned linear classifier (`ext_head` with bias) | Planar readout from oscillatory phase lag $\Delta \theta$ |
+| **Parameter Count** | $\approx 85\text{M}$ neural parameters | **$0$ neural parameters** (governed by $\beta, c_{\text{search}}, c_{\text{res}}, c_{\text{ent}}$) |
+| **World Knowledge Storage** | Leaked into Transformer weights | Cleanly segregated in the Exact `zstd` Inverted Index |
