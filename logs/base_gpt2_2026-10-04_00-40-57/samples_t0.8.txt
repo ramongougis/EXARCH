@@ -1,0 +1,59 @@
+generate_baseline.py --run logs/base_gpt2_2026-10-04_00-40-57 --n 5 --out logs/base_gpt2_2026-10-04_00-40-57/samples_t0.8.txt
+run base_gpt2_2026-10-04_00-40-57: gpt2 tokenizer, 17,849,856 params, block 1024; temperature 0.8, top-k None, up to 1023 tokens per sample
+
+=== sample 0 | 152 tokens, 576 chars, ended=True, 1.3s
+  Once upon a time, there was a happy little girl named Tom. She had a teddy bear and loved helping her. One day, Lily's mom said, "Mom, let's go on your way to your lunch!" 
+  
+  Lily felt so happy that she didn't like to do. She tried to eat his birthday. 
+  
+  As she got a boy went for a big, but she was not happy to be patient and was okay. Lily was very happy to go outside. 
+  
+  After a while, Max's friend came and waited for a great day. They both worked together and had lots of fun clean, but they were no one to play. Tom and Max found a new toy car that they played together.
+
+=== sample 1 | 199 tokens, 781 chars, ended=True, 1.2s
+  Once upon a time, there was a little girl who loved to go on his very tired. Every morning and his mom took out of her room. He was so excited to eat it all the most special trip. 
+  
+  One day, while, he decided to keep being so he started to make him. He had a beautiful friend, and he was very excited.
+  
+  He kept going on his father and smiled. He didn't like he started to take it. He had given him with his own help. 
+  
+  So he was all his friend, he found the bad one more. He didn't believe he could.
+  
+  The lesson, the end, he liked his idea. His friend flew and he was really excited that he would take a way. He felt so happy he put his paw off his friend's hand to find his new. 
+  
+  From that day on, the rabbit was always important things he was always decided to play in his toys.
+
+=== sample 2 | 186 tokens, 722 chars, ended=True, 1.1s
+  Ben loved to play with a big boy who loved to play with her mom. He was very happy that she loved to use his mom and play with her friends. She loved to her mom and jump and they could play with her. One day, she found some food in the table. Lily cared about it up.
+  
+  Lily's mom smiled and said she was so happy. Lily told her to be friends. They went to the pizza and put the dough on it to her toys. Lily was so happy that she could be in the simple.
+  
+  Lily's mom said yes, "No, what's too Don't you should be good to have to give up." Lily nodded and said, "I can't share."
+  
+  They felt very disappointed. Lily was scared, and told her that she never forget new things. She said, "Thank you, Lily. You are a good friends."
+
+=== sample 3 | 110 tokens, 387 chars, ended=True, 0.6s
+  
+  "What is the best friend!" Timmy was scared. He said, "Mommy, why are you're scared?" he said. "I need a lesson, I am taking a new friend. That is a little boy. I will give your mommy, but I can't you too?" Timmy said.
+  
+  Timmy smiled and said, "I should be patient. I should have let't join you for you." Timmy was so excited and thanked him. He knew that he would like to know it again.
+
+=== sample 4 | 321 tokens, 1148 chars, ended=True, 2.0s
+  "Sure, I will help stop. Let's draw a one of the table and go to the seeds and have a while. So they became friends running around the swings and the fish, they saw lots of fun in the blocks. They found some pieces and pink, blue and pigs.
+  
+  "Look, the road! It is mine!" Lily said. "But we are our toys for the blocks."
+  
+  Sara ran to the dog with the ball and saw the dog too. He wanted to be careful with a ball and Dad. He ran to the dog and saw the dog.
+  
+  "Wow, Lily, Ben, dog's mine!" Ben said. "Hello, it is my dog? I hurt my dog. That is not fair."
+  
+  They ran away.
+  "Hello, I am sorry. We are harmless. I forgive you, Lily. But you like my ball. The dog is too small. Thank you for your dog. It is good, and gentle and that?"
+  
+  The dog learned that its dog did not listen. He hoped Lily saved his home. He hoped Lily would be kind. He gave them some blocks and the dog.
+  
+  "We don't feel bad!" Lily. The dog plays with a cray!" Lily said.
+  
+  "Let's help save it!" Ben said. "We are not nice. They are not strong. And I like to wear them."
+  
+  Ben and Lily nodded. They felt happy. They hugged them and hugged them. They had a fun. They learned that day.

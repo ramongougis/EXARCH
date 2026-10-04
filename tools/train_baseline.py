@@ -15,8 +15,8 @@
 # EXARCH
 # train_baseline.py — parameter-matched nanoGPT token baseline on the same stories (Phase 2 gate)
 #
-#   python train_baseline.py --data data/tinystories --tokenizer byte --match-stats logs/<E run>/stats.json --run base_byte
-#   python train_baseline.py --data data/tinystories --tokenizer gpt2 --match-stats logs/<E run>/stats.json --run base_gpt2
+#   python tools/train_baseline.py --data data/tinystories --tokenizer byte --match-stats logs/<E run>/stats.json --run base_byte
+#   python tools/train_baseline.py --data data/tinystories --tokenizer gpt2 --match-stats logs/<E run>/stats.json --run base_gpt2
 #
 # Same train/valid stories as train.py (the .jsonl files), scored in bits per character of the
 # original text. The model is built from the same transformer blocks as E (core/transformer.py).
@@ -38,10 +38,11 @@ from pathlib import Path
 import numpy as np
 import torch
 
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))   # tools/ scripts import core/ and model.py from the repo root
+
 from core.baseline import TokenLM, TokenLMConfig, pick_width
 from model import bits_per_char
-
-ROOT = Path(__file__).resolve().parent
 
 
 class Tee:

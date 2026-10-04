@@ -15,9 +15,9 @@
 # EXARCH
 # prepare_tinystories.py — slice TinyStories, parse it with Stanza, write the annotation record
 #
-#   python prepare_tinystories.py --split valid --n 2000
-#   python prepare_tinystories.py --split train --n 21197 --pilot 500     # time the parser first
-#   python prepare_tinystories.py --split train --n 21197
+#   python tools/prepare_tinystories.py --split valid --n 2000
+#   python tools/prepare_tinystories.py --split train --n 21197 --pilot 500     # time the parser first
+#   python tools/prepare_tinystories.py --split train --n 21197
 #
 # Inputs : data/tinystories/raw/data/*.parquet (Hugging Face roneneldan/TinyStories, "default" config)
 # Outputs: data/tinystories/<split>[_pilot].jsonl        raw stories (source of truth; char and byte counts)
@@ -32,7 +32,8 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))   # tools/ scripts import core/ from the repo root
 RAW = {
     "train": "data/train-00000-of-00004-2d5a1467fff1081b.parquet",
     "valid": "data/validation-00000-of-00001-869c898b519ad725.parquet",

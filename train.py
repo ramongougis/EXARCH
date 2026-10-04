@@ -18,8 +18,8 @@
 #   python train.py --data data/tinystories --override recipes/tinystories_1pct.json --run tinystories_1pct
 #   python train.py --data data/wikitext103 --override recipes/tinystories_1pct.json --run wt103_tsmatched
 #
-# Reads <data>/train.conllu.zst + train.jsonl and valid.conllu.zst + valid.jsonl (prepare_tinystories.py,
-# prepare_wikitext.py; a story is one document, i.e. one article on WikiText-103),
+# Reads <data>/train.conllu.zst + train.jsonl and valid.conllu.zst + valid.jsonl (tools/prepare_tinystories.py,
+# tools/prepare_wikitext.py; a story is one document, i.e. one article on WikiText-103),
 # builds the lexicon, realization table and fragment inventory from the training parses, linearizes
 # stories into action sequences (statements separated by NEXT), trains E, and reports:
 #   - held-out code length in bits/char of the ORIGINAL story text: derivation + externalization only.
@@ -171,6 +171,7 @@ def main() -> None:
     ap.add_argument("--run", default="exarch")
     ap.add_argument("--epochs", type=float, default=3.0)
     ap.add_argument("--batch-size", type=int, default=12)
+    ap.add_argument("--grad-accum", type=int, default=1, help="micro-batches per optimizer step (effective batch = batch-size × grad-accum; for VRAM)")
     ap.add_argument("--lr", type=float, default=6e-4)
     ap.add_argument("--min-lr-ratio", type=float, default=0.1)
     ap.add_argument("--warmup-frac", type=float, default=0.10, help="linear warmup fraction (AdamW; WaveletLM's 30% rule is for its Adagrad/fp16 setup)")
@@ -290,7 +291,7 @@ def main() -> None:
     inventory.save(run_dir / "fragments.json")
 
     total_actions = sum(int(a["actions"].shape[0]) for a in train_arrays)
-    steps_per_epoch = max(1, len(train_arrays) // args.batch_size)
+    steps_per_epoch = max(1, len(train_arrays) // (args.batch_size * args.grad_accum))
     total_steps = max(1, int(round(args.epochs * steps_per_epoch)))
     warmup = max(1, int(args.warmup_frac * total_steps))
     decay = [p for n, p in model.named_parameters() if p.dim() >= 2]
@@ -305,7 +306,7 @@ def main() -> None:
         t = (step - warmup) / max(1, total_steps - warmup)
         return args.lr * (args.min_lr_ratio + (1 - args.min_lr_ratio) * 0.5 * (1 + math.cos(math.pi * t)))
 
-    print(f"training: {len(train_arrays)} pieces, {total_actions:,} actions/epoch, batch {args.batch_size} pieces, "
+    print(f"training: {len(train_arrays)} pieces, {total_actions:,} actions/epoch, batch {args.batch_size}×{args.grad_accum} pieces, "
           f"{steps_per_epoch} steps/epoch, {total_steps} steps total, warmup {warmup}, lr {args.lr:g} → {args.lr * args.min_lr_ratio:g} cosine")
 
     def report_eval(step):
@@ -323,18 +324,19 @@ def main() -> None:
     t_start = time.time()
     model.train()
     for step in range(total_steps):
-        if pos + args.batch_size > len(order):
-            rng.shuffle(order)
-            pos = 0
-        batch = collate_arrays([train_arrays[i] for i in order[pos:pos + args.batch_size]], layout)
-        pos += args.batch_size
-        batch = {k: v.to(device, non_blocking=True) for k, v in batch.items()}
         for g in opt.param_groups:
             g["lr"] = lr_at(step)
-        with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=use_amp):
-            out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"])
         opt.zero_grad(set_to_none=True)
-        scaler.scale(out["loss"]).backward()
+        for _ in range(args.grad_accum):
+            if pos + args.batch_size > len(order):
+                rng.shuffle(order)
+                pos = 0
+            batch = collate_arrays([train_arrays[i] for i in order[pos:pos + args.batch_size]], layout)
+            pos += args.batch_size
+            batch = {k: v.to(device, non_blocking=True) for k, v in batch.items()}
+            with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=use_amp):
+                out = model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"])
+            scaler.scale(out["loss"] / args.grad_accum).backward()
         scaler.unscale_(opt)
         torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
         scaler.step(opt)

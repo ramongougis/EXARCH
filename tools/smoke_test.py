@@ -15,8 +15,8 @@
 # EXARCH
 # smoke_test.py — CPU checks for every component before anything touches a paid GPU
 #
-#   python smoke_test.py            all checks (~1–2 min on CPU; the last one trains a toy model)
-#   python smoke_test.py --quick    skip the toy training run
+#   python tools/smoke_test.py            all checks (~1–2 min on CPU; the last one trains a toy model)
+#   python tools/smoke_test.py --quick    skip the toy training run
 
 import math
 import random
@@ -26,6 +26,9 @@ import time
 from pathlib import Path
 
 import torch
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))   # tools/ scripts import core/ and model.py from the repo root
 
 from core.merge import (
     DEP_AFTER, DEP_BEFORE, HOLE, Dag, Leaf, Node, Workspace, accessible_terms, bracket, coproduct,
@@ -513,10 +516,10 @@ def test_model(sents, lex, trees, inv, acfg, layout, train: bool):
         p = Path(td) / "c.json"
         cfg.to_json(p)
         assert EXARCHConfig.from_json(p) == cfg
-    shipped = EXARCHConfig.from_json(Path(__file__).with_name("config.json"))
+    shipped = EXARCHConfig.from_json(ROOT / "config.json")
     assert shipped.n_embd == 768 and shipped.use_phi is False
-    recipe = {k: v for k, v in __import__("json").load(open(Path(__file__).with_name("recipes") / "tinystories_1pct.json", encoding="utf-8")).items() if not k.startswith("_")}
-    small = EXARCHConfig.from_json(Path(__file__).with_name("config.json"), recipe)
+    recipe = {k: v for k, v in __import__("json").load(open(ROOT / "recipes" / "tinystories_1pct.json", encoding="utf-8")).items() if not k.startswith("_")}
+    small = EXARCHConfig.from_json(ROOT / "config.json", recipe)
     assert small.n_embd == 256 and small.block_size == 1024
     ok("config JSON round trip; shipped config.json and recipes/tinystories_1pct.json load")
 

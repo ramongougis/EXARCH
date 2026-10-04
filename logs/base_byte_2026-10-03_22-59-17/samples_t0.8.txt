@@ -1,0 +1,41 @@
+generate_baseline.py --run logs/base_byte_2026-10-03_22-59-17 --n 5 --out logs/base_byte_2026-10-03_22-59-17/samples_t0.8.txt
+run base_byte_2026-10-03_22-59-17: byte tokenizer, 8,170,480 params, block 1024; temperature 0.8, top-k None, up to 1023 tokens per sample
+
+=== sample 0 | 977 tokens, 977 chars, ended=True, 6.7s
+  Once upon a time, there was a little boy named Timmy. Timmy loved playing with his toy car in a party. One day, Timmy went outside to play outside and had a suic. His toy car was very old and saw his suiccess. "Look, my car!" Timmy replied. "I need to see the suiccess," he said. "What is that was a big kite on it. What was you doing?" Timmy replied, "Yes, that is your car?" The kite smiled. 
+  
+  Timmy felt very proud of his toy car. She had seen the kite with his car. She saw a big tree and threw it in the car and hid it in the living room. Timmy told him, "I want to see him swim. We should go to see what wo do things on it, what can we for being so happy." Timmy started to stop and bark it.
+  
+  At the end of the day, Timmy went to the suiccess in. She went to the kite and climbed up the suiccess. She saw the kite cars and hid it too clean. It was a suiccess with a suiccess that she had found it. Timmy was happy to see his toy car, but he couldn't make his family find.
+
+=== sample 1 | 711 tokens, 711 chars, ended=True, 4.2s
+  Once upon a time, there was a little girl named Lucy. She was very curious and loved to play outside in the park. One day, Lucy was playing with her toys and Lucy was very sleepy that she was very happy to see who had saved it was a good music.
+  
+  Lucy and her mum liked to watch the music was so she would go, so they were able to their house and their house. The music was very happy to play and Lucy was so happy to see her car was the music safe and waited for them. So, she splashed and waited for the music.
+  
+  Lucy was a little girl felt really that she was so surprised that her favorite day smart cozy was not safe. She passed her car and found her car day to the music and be careful to see her car again.
+
+=== sample 2 | 495 tokens, 495 chars, ended=True, 3.1s
+  Once upon a time, there was a little girl named Lily. She loved to wear three with her friends. One day, her mom asked her mom if she saw something shiny before. The mom said that they found a picture of shadows. 
+  
+  Lily was so happy and thanked her mom. She said to her mom and dad all the windows were only clean. From that day on, Lily went to save their mom and dad had to play together. She cleaned her hands and she smiled back to sleep. They made sure together together all their and play.
+
+=== sample 3 | 895 tokens, 895 chars, ended=True, 5.7s
+  Once upon a time, there was a big tree. He was always small and he wanted to see what was wrong. One day, he went to the tree with his friends all the tree with his tree. Lily asked if he knew that she was always wet and she wanted to share him. She poked up and said yes and grabbed her tree. 
+  
+  Lily said yes and thanked the tree. She was so proud out and she was so scared she explored her arms. She had seen some water all the tree on her tree and said "If it is not a tree." 
+  
+  Lily was so happy that she remembered how be kind of the tree, she had soft on the tree. 
+  
+  Lily had a fun day, a pretty patiently flew by her toys little patient all. 
+  
+  The patiently noticed that the tree was ready to find her tree. Lily was so happy that she had saved the tree and looked for the tree. From that day on, she always made her patient her tree and then she kept she had ever seen all the tree again.
+
+=== sample 4 | 1023 tokens, 1023 chars, ended=False, 6.7s
+  Once upon a time, there was a little boy named Timmy. Timmy loved to run around in the park. One day, Timmy's mom told him that he didn't like to stop with his mom. But then, he saw a big plan. Timmy didn't want to take the plank to the plank too.
+  
+  As they were plants, Timmy's mom was planting to stay instead or the plant. Timmy asked, "No, Timmy, I am OK. I'm like to buy the plants to play with."
+  
+  Timmy looked excitedly, but the plants he found a charming to come true. He made a hole on the plants and started to come into the plants together. Suddenly, he started to check the plants to play. The plants couldn't want to check the plants.
+  
+  As he couldn't wait to buy the plant and stopped to the plants to the plants. Timmy's mom saw some plants that no green bright disming things to hurry. Timmy told her that she had his new plants to play with it, but the plants can check until he was playing too. Timmy started to stop check and squirrel started to cry. The plants decided to stay in the plants and grabbed the

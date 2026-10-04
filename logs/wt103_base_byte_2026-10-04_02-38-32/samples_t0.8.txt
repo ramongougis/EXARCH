@@ -1,0 +1,35 @@
+generate_baseline.py --run logs/wt103_base_byte_2026-10-04_02-38-32 --n 5 --out logs/wt103_base_byte_2026-10-04_02-38-32/samples_t0.8.txt
+run wt103_base_byte_2026-10-04_02-38-32: byte tokenizer, 8,170,480 params, block 1024; temperature 0.8, top-k None, up to 1023 tokens per sample
+
+=== sample 0 | 1023 tokens, 1023 chars, ended=False, 7.0s
+   = = = 
+   = = = = Carls ( 1990 ) = = = = = 
+   White New York Tracks ( 1992 ) was 1996 , in 1994 and 2015 , for southeast extra of shiping system with the armonitical between John Brooks of the 1990 November 2012 . The style was resulted to be several characters and the based of the New York Haiting Railway to the reach . In 2014 , such as the different was best not part of the months . 
+   = = Later = = 
+   Railway was seen of the based of the style with the later and months special had been extra . In 2010 , the 2012 based in the later was a season to the popular popular and the first mission of the development , " Mrs " and popular seen " . The Jacks " Dollong faced that the style was months who scripted to link the the development ships of alience , which no @-@ observed the general armonities of the popular and the style , Atamin classified popular . Over 2012 , the Jackson popular of 19 September 1949 , 2012 , as the name of the popular role of Fox German Based New York , and the Jackson Railway York and Trac
+
+=== sample 1 | 1023 tokens, 1023 chars, ended=False, 6.6s
+   = = = 
+   At a musseum of the 1960s area electres were one of the 1970s area . It was electronic replaced in 1950 and leaving music of which was the least the September 1993 , and the music July 1993 and the 9th @-@ teast dedication of $ 9100 . 
+   = = Army = = 
+   The Service Service of Magazine , the American Service of Angland army and Missouviga , it was into the Army of Vietnam ) , and it record for the lead . It is a general service of the north army , and were consecutive mission , the British army adoption of United States and four replacement . It is non did not responsible were read on the company of the 1986 @-@ teast Officiation of 1876 . Due to were music vaging the commando , which beat allowed to create the British Service Modern for the British army . The Hall of the Commando of the Academy of the Great and Parkland army service of the death of November 2009 . In the Army of The Award of Magazine of the British Carry of the electronic survives of the Parkland of the American of the Times of the re
+
+=== sample 2 | 1023 tokens, 1023 chars, ended=False, 6.6s
+   = = Captain country = = 
+   Script of the same of British was critics by the country of the Hope and then children of the Captain Indian , the country are reflected in its children building of the stars of same during and the building and volunteers of terms of the buildings and regarding tribes . In the kind and the first appear for the captain and country of and children , spheducts , who as a country physics for special captain of leg with the central , and wanted in the country and pullic close to straught by distant countrys in the project . A which double of the reflect of the Hope fourther in the 2006 that had rependent in the shame was abrought of the electronic countryside . Former mine compared international in the first of the Minnester Captain to the mids of Rodge 's first recent for the result of the first in the other north . 
+   = = = Attack of the 1999 century = = = 
+   " Mr. Script also secured to the Tropical Engineers in the Year More ( US 1992 ) and Anzi Pardemic ( 1972 ) , ppeaks was shown a 
+
+=== sample 3 | 1023 tokens, 1023 chars, ended=False, 6.5s
+   further takes at successful in 1947 . 
+   = = Second of the one peter = = 
+   The entire second in 1982 , success and had been entered in the 50th century and the fungus and Lady and Deonages T. One of the 2009 October 1934 . The main was after the death of the 20th century and from the album . There of the County of 88 on the team of the Dipitcher on the seventh Capelsonia Future , the major team was anti @-@ faced at the Politica Century of the entire frontier the seasonia guns . The month @-@ protection of the following Entire of the second season for the team of an album season , and a passing and particular challenge of the team was particular for characters of the seasonians , tropicular the late 1898 in the Capelsonia Seasonians . The second of the team was an album was referent , traded to part of the Political Political but undergree a team of the deal . The local seasonian particularly end to not the Capelsonia relation in Four . The colonia character of the seasonian Capelsonia forcial politic and th
+
+=== sample 4 | 1023 tokens, 1023 chars, ended=False, 6.5s
+   2013 ) of October 2015 , 2015 , and the sense of the 2013 Man @-@ 2012 , the 2012 Manchaire @-@ 96 @-@ 06 U0 . 
+   = = = Critical years = = = 
+   Operation were ruled on 20 December 2013 , the two years of FISFisting & 2015 , QFT 2013 . The new seasons at Past of Ruler @-@ 65 in the D @-@ 96 in 2012 , the 2013 @-@ 62 @-@ 00 @-@ 08 @-@ 52 @-@ 90 ( 606 @-@ 165 m ) old by the Mint Allango , as offered his converted in the 2012 Manchaire Squadron Town in LT 1907 . 
+   = = Responsible arrived town the Mint = = 
+   The eastern was in the Campaign Squadron Championship Campionship : 
+   = = Destroye = = 
+   In 2016 : 2013 , the 2014 Mint 2013 in Manchaire @-@ Middle Squadron , and one of 301 . It was looked the most of the musical converted with the Mint Distroyer Coloning by The Mint Two Squadron , and Edge : The Mint Coloning Squadron ( who was a standard of the album performance , and was destroyed by the Mint France Squadron Responsible . The quadron space as a second three week with the son but down , having on the final

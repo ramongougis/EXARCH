@@ -15,9 +15,9 @@
 # EXARCH
 # prepare_wikitext.py — slice WikiText-103 (raw) into articles, parse them with Stanza, write the annotation record
 #
-#   python prepare_wikitext.py --split valid
-#   python prepare_wikitext.py --split train --match-jsonl data/tinystories/train.jsonl --pilot 20   # time the parser first
-#   python prepare_wikitext.py --split train --match-jsonl data/tinystories/train.jsonl
+#   python tools/prepare_wikitext.py --split valid
+#   python tools/prepare_wikitext.py --split train --match-jsonl data/tinystories/train.jsonl --pilot 20   # time the parser first
+#   python tools/prepare_wikitext.py --split train --match-jsonl data/tinystories/train.jsonl
 #
 # Inputs : the Hugging Face datasets cache of wikitext / wikitext-103-raw-v1 (Arrow shards), found under
 #          ~/.cache/huggingface/datasets or given with --arrow-dir
@@ -38,7 +38,7 @@ from pathlib import Path
 
 from prepare_tinystories import parse_to_record
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 HF_DATASETS = Path.home() / ".cache" / "huggingface" / "datasets"
 SPLIT_GLOB = {"train": "wikitext-train-*.arrow", "valid": "wikitext-validation.arrow", "test": "wikitext-test.arrow"}
 TITLE = re.compile(r"^ = [^=].* = \n$")

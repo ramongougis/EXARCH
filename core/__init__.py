@@ -25,5 +25,5 @@
               linearize / replay / collate (README §3.B, §3.E)
 
 Dependency order: merge ← corpus; merge ← phi ← actions; the root model.py builds model E
-on actions + phi, and the root smoke_test.py checks every module on CPU.
+on actions + phi, and tools/smoke_test.py checks every module on CPU.
 """
