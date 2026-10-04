@@ -1,0 +1,10 @@
+{
+  "tokenizer": "byte",
+  "vocab_size": 257,
+  "n_layer": 6,
+  "n_head": 8,
+  "n_embd": 328,
+  "block_size": 1024,
+  "dropout": 0.1,
+  "bias": false
+}

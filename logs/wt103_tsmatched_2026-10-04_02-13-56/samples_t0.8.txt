@@ -1,0 +1,169 @@
+generate.py --run logs/wt103_tsmatched_2026-10-04_02-13-56 --n 5 --trees --out logs/wt103_tsmatched_2026-10-04_02-13-56/samples_t0.8.txt
+run wt103_tsmatched_2026-10-04_02-13-56: 8,252,418 params, vocab 12765, 86967 lemmas, 2048 closed + 2048 context fragments
+
+=== sample 0 | 900 actions, 18 statements, ended=False, 85 fragment actions, 184 constituents, 6.0s
+  Initim applied intoncon to contest in agrid point coubly the arine and 4 . " , but his attention the deal reminded .
+      {{{Initim {{{intoncon apply*}* {{contest* {{point* agrid}* in}}* to}}* {{. {{and 4*} {coubly* {arine* the}}*}*}* "}}*}* {, {but {{{deal* the} remind*}* {his attention*}}*}*}}* .}
+  Featured he rentee scod to mention the first possibility . "
+      {{" {{{{to {{{first possibility*}* the} mention*}*} {rentee* scod}*}* he}* .}*} feature*}
+  The eraroon is sintredesty in a quick tomperip , who declined the mutin of stlinge .
+      {. {{{{eraroon* the} {sintredesty* be}*}* {{a {tomperip* quick}*}* in}}* {{who {decline* {{mutin* {of stlinge*}}* the}}*}* ,}}*}
+  That needed , but I wist 't take "
+      {" {that {{, {but {{{take* 's}* wist}* I}*}*} need*}*}*}
+  Scanton called according to Kadymaia Lorin Hagbeam Ererbumal 's side of the Corivitan Arrcole , .
+      {{{call* {, {{to accord*} {{{of {{Corivitan* Arrcole}* the}*} {{'s {{Lorin* Hagbeam}* Ererbumal}*} side*}*}* Kadymaia}*}*}}* Scanton}* .}
+  A music was born named " Lidga Bungrvan " .
+      {{{{{{{{Bungrvan Lidga*}* "}* "} name*} bear*}* be}* {a music*}}* .}
+  Minggeha initially , asked by Mostastot Suckedine Feth , and scoring to Sadne 's Gesaloph .
+      {{{{{{Feth Suckedine*}* Mostastot}* by} {{{, initially*} ask*}* Minggeha}*}* {, {and {score* {{{'s Sadne*} Gesaloph*}* to}}*}*}}* .}
+  That the hoestiten felt his difficulty
+      {that {{hoestiten* the} {feel* {his difficulty*}}*}*}
+  renstarattioult exintration when gates put mesedal valerat , wrote .
+      {{{, {{{{{valerat* mesedal} put*}* gate}* when} {renstarattioult exintration*}*}*} write*}* .}
+  In the 1970s , he wrote as a elevation @-@ from month , Vitan .
+      {{{{he write*}* {{in {1970s* the}*}* ,}}* {as {a {{elevation* @-@} {from {month* {, Vitan*}}*}*}*}*}}* .}
+  Rin employed Rurand by St. Montrwet
+      {{by {Montrwet* St.}*} {Rin {Rurand employ*}*}*}
+  Heancon urlone
+      {urlone Heancon*}
+  Acad
+      Acad
+  Me
+      Me
+  , , Ansolaulo ABa )
+      {) {, {, {Ansolaulo* ABa}*}*}*}
+  Seser Dol Povin Durla Linue . Katemi Baria
+      {{{Baria Katemi*}* .} {{{Durla {Povin Dol*}*}* Seser}* Linue}*}
+  He included patlloos of the film to " becoming pamuraral cridicac teachers with the other paksere ( Ginkin ) .
+      {{{{of {film* the}*} {{include* patlloos}* he}*}* {to {" {{{{{{{Ginkin* )}* (} {paksere* other}*}* the}* with} {{pamuraral cridicac*} teacher*}*} become*}*}*}}* .}
+  The Spor , Landmen , Bamech and Daite ( Viss Stea ( Square ) ) , Choprdarer Harpelicaus , Etal Dilile included to maderme kintedur hali .
+      {{{{{{, {Choprdarer Harpelicaus*}*} {{{and Daite*} {{, Bamech*} {Spor* {Landmen* ,}}*}*}* {) {( {{Stea Viss*}* {( {) Square*}*}}*}*}}*}* the}* ,} {Etal {{{to {{hali kintedur*}* maderme}*} include*}* Dilile}*}*}* .}
+
+=== sample 1 | 900 actions, 12 statements, ended=False, 62 fragment actions, 156 constituents, 5.5s
+  = marriage =
+      {{marriage =*}* =}
+  Lars is a by Super Dut there are the Seie Merrrir Ratule Trken .
+      {{{{a {{{there be*}* {{{{Merrrir Seie*}* Ratule}* Trken}* the}} {by {Super Dut*}*}*}*}* be}* Lar}* .}
+  First Beserind Geryle Hall by by Bedin Follouk Sth Colea Béaraient .
+      {{{{first {Beserind* Geryle}*}* Hall}* {by {Béaraient {by {Colea {{Bedin* Follouk}* Sth}*}*}*}*}}* .}
+  , of Gir , Shon Brslessh Ficespan , later Egan , BSarar SpOttene , Cati and Baya , Symalbony Qune .
+      {{{, {{{{{{Ficespan {{, {Shon* Brslessh}*} {of Gir*}*}*}* {, {Egan* late}*}}* {, BSarar*}}* SpOttene}* {Cati* ,}}* {and Baya*}}*}* {{Qune Symalbony*}* ,}}* .}
+  Chelesan believed Yoratheke in Roran Hingur Papamrpa Linanero du Boneans and Baul Gesavan .
+      {{{{{and {Gesavan Baul*}*} {Boneans {{Linanero Papamrpa*}* du}*}*} {{Yoratheke believe*}* {in {Hingur Roran*}*}}*}* Chelesan}* .}
+  Sit is not set into panintane .
+      {{{panintane* into} {Sit {{set* not}* be}*}*}* .}
+  Nurse ( Binde ) is ubaa by Amastal Maco Copor Sheraranbon SU DNir by Shalioa .
+      {{{{{( {Binde* )}*} nurse*} {{{DNir {SU {Sheraranbon {Copor {Maco Amastal*}*}*}*}*}* by} {be ubaa*}*}*}* {Shalioa* by}}* .}
+  Produces Palir , the Ka Fatv , Lania , Shian , Calma , kkita , Asar , Sardana Hergerauni , Shes : Green , Karsh and Lopat .
+      {{{{Palir produce*}* {, {{{, {{Sardana* ,} {kkita* {, Asar*}}*}*} {{Calma* ,} {{{Fatv Ka*}* {Lania* ,}}* {, Shian*}}*}*}* the}*}}* {{{{Hergerauni* {, Shes*}}* {: Green*}}* {, Karsh*}}* {and Lopat*}}}* .}
+  Miri , Jugauri Marin Triti , Oshis , Actat Brava , Sanbela and Sputting , Nangene U in Boearar Cedese .
+      {{{in {Boearar* Cedese}*} {{Miri* {{{Jugauri* Marin}* Triti}* ,}}* {, {{, {Nangene* U}*} {{and Sputting*} {{{, {Actat Brava*}*} Oshis*}* {Sanbela* ,}}*}*}*}}*}* .}
+  = = = Arki rynde Wethiou ( Pa @-@ ave ) = = =
+      {{{=* =} {{{{Arki* {Wethiou rynde*}}* {) {( {{@-@ Pa*}* ave}*}*}} =*} {=* =}*}*}* =}
+  The Enzaloud Link Stalie = = = in Sando Odet and Kauk WAdolin .
+      {. {{{{{=* {=* =}}* Stalie}* {{Enzaloud Link*}* the}}* {in {Sando* Odet}*}}* {and {WAdolin Kauk*}*}}*}
+  Run Stara Awards Isuman Videno
+      {{Award* Stara}* Run}
+      {Videno Isuman*}
+
+=== sample 2 | 900 actions, 18 statements, ended=False, 76 fragment actions, 173 constituents, 5.7s
+  = = name = =
+      {= {{= {name =*}*}* =}*}
+  On Hawita Toya 's the presidential hundreds will be specifically rotrone in wailmatatit on Haron Asin 1770 ,
+      {, {on {{{on {Haron* Asin}*} {{{in wailmatatit*} {{{presidential hundred*}* the} {will {{rotrone* specifically}* be}*}*}*}* {'s {Hawita* Toya}*}}*}* 1770}*}*}
+  Would it was larger to read impression "
+      {" {{{{{to {impression read*}*} large*}* be}* it}* would}*}
+  The end of the 16th century is phesthe Didffumin spenolly to subis .
+      {{{{{{spenolly Didffumin*}* phesthe}* be}* {{end* {of {the {16th century*}*}*}}* the}}* {subis* to}}* .}
+  , , Shelen , Lerise ,
+      {{, {{, Lerise*} {Shelen* ,}*}*}* ,}
+  To " all narrative kiran museums remains of cynedis pindertene and moguste
+      {to {" {{{{{narrative {kiran museum*}*}* all} remain*}* {of {pindertene* cynedis}*}}* {moguste* and}}*}*}
+  During �viner , Nomin claims the ceninatick for shinaliont @-@ Aril in the rank Nela Oyela and Bus Késth .
+      {{{{and {Késth Bus*}*} {{{Oyela {rank* Nela}*}* the}* in}*} {{{{shinaliont* {Aril* @-@}}* for} {{{ceninatick* the} claim*}* Nomin}*}* {, {during �viner*}*}}*}* .}
+  " " Farabism " "
+      {" {" {{" Farabism*}* "}*}*}
+  dendesi Vecton 's Sanas Caenio is of the Kur coast in succession decides him with abolished , Caricone and Merlla to Rooy .
+      {{{in {{to Rooy*} {{{and Merlla*} {{{abolish* {, Caricone*}}* with} {he decide*}*}*}* succession}*}*} {{{{Sanas* Caenio} {be {of {{coast* Kur}* the}*}*}*}* {'s Vecton*}}* dendesi}*}* .}
+  Shenir Maisantion anan Boaiaje the aftermath include thenrady to Noril dinean Mamortoar .
+      {{{Boaiaje {Anan {Maisantion Shenir*}*}*} {{{aftermath* the} {include* thenrady}*}* {{{dinean* Mamortoar}* Noril}* to}}*}* .}
+  dictopiatone Muramo would have revealed Xirane in the 1950s he became a Mollal Lirera of Gia of ketia , when Potanana Brt dissipated .
+      {{{{{become* {a {{of {Gia* {of ketia*}}*} {Mollal* Lirera}*}*}}* he}* {, {when {{Potanana* Brt} dissipate*}*}*}}* .} {{in {1950s* the}*} {{{have {Xirane reveal*}*}* would}* {Muramo dictopiatone*}}*}*}
+  Has a panicute Schingran ca in John Jetai Rinnd .
+      {{{{{{Schingran* ca}* panicute}* a} have*}* {in {Rinnd {John* Jetai}*}*}}* .}
+  For the Sabinge Bralerasiat stated ( Osthan Amata Tryaviana ) by Canigard Aner .
+      {{{by {Aner Canigard*}*} {{{{{( {{Osthan* Amata}* Tryaviana}*}* )} {state* {Bralerasiat Sabinge*}}*}* the}* for}*}* .}
+  In Chialali the cabaspiver are , reavaror could be too possible .
+      {{{{{{possible* too}* be}* could}* reavaror}* {, {in {Chialali {{cabaspiver* the} be*}*}*}*}}* .}
+  = = araicase = =
+      {= {= {= {araicase =*}*}*}*}
+  Hilinaton
+      Hilinaton
+  Sobura
+      Sobura
+  Sessurnaga Study
+      Sessurnaga
+      study
+
+=== sample 3 | 900 actions, 14 statements, ended=False, 65 fragment actions, 150 constituents, 5.7s
+  And where they period took whom , councils contitinsthustentis capturing lustonenonty and cities .
+      {{{{and {{{, council*} {where {{{whom take*}* period}* they}*}*}* {contitinsthustentis capture*}}*}* lustonenonty}* {and city*}}* .}
+  Were prorblinit rather than elements .
+      {{{be prorblinit*}* {element* {rather* than}}}* .}
+  Under the I Pels , fentrre Jalile Camann in 1873 .
+      {{{{in 1873*} {fentrre* {Camann Jalile*}}*}* {{under {{I Pels*}* the}*}* ,}}* .}
+  , , but the Rau Stoge they found Entrovile with times often took and EPISA hostiling .
+      {{{{but {{{Rau* Stoge}* the} {{{often take*}* {and {hostiling* EPISA}*}} {{they {find* Entrovile}*}* {time* with}}*}*}*}* ,}* ,}* .}
+  Described this period later Mouberr Hapo , atichating of cunenntised . " :
+      {{describe* {" {{{{{, atichating*} {Mouberr* Hapo}*}* {of cunenntised*}}* {{this period*} late*}}* .}*}}* :}
+  = = = = Comais , suly = =
+      {{{{Comais* {, suly*}} {=* =}*} {= {=* =}*}*}* =}
+  = = playing = =
+      {{= {{=* playing}* =}*}* =}
+  Aeti Mispanorato DPatthana Abberica was confused by Gamomalthian .
+      {{{{be confuse*}* {Abberica {{Aeti* Mispanorato}* DPatthana}*}}* {Gamomalthian* by}}* .}
+  Matoman and Brdgio Deldrangrim
+      {{and {Deldrangrim Brdgio*}*} Matoman*}
+  Renisang called the paticard Sustuntoranan from atearper by Rophazama olankice .
+      {{{{from atearper*} {Renisang {call* {{paticard Sustuntoranan*}* the}}*}*}* {{Rophazama olankice*}* by}}* .}
+  The variety advantages of the wairicaly desterild gave following the Cha mesengedichtous .
+      {{{{{{variety advantage*}* {{wairicaly* the}* of}}* the} {desterild give*}*}* {follow {{mesengedichtous* Cha}* the}*}}* .}
+  Edismushon identified moments Bramazya in the Olucan cide gha .
+      {{{{{identify* moment}* Edismushon}* Bramazya}* {in {{{gha cide*}* Olucan}* the}*}}* .}
+  , by Sopp susernde uelilan Garle had a extensive file Anthicker Saiarlo Caridantisti Shar " , tinurabolira Hap , Rellkrne Balonidix ( Caningy Ctogusanga ( no Mitis Bageumusta Ryretel ) ) , Cackeris Lesuns opening Frou Hedus Duderoner . "
+      {{{, tinurabolira*} {" {{{{susernde* Sopp} {uelilan {{{{a {extensive file*}*} have*}* Garle}* {{{Anthicker Saiarlo*}* Caridantisti}* Shar}}*}*}* by}* ,}*}*}* {{. {{, {{{Duderoner {Frou* Hedus}*} open*}* {Cackeris* Lesuns}}*} {{{, {Rellkrne* Balonidix}*} Hap*}* {) {( {Caningy {Ctogusanga* {) {( {Ryretel {{no Mitis*}* Bageumusta}*}*}*}}*}*}*}}*}*}* "}}
+  Noted Are femidul
+      note
+      {femidul* be}
+
+=== sample 4 | 900 actions, 14 statements, ended=False, 47 fragment actions, 126 constituents, 5.5s
+  , in Egoutor 's Sacspa Ponant Newton created Mr. Mufiserg " replacing Otixing and the μrombowoty access project "
+      {" {{{" {in {{'s Egoutor*} {{Sacspa* Ponant} {{create* {Mufiserg* Mr.}}* Newton}*}*}*}*}* {{{{μrombowoty {project* access}*}* the}* and} {Otixing replace*}*}}* ,}*}
+  Series , Moch Momocka in Nibonane 's Gel originated in Pons , Lous Sermtira , mistom TSpey and Bavoth , Enoldesamio , Masana , iptraiban
+      {{{{{, {{{{mistom* ,} {{, {Sermtira Lous*}*} {{Momocka Moch*} {{in Pon*} {in {{originate* Gel}* {'s Nibonane*}}*}*}*}*}*}* TSpey}* {Bavoth* and}}*} series*}* {, Enoldesamio*}}* {Masana* ,}}* {iptraiban* ,}}
+  , 8 ( Buglr Lararabule , Whodein Ruracrizofon , Elian IFes ) , Baty , Horamodaona Maddike
+      {, {{{, Baty*} {{) {( {{, {IFes Elian*}*} {{{Buglr* Lararabule}* {Whodein* ,}}* Ruracrizofon}*}*}*} 8*}*}* {, {Horamodaona* Maddike}*}}*}
+  Tamphia Hame 86595tso ( Nëss )
+      {{{) Nëss*}* (} {86595tso {Hame Tamphia*}*}*}
+  Tlamulmary Tamaiorde John shinenia Brin
+      {{Brin {{John* shinenia}* Tamaiorde}*}* Tlamulmary}
+  Dorna Pllejam Sinka , Rantolani Hano and Chatakala
+      {{{{, Rantolani*} {Sinka Pllejam*}*}* {Hano* {and Chatakala*}}}* Dorna}
+  Reduced Sizuteta GasMa ISO Kesto – Hatrda , Tanndenct Gaffura
+      {{{{Sizuteta {{ISO GasMa*}* Kesto}*}* {Hatrda* -}} reduce*}* {, {Gaffura Tanndenct*}*}}
+  ; son , Monfr actress Cria iovon Rentru , Hanana —
+      {{{{, {{, Hanana*} {{{{iovon* Cria}* Rentru}* actress}* Monfr}*}*} son*}* —}* ;}
+  By saisace H. Bruce Caldari Tinave Havaka , Pamusta Sphaictan garal
+      {{by {{{Tinave Caldari*} {Bruce {H. saisace*}*}*}* Havaka}*}* {{{Sphaictan garal*}* Pamusta}* ,}}
+  : Botvon Chapag
+      {{Botvon* Chapag}* :}
+  , Orarda @-@ ( Phanara Talona ) Juianea .
+      {{, {Orarda {{@-@ {) {( {Talona Phanara*}*}*}*}* Juianea}*}*}* .}
+  Sanchotama Stonting
+      {Sanchotama* Stonting}
+  Abas Capusau Race Laun and El fire ( Campikeru )
+      {{{{( {) Campikeru*}*} {El fire*}*}* and} {{{Capusau Abas*}* Race}* Laun}*}
+  He ruled Sudini Daiingh Doriata Purchased
+      {he rule*}
+      {{Sudini* Daiingh}* Doriata}
+      purchase

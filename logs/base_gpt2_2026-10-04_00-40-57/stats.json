@@ -1,0 +1,15 @@
+{
+  "run": "base_gpt2_2026-10-04_00-40-57",
+  "tokenizer": "gpt2",
+  "params_total": 17849856,
+  "params_non_embedding": 4721920,
+  "matched_target": 4722434,
+  "valid_chars": 1591942,
+  "valid_bytes": 1593917,
+  "valid_nats": 1187331.3940429688,
+  "valid_tokens": 389121,
+  "valid_bits_per_char": 1.0760172883670203,
+  "valid_bits_per_byte": 1.0746840105711721,
+  "train_time_s": 1422.371698141098,
+  "total_steps": 1155
+}

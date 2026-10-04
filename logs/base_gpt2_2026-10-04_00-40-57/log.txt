@@ -1,0 +1,35 @@
+EXARCH train_baseline.py | 2026-10-04T00:40:57 | run base_gpt2_2026-10-04_00-40-57
+args: {"data": "data/tinystories", "train_name": "train", "valid_name": "valid", "tokenizer": "gpt2", "match_stats": "logs/tinystories_1pct_planar_2026-10-03_23-50-46/stats.json", "match_params": null, "n_layer": 6, "n_head": 8, "block_size": 1024, "dropout": 0.1, "run": "base_gpt2", "epochs": 3.0, "batch_size": 2, "grad_accum": 6, "lr": 0.0006, "min_lr_ratio": 0.1, "warmup_frac": 0.1, "weight_decay": 0.1, "grad_clip": 1.0, "eval_every": 500, "eval_batch_size": 16, "seed": 1337, "device": "cuda"}
+tokenizer gpt2: vocab 50257, EOT 50256; train 21197 stories → 4,730,875 tokens; valid 2000 stories, 1,591,942 chars, 387,121 tokens (4s)
+matching E run tinystories_1pct_planar_2026-10-03_23-50-46: total 8,244,738, non-embedding 4,722,434 → target non-embedding 4,722,434
+baseline: 6L × 256 × 8h, block 1024; params total 17,849,856, non-embedding 4,721,920 (target 4,722,434, predicted 4,721,920)
+training: 1155 steps × 12,288 tokens (3.0 epochs), warmup 115, lr 0.0006 cosine → 6e-05
+step     0/1155 | loss 10.8962 | lr 5.22e-06 | 1s | eta 1,038s | peak 1.64G
+step    50/1155 | loss 7.6854 | lr 2.66e-04 | 16s | eta 355s | peak 1.78G
+step   100/1155 | loss 5.1661 | lr 5.27e-04 | 32s | eta 335s | peak 1.78G
+step   150/1155 | loss 4.0021 | lr 5.98e-04 | 48s | eta 320s | peak 1.78G
+step   200/1155 | loss 3.8947 | lr 5.91e-04 | 64s | eta 305s | peak 1.78G
+step   250/1155 | loss 4.0725 | lr 5.78e-04 | 80s | eta 289s | peak 1.78G
+step   300/1155 | loss 3.7531 | lr 5.59e-04 | 97s | eta 274s | peak 1.78G
+step   350/1155 | loss 3.7058 | lr 5.35e-04 | 113s | eta 258s | peak 1.78G
+step   400/1155 | loss 3.9163 | lr 5.06e-04 | 129s | eta 243s | peak 1.78G
+step   450/1155 | loss 3.5682 | lr 4.73e-04 | 145s | eta 227s | peak 1.78G
+step   500/1155 | loss 3.8104 | lr 4.37e-04 | 162s | eta 211s | peak 1.78G
+eval step 500 | valid nats/token 3.5219 | bits/char 1.2420 (bits/byte 1.2404) complete
+step   550/1155 | loss 3.0754 | lr 3.99e-04 | 269s | eta 295s | peak 8.23G
+step   600/1155 | loss 3.3155 | lr 3.58e-04 | 313s | eta 289s | peak 8.23G
+step   650/1155 | loss 3.1630 | lr 3.18e-04 | 357s | eta 277s | peak 8.23G
+step   700/1155 | loss 3.3293 | lr 2.77e-04 | 402s | eta 260s | peak 8.23G
+step   750/1155 | loss 2.8928 | lr 2.38e-04 | 446s | eta 240s | peak 8.23G
+step   800/1155 | loss 2.8462 | lr 2.01e-04 | 491s | eta 217s | peak 8.23G
+step   850/1155 | loss 2.9328 | lr 1.67e-04 | 535s | eta 191s | peak 8.23G
+step   900/1155 | loss 3.1068 | lr 1.36e-04 | 580s | eta 163s | peak 8.23G
+step   950/1155 | loss 3.2571 | lr 1.10e-04 | 624s | eta 134s | peak 8.23G
+step  1000/1155 | loss 3.0279 | lr 8.91e-05 | 669s | eta 103s | peak 8.23G
+eval step 1000 | valid nats/token 3.0837 | bits/char 1.0874 (bits/byte 1.0861) complete
+step  1050/1155 | loss 3.1436 | lr 7.35e-05 | 923s | eta 91s | peak 8.23G
+step  1100/1155 | loss 2.7354 | lr 6.37e-05 | 1,137s | eta 56s | peak 8.23G
+step  1150/1155 | loss 3.3528 | lr 6.00e-05 | 1,352s | eta 5s | peak 8.23G
+step  1154/1155 | loss 3.3926 | lr 6.00e-05 | 1,369s | eta 0s | peak 8.23G
+eval step 1155 | valid nats/token 3.0513 | bits/char 1.0760 (bits/byte 1.0747) complete
+saved C:\Users\Tippy\OneDrive\Desktop\AI\EXARCH\logs\base_gpt2_2026-10-04_00-40-57\stats.json; training took 23.7 min

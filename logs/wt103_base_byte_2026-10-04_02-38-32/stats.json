@@ -1,0 +1,15 @@
+{
+  "run": "wt103_base_byte_2026-10-04_02-38-32",
+  "tokenizer": "byte",
+  "params_total": 8170480,
+  "params_non_embedding": 7750312,
+  "matched_target": 8252418,
+  "valid_chars": 1142150,
+  "valid_bytes": 1144248,
+  "valid_nats": 1441255.4428710938,
+  "valid_tokens": 1144308,
+  "valid_bits_per_char": 1.8205070087854955,
+  "valid_bits_per_byte": 1.8171690753091583,
+  "train_time_s": 2375.9293608665466,
+  "total_steps": 4638
+}

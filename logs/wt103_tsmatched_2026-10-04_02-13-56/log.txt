@@ -1,0 +1,72 @@
+EXARCH train.py | 2026-10-04T02:13:56 | run wt103_tsmatched_2026-10-04_02-13-56
+args: {"data": "data/wikitext103", "train_name": "train", "valid_name": "valid", "config": "config.json", "override": "recipes/tinystories_1pct.json", "run": "wt103_tsmatched", "epochs": 3.0, "batch_size": 12, "lr": 0.0006, "min_lr_ratio": 0.1, "warmup_frac": 0.1, "weight_decay": 0.1, "grad_clip": 1.0, "eval_every": 500, "eval_batch_size": 8, "fragment_sketch_bits": 23, "samples": 3, "seed": 1337, "device": "cuda"}
+device: NVIDIA GeForce RTX 2060 with Max-Q Design 6.0 GiB; fp16 autocast
+loaded train: 1125 stories, 143336 sentences, 3587736 tokens; valid: 60 stories, 8515 sentences, 214871 tokens (21s)
+lexicon: 84490 lemmas, 206 feature bundles from training; valid appended 2477 lemmas and 0 bundles; action caps lemma=8192 feats=206
+fragments: 2048 closed + 2048 contexts (depth ≤ 3, count ≥ 5, count-min sketch 2×2^23) in 255s; most frequent closed: {=* =}×7878; {, at*}×3380; {at 000*}×2094
+dag (first 1125 stories): 3444400 internal nodes → 2707674 distinct (dedup ×1.27); 3587736 leaves → 115805 distinct; hash reproducibility across two regenerations: identical
+linearized in 462s
+train: 1125 stories (0 failed), 143336 statements, 8298565 actions, 8983 pieces ≤ 1024; story length p50/p95/max = 5534/20136/40055 actions; statements dropped (longer than block): 0; multi-root sentences: 0
+  leaves 1358116 (UNK spell-out 290627 = 21.40%, truncated 31, feats overflow 0); internal nodes 3444400: inexpressible 15836 = 0.46%, covered by fragments 2113663 = 61.4% (115957 FRAG + 1639678 CTX actions)
+  word order: 131035/143336 statements = 91.42% rebuilt exactly from one bit per vertex; 1314901 bits for the model to predict (65.5% dependent-after)
+valid: 60 stories (0 failed), 8515 statements, 512981 actions, 552 pieces ≤ 1024; story length p50/p95/max = 6981/18484/41022 actions; statements dropped (longer than block): 0; multi-root sentences: 0
+  leaves 81950 (UNK spell-out 19876 = 24.25%, truncated 1, feats overflow 0); internal nodes 206356: inexpressible 856 = 0.41%, covered by fragments 126286 = 61.2% (6635 FRAG + 98112 CTX actions)
+  word order: 7819/8515 statements = 91.83% rebuilt exactly from one bit per vertex; 79214 bits for the model to predict (65.7% dependent-after)
+residue (valid, text side): 9931/214871 tokens = 4.62% miss the realization lookup (with sentence-initial capitalization applied); crude upper bound 8 bits/byte on their forms = 0.432 bits/char; inter-token spacing and sentence segmentation are not coded at all
+model E: vocab 12765, 6L × 256 × 8h, block 1024; params total 8,252,418 (non-embedding 4,722,434)
+training: 8983 pieces, 8,298,565 actions/epoch, batch 12 pieces, 748 steps/epoch, 2244 steps total, warmup 224, lr 0.0006 → 6e-05 cosine
+step     0/2244 | loss 8.3584 action 7.6046 ext 0.7538 | lr 2.68e-06 | 2s | eta 3,977s | peak 2.97G
+step    50/2244 | loss 6.2869 action 5.6549 ext 0.6320 | lr 1.37e-04 | 12s | eta 499s | peak 3.03G
+step   100/2244 | loss 4.7110 action 4.0707 ext 0.6403 | lr 2.71e-04 | 20s | eta 435s | peak 3.03G
+step   150/2244 | loss 4.5278 action 3.8869 ext 0.6409 | lr 4.04e-04 | 30s | eta 419s | peak 3.03G
+step   200/2244 | loss 4.5061 action 3.8555 ext 0.6506 | lr 5.38e-04 | 40s | eta 408s | peak 3.03G
+step   250/2244 | loss 4.3081 action 3.6732 ext 0.6348 | lr 6.00e-04 | 49s | eta 390s | peak 3.03G
+step   300/2244 | loss 4.3077 action 3.6913 ext 0.6164 | lr 5.98e-04 | 58s | eta 376s | peak 3.03G
+step   350/2244 | loss 4.2847 action 3.7177 ext 0.5670 | lr 5.95e-04 | 67s | eta 364s | peak 3.03G
+step   400/2244 | loss 4.1560 action 3.7004 ext 0.4556 | lr 5.90e-04 | 77s | eta 352s | peak 3.03G
+step   450/2244 | loss 4.1530 action 3.7190 ext 0.4340 | lr 5.83e-04 | 86s | eta 341s | peak 3.03G
+step   500/2244 | loss 3.9805 action 3.5393 ext 0.4412 | lr 5.76e-04 | 96s | eta 333s | peak 3.03G
+eval step 500 | valid nats/action 3.5137 nats/ext 0.3448 | bits/char 2.3113 (bits/byte 2.3070) derivation+externalization, LOWER BOUND | plus residue upper bound = 2.7433
+step   550/2244 | loss 3.9867 action 3.5954 ext 0.3913 | lr 5.66e-04 | 108s | eta 332s | peak 3.03G
+step   600/2244 | loss 3.7175 action 3.3868 ext 0.3307 | lr 5.55e-04 | 117s | eta 320s | peak 3.03G
+step   650/2244 | loss 3.9314 action 3.6045 ext 0.3268 | lr 5.43e-04 | 126s | eta 309s | peak 3.03G
+step   700/2244 | loss 3.7709 action 3.4650 ext 0.3059 | lr 5.29e-04 | 135s | eta 297s | peak 3.03G
+step   750/2244 | loss 3.8329 action 3.5280 ext 0.3049 | lr 5.15e-04 | 145s | eta 288s | peak 3.03G
+step   800/2244 | loss 3.8204 action 3.5129 ext 0.3075 | lr 4.99e-04 | 155s | eta 279s | peak 3.03G
+step   850/2244 | loss 3.6130 action 3.3373 ext 0.2757 | lr 4.82e-04 | 164s | eta 269s | peak 3.03G
+step   900/2244 | loss 3.7516 action 3.4858 ext 0.2658 | lr 4.64e-04 | 173s | eta 258s | peak 3.03G
+step   950/2244 | loss 3.6638 action 3.3740 ext 0.2898 | lr 4.45e-04 | 182s | eta 248s | peak 3.03G
+step  1000/2244 | loss 3.6389 action 3.3810 ext 0.2579 | lr 4.26e-04 | 192s | eta 238s | peak 3.03G
+eval step 1000 | valid nats/action 3.3050 nats/ext 0.2166 | bits/char 2.1632 (bits/byte 2.1592) derivation+externalization, LOWER BOUND | plus residue upper bound = 2.5952
+step  1050/2244 | loss 3.4415 action 3.2310 ext 0.2105 | lr 4.06e-04 | 204s | eta 232s | peak 3.03G
+step  1100/2244 | loss 3.6636 action 3.4279 ext 0.2358 | lr 3.86e-04 | 214s | eta 223s | peak 3.03G
+step  1150/2244 | loss 3.4803 action 3.2800 ext 0.2003 | lr 3.65e-04 | 224s | eta 213s | peak 3.03G
+step  1200/2244 | loss 3.5864 action 3.3784 ext 0.2081 | lr 3.44e-04 | 234s | eta 203s | peak 3.03G
+step  1250/2244 | loss 3.5291 action 3.3184 ext 0.2107 | lr 3.23e-04 | 244s | eta 193s | peak 3.03G
+step  1300/2244 | loss 3.5820 action 3.3463 ext 0.2357 | lr 3.02e-04 | 254s | eta 184s | peak 3.03G
+step  1350/2244 | loss 3.5243 action 3.3592 ext 0.1651 | lr 2.82e-04 | 264s | eta 175s | peak 3.03G
+step  1400/2244 | loss 3.5222 action 3.3314 ext 0.1908 | lr 2.61e-04 | 274s | eta 165s | peak 3.03G
+step  1450/2244 | loss 3.4036 action 3.2072 ext 0.1964 | lr 2.41e-04 | 283s | eta 155s | peak 3.03G
+step  1500/2244 | loss 3.4071 action 3.2351 ext 0.1721 | lr 2.21e-04 | 294s | eta 145s | peak 3.03G
+eval step 1500 | valid nats/action 3.1705 nats/ext 0.1664 | bits/char 2.0710 (bits/byte 2.0672) derivation+externalization, LOWER BOUND | plus residue upper bound = 2.5031
+step  1550/2244 | loss 3.4393 action 3.2463 ext 0.1930 | lr 2.03e-04 | 306s | eta 137s | peak 3.03G
+step  1600/2244 | loss 3.3767 action 3.1796 ext 0.1971 | lr 1.84e-04 | 316s | eta 127s | peak 3.03G
+step  1650/2244 | loss 3.3592 action 3.1732 ext 0.1860 | lr 1.67e-04 | 326s | eta 117s | peak 3.03G
+step  1700/2244 | loss 3.3962 action 3.2284 ext 0.1678 | lr 1.51e-04 | 336s | eta 107s | peak 3.03G
+step  1750/2244 | loss 3.2999 action 3.1564 ext 0.1435 | lr 1.36e-04 | 345s | eta 97s | peak 3.03G
+step  1800/2244 | loss 3.3788 action 3.1973 ext 0.1815 | lr 1.22e-04 | 354s | eta 87s | peak 3.03G
+step  1850/2244 | loss 3.3176 action 3.1498 ext 0.1679 | lr 1.09e-04 | 363s | eta 77s | peak 3.03G
+step  1900/2244 | loss 3.3790 action 3.2056 ext 0.1734 | lr 9.77e-05 | 373s | eta 67s | peak 3.03G
+step  1950/2244 | loss 3.3322 action 3.1739 ext 0.1583 | lr 8.77e-05 | 384s | eta 58s | peak 3.03G
+step  2000/2244 | loss 3.3640 action 3.2348 ext 0.1292 | lr 7.92e-05 | 395s | eta 48s | peak 3.03G
+eval step 2000 | valid nats/action 3.1064 nats/ext 0.1454 | bits/char 2.0274 (bits/byte 2.0237) derivation+externalization, LOWER BOUND | plus residue upper bound = 2.4594
+step  2050/2244 | loss 3.2761 action 3.1244 ext 0.1518 | lr 7.22e-05 | 407s | eta 38s | peak 3.03G
+step  2100/2244 | loss 3.4286 action 3.2547 ext 0.1739 | lr 6.67e-05 | 418s | eta 28s | peak 3.03G
+step  2150/2244 | loss 3.4139 action 3.2453 ext 0.1687 | lr 6.29e-05 | 427s | eta 18s | peak 3.03G
+step  2200/2244 | loss 3.3377 action 3.1920 ext 0.1457 | lr 6.06e-05 | 437s | eta 9s | peak 3.03G
+step  2243/2244 | loss 3.3010 action 3.1215 ext 0.1796 | lr 6.00e-05 | 445s | eta 0s | peak 3.03G
+eval step 2244 | valid nats/action 3.0912 nats/ext 0.1413 | bits/char 2.0171 (bits/byte 2.0134) derivation+externalization, LOWER BOUND | plus residue upper bound = 2.4492
+saved C:\Users\Tippy\OneDrive\Desktop\AI\EXARCH\logs\wt103_tsmatched_2026-10-04_02-13-56\stats.json and ckpt.pt; training took 7.5 min
+sample 0 (10 statements, ended=False): The radisical has been comacnestim . reaterice the change of eramouste = = = chalacerion cheros spor from the pesatisiong sogunicing of strinatiounal . " = = It is witnessed the blasulely , chedetantr mperopessatise . Pilco is also astalise and erelos rolindace . chigaration is a sceabable of onyntabic susp , is the is active by ermplericis merilly founsan ; it is a historian sheshi buth of noledstidde ( Onatera wid of loas , lbinerme ) . Adan Derivis it is inencerat into malale spraning apriced pringorno vip . Prmacise the ntretiste camee that CBeringi f a verinnatic shape in mazasca . = = Cackr was included from the = Sanyarsigawl Sha = is the cinondotat ( Spratopppe ) of the caplylatatiche to its both phealan minttand straf . Cortion Manicicag Nuazs with Poninkarais Phalajai Cagor Exiema Nen Elstiacan Stonther Sular Morian . acaphicad of sausiut amananion
+sample 1 (1 statements, ended=True): Mostly , Eüy Sttis , Istton
+sample 2 (15 statements, ended=False): Sautin Crerustin , Cambridge and " Ferrdy is noted by Rord Saranid . , for the episode comprises , a ietaditesste target of the Anany predeal , Pear and Sosurtie Niczande , Morno Grkari , STejall , Nuuessana and Tury , Bukeriei , Bolpan , California , Cay , Barthlupe , 143 , : , Scharai , Sen , Sorypha , 25 Craypan Sycaabl Now 210 ( 133 ) Fichog were Favingermbl 's by 13 , crearid in 78 in 553 . = = history = = = largest efavons , elbok Memorial Marin Academy = Krikshala SĂay there are by chasen Eabavane Slide . Lata Re , Gravaban zos Nisonk cachoaces Fasip , Northern 1 ( Sage ) Was named rtin , Eceshcazo Chaker Fllimes : 136 1105 in 194 by Spuiti and Kshanira Sconaunt Caubur . In the Antech the Chol Tade and Nurszea L Katllea served of Pla Shouja Heder , It was cited with Sogelarsersa and founding the umod of bintre ( Cinkeake ( 11665 ) ) in 117827 . Bhtulus was codenurab . Cat Fadzak

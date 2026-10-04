@@ -1,0 +1,186 @@
+generate.py --run logs/wt103_tsmatched_2026-10-04_02-13-56 --n 5 --trees --ext-temperature 0 --novelty-store data/wikitext103/train.conllu.zst --store-limit 100000 --out logs/wt103_tsmatched_2026-10-04_02-13-56/samples_order_greedy.txt
+run wt103_tsmatched_2026-10-04_02-13-56: 8,252,418 params, vocab 12765, 86967 lemmas, 2048 closed + 2048 context fragments
+novelty store: 1,932,725 distinct constituents from data/wikitext103/train.conllu.zst (45s)
+
+=== sample 0 | 900 actions, 11 statements, ended=False, 67 fragment actions, 156 constituents, 5% already in the store, 6.8s
+  Being one of the the a second cacitension intoncon applied of 4 summer of poorsitionat ratings on Farton Funnshtr , studies , rogatin , Plalotser and Vip .
+      {. {{{{{of {{{of {poorsitionat rating*}*} {{{{summer* 4}* of} {{intoncon apply*}* {a {second cacitension*}*}}*}* the}*}* the}*} one*}* be}* {on {Farton Funnshtr*}*}}* {, {{{{, rogatin*} study*}* {, Plalotser*}}* {and Vip*}}*}}*}
+  " the red tangering < formula > such as malenunc sconent smooth Crogeriat is strenctr
+      {" {{{{{malenunc sconent*}* {as such*}} {{{{formula* >}* <} tangering*}* red}*}* the} {smooth {Crogeriat {strenctr* be}*}*}*}*}
+  rospitialif @-@ skingeg are agichy retl in the bl .
+      {{{in {bl* the}*} {{@-@ rospitialif*} {{{agichy retl*}* be}* skingeg}*}*}* .}
+  Attributes " clalderatic the Treleca of Arnlerice fure price cocoproc for acrpe camndise metr in lecker .
+      {{{{{{in lecker*} {{{Treleca* {of Arnlerice*}}* the} {{{cocoproc* price}* fure}* {{{camndise metr*}* acrpe}* for}}*}*}* clalderatic}* "} attribute*}* .}
+  Functions and vindond RAR is dmouciong in the proteins , right which to have .
+      {{{and {{{{in {protein* the}*} {be dmouciong*}*}* {{{which* right}* {have* to}}* ,}} {rar* vindond}*}*} function*}* .}
+  = = roceas tetunt = =
+      {{{{roceas tetunt*} {=* =}*}* =}* =}
+  The derstise of the cclomesis there are early languages , historically pingticalatag leancolict elements such as ramis hreging .
+      {{{{{derstise* {of {cclomesis* the}*}}* the} {{early language*} {there be*}*}*}* {, {{{{as such*} {hreging* ramis}*} {leancolict element*}*}* {historically pingticalatag*}}*}}* .}
+  calonoticy result are estr .
+      {. {{estr* be}* {result* calonoticy}}*}
+  encovelishitic castrionis stimiog adult phfocte between food goxisom and mpoaivion . .
+      {{{stimiog* {encovelishitic castrionis*}}* {{{{{food goxisom*}* between}* {and mpoaivion*}}* .}* {phfocte* adult}}}* .}
+  Measures the habitats with @-@ abllollim important scolifanin @-@ smicong , stolildala in dagstic in monaisic dimerinc ambatisice solastally and ore syare since winter .
+      {{{{{solastally* {and {syare* ore}*}} {winter* since}*}* ambatisice}* .} {{in {dimerinc* monaisic}*} {{{smicong* @-@} {{measure* {habitat* the}}* {{{scolifanin* important}* {@-@ abllollim*}}* with}}*}* {{stolildala* {dagstic* in}}* ,}}*}*}
+  statiste @-@ blolon is the andole hampume sintprateston icle lorin as one of shachey bacteria
+      {{as {{{shachey bacterion*}* of} one*}*} {{blolon* {statiste* @-@}} {{{{hampume {{lorin* icle}* sintprateston}*}* andole}* the}* be}*}*}
+
+=== sample 1 | 900 actions, 16 statements, ended=False, 74 fragment actions, 165 constituents, 5% already in the store, 5.7s
+  = marriage =
+      {{marriage =*}* =}
+  By Super Dut there are , Seie Merrrir Anagor , Olant , Ganearan Sanauppha by Chockas Catroge , Basalich Anine .
+      {{{{{{{, Basalich*} {Catroge Chockas*}*}* Anine}* by} {{{, Olant*} Anagor*}* {, {Ganearan* Sanauppha}*}}*} {{{there be*}* {, {Merrrir Seie*}*}} {{Super Dut*}* by}*}*}* .}
+  Notolane that also includes sackelatsion Hanana like Seayda Mamahada outfit , Gesine ( U. ) .
+      {{Notolane {{{{like {{Mamahada outfit*}* Seayda}*}* {, Gesine*}}* {( {) U.*}*}} {that {{include* also}* {Hanana sackelatsion*}}*}*}*}* .}
+  The flltili season , Fhi greatest concerts to Unas Sthia received Lin Winia guitar of the Year .
+      {{{{{flltili {season* {, {{great concert*}* Fhi}*}}*}* {to {Una* Sthia}*}}* the} {{{of {Year* the}*} {{Winia guitar*}* Lin}*} receive*}*}* .}
+  , Be Pondid
+      {{Pondid Be*}* ,}
+  Jennings Sala was Howaresi 's , Dan Bari .
+      {{{{{'s Howaresi*}* be}* {Jennings* Sala}}* {, {Bari Dan*}*}}* .}
+  " Mordvelo "
+      {{" Mordvelo*}* "}
+  A 2010 song
+      {a {song* 2010}*}
+  Saldan Brien was released , 18 .
+      {. {{, 18*} {{Saldan* Brien} {release* be}*}*}*}
+  , Katali Fladi
+      {, {Fladi Katali*}*}
+  SyĐ 's efforts and family ˈpro , Priong
+      {{{'s SyĐ*} effort*}* {and {{, Priong*} {family* ˈpro}*}*}}
+  Performed of Figleante , Tevabia , Maus , Mulfond , Sanaō , Spani , Mado , Saphr , Byacin , and Olaten , Seck , Miborana Nasti , Machy and Splanay , and Za
+      {{{{{Splanay* and} Machy*}* {, {and Za*}*}}* ,} {perform* {{{{Miborana* Nasti}* ,} {{{{{, {{, Saphr*} Mado*}*} {{, Spani*} {{{Maus* ,} {{Tevabia* ,} Figleante*}*}* {, {{, Sanaō*} Mulfond*}*}}*}*}* {Byacin* ,}}* {{and Olaten*}* ,}}* {, Seck*}}*}* of}}*}
+  , Dumaozist Frkhas
+      {, {Dumaozist* Frkhas}*}
+  " , written Mcacarea Sanana Casas Aisar , CARA "
+      {" {" {{{, Cara*} {Aisar Casas*}*} {, {{Mcacarea* Sanana} write*}*}*}*}*}
+  She was a , Coona , Maiga DMausa Fatttoo started , who Sala , Hoy , Filer Kolanna Alyaba , Shriamati , Aren Lak and 20th Nomasian Staragel .
+      {{{{a {{, {{Coona* {, Maiga*}}* DMausa}*}* {{, {who {{{Sala* {, Hoy*}}* {, {Filer* Kolanna}*}}* {{{20th {Nomasian* Staragel}*}* and} {{, {{Shriamati* {Aren* ,}}* Lak}*} Alyaba*}*}}*}*} {start* Fatttoo}*}}*}* be}* she}* .}
+  Is Ohio Storm , Grawa Ronauang ( KonecD2 Sangaron ) north Exes
+      {{north {{) {( {Sangaron KonecD2*}*}*} {{Storm* Ohio}* {, {Ronauang Grawa*}*}}*}*}* be}
+      Exes
+
+=== sample 2 | 900 actions, 18 statements, ended=False, 127 fragment actions, 232 constituents, 7% already in the store, 5.7s
+  = = name = =
+      {= {{= {name =*}*}* =}*}
+  , that while writes it , the utengrse are specifically rotrone with shorase , rasst detail or thus representing .
+      {{{{{{, {while {write* it}*}*} {{{utengrse* the} {{rotrone* specifically}* be}*}* {shorase* with}}*}* {, {rasst* {{{represent* thus}* or} detail*}}*}}* that}* ,}* .}
+  This is signed .
+      {{{sign* be}* this}* .}
+  That we are positively the errors of atmosphere were " the cununeciont of this pacim , from modern ceror wells .
+      {{that {we {be {{{{{well* ceror}* modern}* from} {{{error* {atmosphere* of}}* the} {be {" {{{cununeciont* {of {pacim* this}*}}* the}* ,}*}*}*}*}* positively}*}*}*}* .}
+  A similar how is a trocoat of " cooly lugestis " , avoiding this chance .
+      {{{, {avoid* {this chance*}}*} {a {similar {{how be*}* {a {{of {" {{cooly lugestis*}* "}*}*} trocoat*}*}}*}*}*}* .}
+  There is a arstatial this music is tustaiotion . "
+      {{{be* there}* {a arstatial*}}* {" {{{tustaiotion* be}* {music* this}}* .}*}}
+  Perer in many tajation :
+      {{{in {many tajation*}*} Perer*}* :}
+  And is potentially the trelocr is Syarlfiane with a labine if perform the names of techonion lists .
+      {{and {{{{{{trelocr* the} {be Syarlfiane*}*}* potentially}* be}* {{labine* a}* with}}* {if {perform* {{{{techonion list*}* of} name*}* the}}*}}*}* .}
+  The distinctive numbers is often increasingly dominant in the sornttatop panoopat .
+      {{{in {{panoopat* sornttatop}* the}*} {{{{increasingly dominant*}* often}* be}* {{number* distinctive}* the}}*}* .}
+  It ide and rich are from his journals , etc ,
+      {{{, etc.*} {{{his journal*}* from} {{{{rich* and} ide*} be*}* it}*}*}* ,}
+  Second game , but a nantulon is not the " the sally would not be adopted of a tece and awareness .
+      {. {{second game*}* {{but {{a nantulon*} {be {{{{{{of {a tece*}*}* {and awareness*}} {{sally* the} {{{adopt* be}* not}* would}*}*}* "}* the}* not}*}*}*}* ,}}*}
+  Chenendias Dick Beety suggests in the brinten intention in the world .
+      {{{in {{{in {world* the}*} {intention* brinten}*}* the}*} {Chenendias {{Beety Dick*} suggest*}*}*}* .}
+  The trifing is lontontiscal .
+      {{{trifing* the} {be lontontiscal*}*}* .}
+  This term gardisaly steclane , is the " bogroosblifly " in held body : " chapter more moncucive leaves very characteristic .
+      {. {{{term* this} {{{gardisaly steclane*}* ,} {{{{" {" bogroosblifly*}*}* {in {hold body*}*}}* the}* be}*}*}* {{{{{more moncucive*} {{very characteristic*} leave*}*} chapter*}* "}* :}}*}
+  Applies it mentions for that yné colanticatalion indenicat . " a sut cetyorearis composer is dentrinnt . "
+      {{{{{be dentrinnt*}* {a {sut {composer* cetyorearis}*}*}}* .}* "} {apply* {{. {{{that {yné {indenicat* colanticatalion}*}*}* for} {mention* it}*}*}* "}}*}
+  " describes for what it is not borrowed from the ackanstric vencoly what was lomoncic [ displays ] .
+      {{" {describe* {{what* {{{{lomoncic* be} what*} {{{{borrow* not}* be}* it}* {from {{ackanstric vencoly*}* the}*}}*}* {[ {display* ]}*}}}* for}}*}* .}
+  That the " picte " 's adeafid his swerrters obac female also fente the acanation something out , "
+      {" {{{something* out} {that {{{female {{acanation* the} {also fente*}*}*}* {his {swerrters obac*}*}}* {adeafid* {'s {{" {picte* "}*}* the}*}}}*}*}* ,}*}
+  By crandie taced par britus ft the vision of the Darie sorerlier dacast
+      {{{{par {britus ft*}*}* {{{of {Darie* the}*} vision*}* the}} {crandie taced*}*}* by}
+      sorerlier
+      dacast
+
+=== sample 3 | 900 actions, 18 statements, ended=False, 91 fragment actions, 187 constituents, 8% already in the store, 5.5s
+  He whom took the far Kingdom of Tari .
+      {{{{whom take*}* {{{of Tari*} {Kingdom* far}*}* the}}* he}* .}
+  In these teeth , frequently they have not reduce that the Italian volumes were like with the result .
+      {{{{frequently {they {have {not reduce*}*}*}*}* {{{with {result* the}*} {{{volume* Italian}* the} {be* like}*}*}* that}}* {, {in {tooth* this}*}*}}* .}
+  porontara the @-@ co for guides stopped by these than viterispe .
+      {{{{porontara {stop* {{{co* @-@}* {for guide*}}* the}}*}* {this* by}}* {viterispe* than}}* .}
+  The lontoucaly qutilic of Major ulisstring was built to the fintrout .
+      {{{{the {{{Major ulisstring*}* of} {qutilic* lontoucaly}*}*} {build* be}*}* {{the fintrout*}* to}}* .}
+  To the independent Boise uratelition was built were secherial of patterns of Actina to Harllawan .
+      {{{Harllawan* to} {{{be secherial*}* {{{of Actina*} pattern*}* of}} {{{{{uratelition {build* be}*}* Boise}* independent}* the}* to}*}*}* .}
+  Fur Esea custerce Oberar and Bovielon included available ( Aruerathan ) at derat burns to the former Wathioy island .
+      {{{at {{derat burn*}* {to {{{Wathioy island*}* former}* the}*}}*} {{fur {Esea custerce*}*} {{{) Aruerathan*}* (} {{include available*}* {Oberar* {Bovielon* and}}}*}*}*}* .}
+  They came sorscen to the Panrrngon comic . , and could kerpatich aproro .
+      {{{{{{{{comic* Panrrngon}* the}* to} sorscen*}* .}* {{and {{aproro kerpatich*}* could}*}* ,}} {come* they}*}* .}
+  = = Hitonge Pillon = =
+      {= {{= {{Pillon Hitonge*} =*}*}* =}*}
+  Ausen Dontaster Bthoniang Bupscon was provided by James Maylttta Wore on December 2011 .
+      {{{on {December* 2011}*} {{{Dontaster Ausen*}* Bthoniang} {{{{James* Maylttta}* Wore}* by} {{be provide*}* Bupscon}*}*}*}* .}
+  The parckin were grouped in Bullt .
+      {. {{in Bullt*} {{parckin* the} {group* be}*}*}*}
+  hickere Krian Rowaid Gllin Wolt the susterout of Heata employed a amount .
+      {{{{{Rowaid {Krian hickere*}*}* Gllin}* Wolt} {{employ* {a amount*}}* {{{of Heata*} susterout*}* the}}*}* .}
+  In a demattoriciongut period , the stinct Coleusinie deroir from the delestaticic sumoutid , tintong and sunte and icopoingion .
+      {{{{{deroir* Coleusinie}* {stinct* the}}* {{in {a {demattoriciongut period*}*}*}* ,}}* {{{and sunte*} {{tintong* ,} {{{delestaticic sumoutid*}* the}* from}*}*}* {and icopoingion*}}}* .}
+  = lanes , and enfith 40 leton
+      {{lane* {, {and {{40 leton*}* enfith}*}*}}* =}
+  Tichy was held on Arine such as Baronngama Alananson Micked in Achorite .
+      {{{{{hold* be}* Tichy}* {on {Arine {Micked {{as such*} {Baronngama* Alananson}*}*}*}*}}* {in Achorite*}}* .}
+  These occurred by Amurticka by Hepaepan Tandingan .
+      {{{occur* this}* {{{Tandingan {Hepaepan* by}*}* Amurticka}* by}}* .}
+  = = merallitat = =
+      {{= {= {merallitat =*}*}*}* =}
+  = = = = clotammall = =
+      {{{= {= {{=* clotammall}* =}*}*} =*}* =}
+  Has been found
+      {{be find*}* have}
+
+=== sample 4 | 900 actions, 22 statements, ended=False, 95 fragment actions, 181 constituents, 6% already in the store, 5.5s
+  Jilel and created Mr. Mufiserg with competed out a omanteste to the bront .
+      {{{and {{create* {Mufiserg* Mr.}}* {{{{bront* the}* to} {{a omanteste*} {compete* out}*}*}* with}}*}* Jilel}* .}
+  He show rules on mur adaptations and they just had several dutinan .
+      {{{{on {adaptation* mur}*} {{rule show*}* he}*}* {{they {{dutinan* several} {just have*}*}*}* and}}* .}
+  Says well he earned the graphics on the work : "
+      {" {{{on {work* the}*} {{he {earn* {graphic* the}}*} {well say*}*}*}* :}*}
+  He became the Scoui lelon .
+      {{he {become* {{Scoui* lelon}* the}}*}* .}
+  , and enemy he the codwacis also racche a background
+      {, {and {{{{codwacis* the} {{a background*} {racche* also}*}*}* he}* enemy}*}*}
+  According to the sponid scurgecat , there is tap by Wiser to the splenetion .
+      {{{{{splenetion* the}* to} {{tap {be* there}*}* {Wiser* by}}*}* {{{{scurgecat* sponid}* the}* {to accord*}}* ,}}* .}
+  This also described thing :
+      {{this {{describe* also} thing*}*}* :}
+  , but Colean was to calling it recim dunkemente well @-@ described work "
+      {" {{but {Colean {{{{it call*}* {{dunkemente recim*}* {work* {{@-@ well*} describe*}}}}* to}* be}*}*}* ,}*}
+  " suggested by pamphreenge Sarymente Rond . "
+      {" {{{{by {Rond {Sarymente pamphreenge*}*}*} suggest*}* "}* .}*}
+  The literature Biral of chesigavis of frceralation , saw of haychanachare "
+      {" {{{{{frceralation* of} {{of chesigavis*} {literature* Biral}*}*}* the}* ,} {{of haychanachare*} see*}*}*}
+  They said that " you introducing ulic , viewing the ablop " .
+      {{{{" {that {" {{, {{ablop* the} view*}*} {you {introduce* ulic}*}*}*}*}*} say*}* they}* .}
+  Writes avest ar chidrmal Shaer , and the giptan kotoaule Woges Visp . "
+      {write* {" {{{{{Shaer chidrmal*}* {{and {{giptan kotoaule*}* the}*}* ,}} {Visp Woges*}*}* {ar* avest}}* .}*}}
+  Commented and is allomatis
+      {comment* {{allomatis* be}* and}}
+  Qune ,
+      {Qune* ,}
+  ; Black Caris Edellene , Shwari , Spalls 19th century = =
+      {{{; {{{{Black Caris*}* Edellene}* {Shwari* ,}}* {Spalls* ,}}*}* {19th century*}} {=* =}*}
+  Rate fitereneshes
+      {rate fitereneshes*}
+  Masé Fafis
+      {Masé* Fafis}
+  Manbo Nesthane —
+      {— {Nesthane Manbo*}*}
+  ( Harevind )
+      {{( Harevind*}* )}
+  , , @-@ Auron Mainde , coune pelon , deres and elerous
+      {{{{pelon* {, deres*}}* {and elerous*}} {{, coune*} {{{Auron* @-@}* Mainde}* ,}*}*}* ,}
+  intre a inibliction , CEN , setiolead Kunsl , Ogisconage , wrin and Ascherere .
+      {{{a {{{{{, setiolead*} {inibliction* {, cen*}}*}* Kunsl}* {, Ogisconage*}}* {, {{and Ascherere*} wrin*}*}}*} intre*}* .}
+  Minonsste changed in 12 family Mamos , Bathonata Nevak de Bath Gankeral .
+      {{{{in {{family* Mamos}* 12}*} {change* Minonsste}*}* {{Gankeral {Bath {de {Bathonata* Nevak}*}*}*}* ,}}* .}
