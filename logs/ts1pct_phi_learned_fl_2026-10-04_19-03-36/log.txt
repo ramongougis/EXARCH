@@ -1,0 +1,34 @@
+EXARCH train.py | 2026-10-04T19:03:36 | run ts1pct_phi_learned_fl_2026-10-04_19-03-36
+args: {"data": "data/tinystories", "train_name": "train", "valid_name": "valid", "config": "config.json", "override": "recipes/ts1pct_phi_learned_fl.json", "run": "ts1pct_phi_learned_fl", "epochs": 3.0, "batch_size": 12, "grad_accum": 1, "lr": 0.0006, "min_lr_ratio": 0.1, "warmup_frac": 0.1, "weight_decay": 0.1, "grad_clip": 1.0, "eval_every": 500, "eval_batch_size": 8, "fragment_sketch_bits": 23, "samples": 3, "seed": 1337, "device": "cuda"}
+device: NVIDIA GeForce RTX 2060 with Max-Q Design 6.0 GiB; fp16 autocast
+loaded train: 21197 stories, 407493 sentences, 4453383 tokens; valid: 2000 stories, 30508 sentences, 365605 tokens (38s)
+lexicon: 8712 lemmas, 176 feature bundles from training; valid appended 259 lemmas and 1 bundles; action caps lemma=8192 feats=176
+fragments: 0 closed + 0 contexts (depth ≤ 3, count ≥ 5, count-min sketch 2×2^23) in 0s; most frequent closed: 
+dag (first 2000 stories): 359033 internal nodes → 248037 distinct (dedup ×1.45); 393732 leaves → 8328 distinct; hash reproducibility across two regenerations: identical
+  train: 2000/21197 stories linearized (38s)
+  train: 4000/21197 stories linearized (72s)
+  train: 6000/21197 stories linearized (107s)
+  train: 8000/21197 stories linearized (142s)
+  train: 10000/21197 stories linearized (181s)
+  train: 12000/21197 stories linearized (217s)
+  train: 14000/21197 stories linearized (259s)
+  train: 16000/21197 stories linearized (294s)
+  train: 18000/21197 stories linearized (334s)
+  train: 20000/21197 stories linearized (368s)
+  valid: 2000/2000 stories linearized (33s)
+linearized in 421s
+φ: 2,390,757 distinct constituents in the table (stack tops of train + valid and their subtrees); combiner learned, dim 256, β 1.0, margin 0.1 × weight 0.1
+train: 21197 stories (0 failed), 407493 statements, 8911215 actions, 21747 pieces ≤ 1024; story length p50/p95/max = 360/876/2114 actions; statements dropped (longer than block): 0; multi-root sentences: 0
+  leaves 4453383 (UNK spell-out 520 = 0.01%, COPY 0 = 0.00%, 3929 spelling actions, truncated 0, feats overflow 0); internal nodes 4045890: inexpressible 4248 = 0.10%, covered by fragments 0 = 0.0% (0 FRAG + 0 CTX actions)
+  word order: 404393/407493 statements = 99.24% rebuilt exactly from one bit per vertex; 4041642 bits for the model to predict (41.8% dependent-after)
+valid: 2000 stories (0 failed), 30508 statements, 735438 actions, 2019 pieces ≤ 1024; story length p50/p95/max = 344/542/1935 actions; statements dropped (longer than block): 0; multi-root sentences: 0
+  leaves 365605 (UNK spell-out 578 = 0.16%, COPY 0 = 0.00%, 3650 spelling actions, truncated 0, feats overflow 1); internal nodes 335097: inexpressible 326 = 0.10%, covered by fragments 0 = 0.0% (0 FRAG + 0 CTX actions)
+  word order: 30273/30508 statements = 99.23% rebuilt exactly from one bit per vertex; 334771 bits for the model to predict (41.0% dependent-after)
+residue coder (fitted on train, 88s): valid forms 0.0278, spacing 0.0210, order 0.0039, receipts 0.0006 = 0.0532 bits/char; 1977/2000 stories rebuilt exactly before receipts
+model E: vocab 8639, 6L × 256 × 8h, block 1024; params total 9,601,538 (non-embedding 7,127,810)
+training: 21747 pieces, 8,911,215 actions/epoch, batch 12×1 pieces, 1812 steps/epoch, 5436 steps total, warmup 543, lr 0.0006 → 6e-05 cosine
+step     0/5436 | loss 8.4701 action 7.7232 ext 0.7464 φ margin 0.0060 sep 0.1886 | lr 1.10e-06 | 2s | eta 8,322s | peak 1.69G
+step    50/5436 | loss 6.0732 action 5.6696 ext 0.4030 φ margin 0.0064 sep 0.1889 | lr 5.64e-05 | 14s | eta 1,451s | peak 2.36G
+step   100/5436 | loss 4.4463 action 4.1554 ext 0.2904 φ margin 0.0055 sep 0.2011 | lr 1.12e-04 | 25s | eta 1,303s | peak 2.36G
+step   150/5436 | loss 3.3030 action 3.0699 ext 0.2326 φ margin 0.0053 sep 0.2087 | lr 1.67e-04 | 36s | eta 1,250s | peak 2.36G
+step   200/5436 | loss 2.7750 action 2.5845 ext 0.1900 φ margin 0.0053 sep 0.2177 | lr 2.22e-04 | 48s | eta 1,255s | peak 2.36G

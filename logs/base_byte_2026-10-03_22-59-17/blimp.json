@@ -1,208 +1,208 @@
 {
  "run": "base_byte_2026-10-03_22-59-17",
- "pairs": 117,
+ "pairs": 39000,
  "skipped": 0,
  "accuracy": {
   "all": {
-   "accuracy": 0.5726495726495726,
-   "pairs": 117
+   "accuracy": 0.5267435897435897,
+   "pairs": 39000
   },
   "field:syntax": {
-   "accuracy": 0.5384615384615384,
-   "pairs": 78
+   "accuracy": 0.5356153846153846,
+   "pairs": 26000
   },
   "field:syntax_semantics": {
-   "accuracy": 0.6410256410256411,
-   "pairs": 39
+   "accuracy": 0.509,
+   "pairs": 13000
   },
   "phenomenon:argument_structure": {
-   "accuracy": 0.5714285714285714,
-   "pairs": 21
+   "accuracy": 0.5544285714285714,
+   "pairs": 7000
   },
   "phenomenon:binding": {
-   "accuracy": 0.7777777777777778,
-   "pairs": 18
+   "accuracy": 0.592,
+   "pairs": 6000
   },
   "phenomenon:control_raising": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 15
+   "accuracy": 0.5234,
+   "pairs": 5000
   },
   "phenomenon:ellipsis": {
-   "accuracy": 0.5,
-   "pairs": 6
+   "accuracy": 0.4135,
+   "pairs": 2000
   },
   "phenomenon:filler_gap_dependency": {
-   "accuracy": 0.7142857142857143,
-   "pairs": 21
+   "accuracy": 0.642,
+   "pairs": 7000
   },
   "phenomenon:island_effects": {
-   "accuracy": 0.4166666666666667,
-   "pairs": 24
+   "accuracy": 0.460625,
+   "pairs": 8000
   },
   "phenomenon:npi_licensing": {
-   "accuracy": 0.16666666666666666,
-   "pairs": 6
+   "accuracy": 0.224,
+   "pairs": 2000
   },
   "phenomenon:s-selection": {
-   "accuracy": 0.3333333333333333,
-   "pairs": 6
+   "accuracy": 0.5195,
+   "pairs": 2000
   },
   "subset:adjunct_island": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.556,
+   "pairs": 1000
   },
   "subset:animate_subject_passive": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.492,
+   "pairs": 1000
   },
   "subset:animate_subject_trans": {
-   "accuracy": 0.0,
-   "pairs": 3
+   "accuracy": 0.547,
+   "pairs": 1000
   },
   "subset:causative": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.49,
+   "pairs": 1000
   },
   "subset:complex_NP_island": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.441,
+   "pairs": 1000
   },
   "subset:coordinate_structure_constraint_complex_left_branch": {
-   "accuracy": 0.0,
-   "pairs": 3
+   "accuracy": 0.223,
+   "pairs": 1000
   },
   "subset:coordinate_structure_constraint_object_extraction": {
-   "accuracy": 0.3333333333333333,
-   "pairs": 3
+   "accuracy": 0.462,
+   "pairs": 1000
   },
   "subset:drop_argument": {
-   "accuracy": 0.3333333333333333,
-   "pairs": 3
+   "accuracy": 0.712,
+   "pairs": 1000
   },
   "subset:ellipsis_n_bar_1": {
-   "accuracy": 0.3333333333333333,
-   "pairs": 3
+   "accuracy": 0.275,
+   "pairs": 1000
   },
   "subset:ellipsis_n_bar_2": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.552,
+   "pairs": 1000
   },
   "subset:existential_there_object_raising": {
-   "accuracy": 1.0,
-   "pairs": 3
+   "accuracy": 0.538,
+   "pairs": 1000
   },
   "subset:existential_there_subject_raising": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.451,
+   "pairs": 1000
   },
   "subset:expletive_it_object_raising": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.589,
+   "pairs": 1000
   },
   "subset:inchoative": {
-   "accuracy": 0.0,
-   "pairs": 3
+   "accuracy": 0.372,
+   "pairs": 1000
   },
   "subset:intransitive": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.535,
+   "pairs": 1000
   },
   "subset:left_branch_island_echo_question": {
-   "accuracy": 1.0,
-   "pairs": 3
+   "accuracy": 0.74,
+   "pairs": 1000
   },
   "subset:left_branch_island_simple_question": {
-   "accuracy": 0.0,
-   "pairs": 3
+   "accuracy": 0.267,
+   "pairs": 1000
   },
   "subset:only_npi_scope": {
-   "accuracy": 0.0,
-   "pairs": 3
+   "accuracy": 0.003,
+   "pairs": 1000
   },
   "subset:passive_1": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.611,
+   "pairs": 1000
   },
   "subset:passive_2": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.611,
+   "pairs": 1000
   },
   "subset:principle_A_c_command": {
-   "accuracy": 1.0,
-   "pairs": 3
+   "accuracy": 0.369,
+   "pairs": 1000
   },
   "subset:principle_A_case_1": {
-   "accuracy": 1.0,
-   "pairs": 3
+   "accuracy": 0.992,
+   "pairs": 1000
   },
   "subset:principle_A_domain_1": {
-   "accuracy": 1.0,
-   "pairs": 3
+   "accuracy": 0.937,
+   "pairs": 1000
   },
   "subset:principle_A_domain_2": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.432,
+   "pairs": 1000
   },
   "subset:principle_A_domain_3": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.463,
+   "pairs": 1000
   },
   "subset:principle_A_reconstruction": {
-   "accuracy": 0.3333333333333333,
-   "pairs": 3
+   "accuracy": 0.359,
+   "pairs": 1000
   },
   "subset:sentential_negation_npi_scope": {
-   "accuracy": 0.3333333333333333,
-   "pairs": 3
+   "accuracy": 0.445,
+   "pairs": 1000
   },
   "subset:sentential_subject_island": {
-   "accuracy": 0.0,
-   "pairs": 3
+   "accuracy": 0.355,
+   "pairs": 1000
   },
   "subset:tough_vs_raising_1": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.595,
+   "pairs": 1000
   },
   "subset:tough_vs_raising_2": {
-   "accuracy": 0.3333333333333333,
-   "pairs": 3
+   "accuracy": 0.444,
+   "pairs": 1000
   },
   "subset:transitive": {
-   "accuracy": 1.0,
-   "pairs": 3
+   "accuracy": 0.55,
+   "pairs": 1000
   },
   "subset:wh_island": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.641,
+   "pairs": 1000
   },
   "subset:wh_questions_object_gap": {
-   "accuracy": 0.6666666666666666,
-   "pairs": 3
+   "accuracy": 0.687,
+   "pairs": 1000
   },
   "subset:wh_questions_subject_gap": {
-   "accuracy": 1.0,
-   "pairs": 3
+   "accuracy": 0.892,
+   "pairs": 1000
   },
   "subset:wh_questions_subject_gap_long_distance": {
-   "accuracy": 1.0,
-   "pairs": 3
+   "accuracy": 0.924,
+   "pairs": 1000
   },
   "subset:wh_vs_that_no_gap": {
-   "accuracy": 1.0,
-   "pairs": 3
+   "accuracy": 0.903,
+   "pairs": 1000
   },
   "subset:wh_vs_that_no_gap_long_distance": {
-   "accuracy": 1.0,
-   "pairs": 3
+   "accuracy": 0.912,
+   "pairs": 1000
   },
   "subset:wh_vs_that_with_gap": {
-   "accuracy": 0.0,
-   "pairs": 3
+   "accuracy": 0.081,
+   "pairs": 1000
   },
   "subset:wh_vs_that_with_gap_long_distance": {
-   "accuracy": 0.3333333333333333,
-   "pairs": 3
+   "accuracy": 0.095,
+   "pairs": 1000
   }
  },
- "seconds": 28
+ "seconds": 45
 }

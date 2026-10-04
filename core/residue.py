@@ -45,7 +45,7 @@ from difflib import SequenceMatcher
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .corpus import Lexicon, Sentence, sentence_to_trees
-from .merge import DEP_BEFORE, SO, leaf_spans, order_bit
+from .merge import DEP_BEFORE, SO, leaf_spans, order_bit, plan_movement
 
 STREAMS = ("forms", "spacing", "order", "receipts")
 
@@ -157,9 +157,10 @@ class ResidueCoder:
     held-out document and whether its text was rebuilt exactly before receipts."""
 
     def __init__(self, lexicon: Lexicon, n_lemma_actions: int, n_feats_actions: int, max_spell_bytes: int,
-                 surface: Optional[Callable[[str], str]] = None):
+                 surface: Optional[Callable[[str], str]] = None, movement_index: int = 0):
         self.lexicon = lexicon
         self.surface = surface or (lambda s: s)    # parsed text → the corpus's raw format (core.corpus.load_surface)
+        self.movement_index = movement_index       # > 0: E derives crossing dependents by IM(1..this) (im_movement)
         self.n_lemma_actions = n_lemma_actions
         self.n_feats_actions = n_feats_actions
         self.max_spell_bytes = max_spell_bytes
@@ -205,10 +206,11 @@ class ResidueCoder:
             yield "spacing", ((t.form, word_class(nxt), boundary), (word_class(t.form), word_class(nxt), boundary), (boundary,), ()), spacing[k]
 
     def _statements(self, sents: Sequence[Sentence]):
-        """(length bucket, E's rebuilt order, surface order) per statement."""
+        """(length bucket, E's rebuilt order, surface order) per statement; with movement, the order of
+        the derivation `plan_movement` gives (the one the linearizer emits)."""
         for s in sents:
             for tree in sentence_to_trees(s, self.lexicon):
-                r = rebuilt_order(tree)
+                r = rebuilt_order(plan_movement(tree, self.movement_index)[0] if self.movement_index > 0 else tree)
                 yield (min(len(r), 60) // 6,), r, sorted(r)
 
     @staticmethod

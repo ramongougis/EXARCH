@@ -1,0 +1,217 @@
+generate.py --run logs/ts1pct_phi_shuffled_2026-10-04_16-37-01 --n 5 --trees --ext-temperature 0 --novelty-store data/tinystories/train.conllu.zst --store-limit 100000 --out logs/ts1pct_phi_shuffled_2026-10-04_16-37-01/samples_order_greedy.txt
+run ts1pct_phi_shuffled_2026-10-04_16-37-01: 9,404,162 params, vocab 8639, 8971 lemmas, 0 closed + 0 context fragments
+novelty store: 669,673 distinct constituents from data/tinystories/train.conllu.zst (33s)
+
+=== sample 0 | 663 actions, 24 statements, ended=True, 0 fragment actions, 197 constituents, 52% already in the store, 9.2s
+  Once upon a time there was a little girl called Lucy .
+      {. {once {{upon {a time*}*} {{{{{Lucy call*} girl*}* little}* a} {there be*}*}*}*}*}
+  She loved to play with her toys and see new things .
+      {{she {{{{{new thing*} see*}* and} {to {play* {with {her toy*}*}}*}*} love*}*}* .}
+  One day , Lucy went to the park with her mom .
+      {{{with {her mom*}*} {{, {one day*}*} {{Lucy go*}* {to {the park*}*}}*}*}* .}
+  When she looked up , she saw a big tree .
+      {{{she {{a {tree* big}*} see*}*}* {, {{she {look* up}*}* when}*}}* .}
+  She wanted to go inside .
+      {{she {want* {to {inside go*}*}}*}* .}
+  Her mom said , " where can we go to climb the tree ? "
+      {{{" {{, {" {{{climb* {tree* the}}* to} {{can {go* we}*}* where}*}*}*}* ?}*} say*}* {her mom*}}
+  Lucy looked up and saw a ancient tree .
+      {{{Lucy {look* up}*}* {{see* {a {tree* ancient}*}}* and}}* .}
+  She wanted to help up .
+      {{she {want* {to {help* up}*}}*}* .}
+  She walked towards the tree .
+      {{{towards {tree* the}*} {she walk*}*}* .}
+  She picked up the cat and put it for the bird .
+      {{{{{for {the bird*}*} {put* it}*}* and} {she {{pick* up}* {the cat*}}*}*}* .}
+  Lucy was so happy she liked the stick .
+      {{Lucy {be {{so happy*}* {she {{the stick*} like*}*}}*}*}* .}
+  So , she ran to the tree and picked it up .
+      {{{{{pick* it}* up}* and} {{to {tree* the}*} {{, so*} {she run*}*}*}*}* .}
+  She found the tree , but then she tried to walk with it .
+      {{{{but {then {she {try* {to {walk* {with it*}}*}}*}*}*}* ,} {she {find* {tree* the}}*}*}* .}
+  Suddenly , the sky started to blow faster and faster .
+      {{{{the sky*} {{to {{{fast* and} fast*} blow*}*} start*}*}* {, suddenly*}}* .}
+  Lily did not get too dark .
+      {{Lily {do {{dark* too} {get* not}*}*}*}* .}
+  She slipped and flew away .
+      {{{{away fly*}* and} {slip* she}*}* .}
+  She felt sad .
+      {{she {feel* sad}*}* .}
+  But then , Lucy heard her mom to come back .
+      {. {but {{, then*} {Lucy {{to {come* back}*} {hear* {her mom*}}*}*}*}*}*}
+  She saw a little girl named Lily .
+      {{she {see* {a {little {girl* {name* Lily}}*}*}}*}* .}
+  She was happy .
+      {{she {be happy*}*}* .}
+  Lucy felt alone .
+      {. {{feel* alone}* Lucy}*}
+  She thought Lucy would not be way back home .
+      {{she {{Lucy {would {not {{way* {back home*}}* be}*}*}*} think*}*}* .}
+  She tried to take things back too carefully , but it was ruined .
+      {{{, {but {it {ruin* be}*}*}*} {she {{{carefully {too {back {thing take*}*}*}*}* to} try*}*}*}* .}
+  It was a fun day .
+      {. {it {{a {day* fun}*}* be}*}*}
+
+=== sample 1 | 900 actions, 35 statements, ended=False, 0 fragment actions, 265 constituents, 43% already in the store, 13.0s
+  Once upon a time there were two friends , Sam and Ben .
+      {. {{{{{{friend* two}* {, Sam*}}* {Ben* and}} {there be*}*}* {upon {a time*}*}}* once}*}
+  They lived in a small sea in the big sea .
+      {{{{live* they}* {{a {small sea*}*}* in}}* {{{sea* big}* the}* in}}* .}
+  Sam loved to swim in the pond .
+      {{{{to {swim* {{the pond*}* in}}*} love*}* Sam}* .}
+  One day , Sam saw a friendly duck .
+      {. {{, {one day*}*} {Sam {see* {a {duck* friendly}*}}*}*}*}
+  Everywhere it looked !
+      {! {{it look*}* everywhere}*}
+  It looked strong and strong .
+      {{{look* {{strong* and} strong*}}* it}* .}
+  Sam wanted to catch another fish , so he wanted to help it .
+      {{{, {{{want* {to {it help*}*}}* he}* so}*} {Sam {want* {{catch* {fish* another}}* to}}*}*}* .}
+  He picked up some fish and reached for the top of it .
+      {{{{{pick* up}* {some fish*}}* he}* {{reach* {{{top* {it* of}}* the}* for}}* and}}* .}
+  He ran and ran up around the pond .
+      {{{he run*}* {{{run* up}* {around {the pond*}*}}* and}}* .}
+  He jumped high to it and he stepped closer .
+      {{{{he {high jump*}*}* {to it*}}* {{he {close step*}*}* and}}* .}
+  He knocked on a rock until he reached the top of the tree .
+      {. {{until {{reach* {{top* {of {tree* the}*}}* the}}* he}*} {{{a rock*}* on} {he knock*}*}*}*}
+  He dropped the climb and reached to the top .
+      {{{{reach* {{top* the}* to}}* and} {he {drop* {the climb*}}*}*}* .}
+  Tom was very scared .
+      {{{{very scared*}* be}* Tom}* .}
+  He opened it and saw Tom .
+      {. {{he {open* it}*}* {{see* Tom}* and}}*}
+  He waved back to Mia and said , " No , Do not do it .
+      {{{{{, {{{{{not do*}* it}* do}* {no* ,}}* "}*} say*}* and} {{he {back wave*}*}* {Mia* to}}*}* .}
+  You should not have the carrot .
+      {{{should {{carrot* the} {have* not}*}*}* you}* .}
+  Let 's go and make it climb down the hill . "
+      {{. {{{{it make*}* {climb* {down {the hill*}*}}}* and} {{we let*}* go}*}*}* "}
+  But with a fish , Tom flew away .
+      {{but {{{{a fish*}* with}* ,} {{away fly*}* Tom}*}*}* .}
+  He was sad .
+      {{{sad* be}* he}* .}
+  He said , " Stop that , Sam .
+      {. {he {say* {, {" {{, Sam*} {stop* that}*}*}*}}*}*}
+  Why are you slide gently and down ? "
+      {" {{why {{{{down* and} {gently slide*}*}* you}* be}*}* ?}*}
+  Mia grabbed his stick and it watered .
+      {{{{it water*}* and} {Mia {grab* {his stick*}}*}*}* .}
+  He fell down and Sam stepped back .
+      {. {{he {down fall*}*}* {{Sam {back step*}*}* and}}*}
+  It broke out of the water and ran away .
+      {{{{away run*}* and} {{{{water* the}* of}* out} {break* it}*}*}* .}
+  Sam and Ben were sad .
+      {{{Sam* {Ben* and}} {sad* be}*}* .}
+  They wanted to help people .
+      {. {{want* {{person help*}* to}}* they}*}
+  They screamed and stopped fighting .
+      {{{scream* they}* {{fight stop*}* and}}* .}
+  They lost the might .
+      {. {{{the might*} lose*}* they}*}
+  They looked at them and came to help .
+      {{{{at they*} {look* they}*}* {{{to help*} come*}* and}}* .}
+  They told them what happened .
+      {{they {{what happen*} {they tell*}*}*}* .}
+  They forgave them and helped them .
+      {. {{{they help*}* and} {{forgive* they}* they}*}*}
+  They did not listen to the fish again .
+      {{again {{{the fish*}* to} {{{not listen*}* do}* they}*}*}* .}
+  They learned their lesson .
+      {{{{their lesson*} learn*}* they}* .}
+  They hugged and said , " we are sorry , we did not share .
+      {{{{{{" {{we {be sorry*}*}* {, {we {do {not share*}*}*}*}}*}* ,} say*}* and} {hug* they}*}* .}
+  Wanted
+      want
+
+=== sample 2 | 537 actions, 16 statements, ended=True, 0 fragment actions, 163 constituents, 48% already in the store, 7.5s
+  Once upon a time , there was a little girl named Lily .
+      {{once {{, {upon {a time*}*}*} {{a {little {girl* {name* Lily}}*}*} {there be*}*}*}*}* .}
+  She loved to play outside and chase clothes with each other .
+      {{she {love* {{to {play* outside}*}* {and {{with {each* other}*} {clothes chase*}*}*}}}*}* .}
+  One day , she saw a big dog in the park .
+      {. {{{, {one day*}*} {she {see* {a {dog* big}*}}*}*}* {{the park*}* in}}*}
+  She ran over to him and said , " Hello , cat ! "
+      {{{say* {" {! {, {{hello* {, cat*}}* "}*}*}*}}* and} {{to he*} {she {over run*}*}*}*}
+  The dog barked and said , " Hi , I 'm Lily . "
+      {{{say* {, {" {{. {{{Lily* be}* I}* {, hi*}}*}* "}*}*}}* and} {{dog* the} bark*}*}
+  Lily was scared , but she did not want as .
+      {{{, {but {she {do {{not want*}* as}*}*}*}*} {Lily {scared* be}*}*}* .}
+  She ran inside the dog and hugged Lily .
+      {{{{{dog* the}* inside} {she run*}*}* {and {Lily hug*}*}}* .}
+  Then , she had no time to play .
+      {{{she {have* {no {{play* to} time*}*}}*}* {, then*}}* .}
+  Lily decided to climb the doctor .
+      {{{decide* {to {climb* {the doctor*}}*}}* Lily}* .}
+  She tried to get back to her dog , but the dog was too heavy .
+      {{{she {{to {{to {dog* her}*} {get* back}*}*} try*}*}* {, {but {{dog* the} {{heavy* too}* be}*}*}*}}* .}
+  But the dog hurt her knee .
+      {. {but {{dog* the} {{her knee*} hurt*}*}*}*}
+  Lily cried and said , " I have lost my ball ! "
+      {{{{" {{, {" {I {{lose* {my ball*}}* have}*}*}*}* !}*} say*}* and} {Lily cry*}*}
+  Lily cried and cried .
+      {{{cry* and} {Lily cry*}*}* .}
+  The swing came from the dog 's owner and felt sorry for the dog .
+      {{{{feel* {sorry* {{dog* the}* for}}}* and} {{come* {the swing*}}* {{{{dog* the}* 's} owner*}* from}}*}* .}
+  Lily listened to the dog and hugged Ben .
+      {. {{{{dog* the}* to} {listen* Lily}*}* {{Ben hug*}* and}}*}
+  She realized it could be very good and to always keep things .
+      {. {she {realize* {{{{thing {keep* always}*}* to}* and} {it {{{very good*}* be}* could}*}*}}*}*}
+
+=== sample 3 | 450 actions, 12 statements, ended=True, 0 fragment actions, 138 constituents, 52% already in the store, 4.9s
+  Once upon a time , there was a little dog named Max .
+      {{once {{{a {little {dog* {Max name*}}*}*} {there be*}*}* {, {upon {a time*}*}*}}*}* .}
+  Max loved to play with her favorite ball runs in her red ball .
+      {{Max {love* {to {play* {with {her {favorite {{{her {ball* red}*}* in} {ball run*}*}*}*}*}}*}}*}* .}
+  To run around and play with her ball .
+      {{{to {around run*}*}* {and {play* {with {ball* her}*}}*}}* .}
+  One day , Max would run with the ball when he saw a ball with a ball .
+      {{{{{he {see* {a ball*}}*}* when}* {with {a ball*}*}} {{, {one day*}*} {{Max {would run*}*}* {with {ball* the}*}}*}*}* .}
+  The ball was a big , orange ball .
+      {{{ball* the} {{a {{ball* orange}* {, big*}}*}* be}*}* .}
+  Max wanted to play , but he did not have his ball .
+      {. {{Max {want* {play* to}}*}* {, {but {{do {{ball* his} {have* not}*}*}* he}*}*}}*}
+  Sally tried to catch the ball , but it was too high .
+      {. {{{but {it {{high* too}* be}*}*}* ,} {Sally {{to {catch* {ball* the}}*} try*}*}*}*}
+  Max got the ball and started to play with the balls .
+      {{{{start* {to {play* {{ball* the}* with}}*}}* and} {Max {{ball* the} get*}*}*}* .}
+  They chased the ball and jumped the ball at them .
+      {{{{{ball* the} chase*}* they}* {{{at they*} {{ball* the} jump*}*}* and}}* .}
+  After a while , played the ball in the grass .
+      {. {{{grass* the}* in} {{{ball* the} play*}* {, {{a while*}* after}*}}*}*}
+  He said to Lily the ball played anymore and had fun .
+      {. {{{and {have* fun}*} {{ball* the} {anymore play*}*}*} {{Lily* to} {say* he}*}*}*}
+  From that day on , Max was so good after playing with the ball .
+      {{{{Max {be {good* so}*}*}* {{play* {with {ball* the}*}}* after}}* {, {{{on day*}* that}* from}*}}* .}
+
+=== sample 4 | 546 actions, 15 statements, ended=True, 0 fragment actions, 167 constituents, 54% already in the store, 6.6s
+  Once upon a time , there was a little boy named Timmy .
+      {{{{, {upon {a time*}*}*} {{there be*}* {a {little {boy* {name* Timmy}}*}*}}*}* once}* .}
+  Timmy loved to play outside and play with his friends .
+      {{Timmy {{{{play* {with {friend* his}*}}* and} {to {play* outside}*}*} love*}*}* .}
+  But one day , he saw a dog as they played together for a while .
+      {{but {{{{{for {a while*}*} {{play* together}* they}*}* as} {he {see* {a dog*}}*}*}* {, {one day*}*}}*}* .}
+  Timmy said , " Wow !
+      {{say* {, {" {! wow*}*}*}}* Timmy}
+  He can not go to pick up the stealing ! "
+      {{{{{{pick* up}* {steal* the}}* to} {he {can {not go*}*}*}*}* !}* "}
+  Timmy 's friend , Timmy said , " Yes , I do not want to play with it .
+      {{{{'s Timmy*} {friend* {, Timmy*}}*} {{, {{{I {do {{to {play* {with it*}}*} {not want*}*}*}*}* {, yes*}}* "}*} say*}*}* .}
+  They played with the ball together all day .
+      {{{all day*} {{{play* they}* {with {ball* the}*}}* together}*}* .}
+  Timmy felt proud of himself , playing all day .
+      {{{Timmy {feel* {{of himself*} proud*}}*}* {{{all day*} play*}* ,}}* .}
+  One day , Timmy saw his friend , his dog named , Max , in the park .
+      {{{{the park*}* in} {{{see* {, {{friend* his}* {{{{name* {Max* ,}} dog*}* his}* ,}}*}}* Timmy}* {, {one day*}*}}*}* .}
+  Timmy asked , " Max , do you want to play with you ? "
+      {{{" {{, {" {{{{{{play* {with you*}}* to} want*}* you}* do}* {Max* ,}}*}*}* ?}*} ask*}* Timmy}
+  They played together with the ball and had fun .
+      {{{{fun have*}* and} {{{play* together}* they}* {with {ball* the}*}}*}* .}
+  Timmy said , " that would be fun , Max .
+      {{{say* {, {" {{Max* ,} {that {would {fun* be}*}*}*}*}*}}* Timmy}* .}
+  You are best friends . "
+      {" {. {{{friend* good}* be}* you}*}*}
+  Timmy picked up the ball and said of , " you are a fun day ! "
+      {{{{say* of}* {, {" {" {{you {{a {day* fun}*}* be}*}* !}*}*}*}}* and} {Timmy {{pick* up}* {ball* the}}*}*}
+  They played together happily and had a great day .
+      {. {{{{play* together}* happily}* they}* {{{a {day* great}*} have*}* and}}*}

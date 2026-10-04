@@ -1,0 +1,572 @@
+<!doctype html><html><head><meta charset='utf-8'><title>EXARCH model E: preliminary findings</title><style>
+@page { size: A4; margin: 16mm 15mm 18mm 15mm; }
+body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 10pt; line-height: 1.45; color: #0b0b0b;
+       background: #ffffff; max-width: 180mm; margin: 0 auto; }
+h1 { font-size: 18pt; margin: 0 0 4pt; }
+h2 { font-size: 13pt; margin: 18pt 0 6pt; padding-bottom: 3pt; border-bottom: 1px solid #e1e0d9; break-after: avoid; }
+h3 { font-size: 11pt; margin: 12pt 0 4pt; break-after: avoid; }
+p, li { orphans: 3; widows: 3; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 8.8pt; break-inside: avoid; }
+th { text-align: left; font-weight: 600; color: #52514e; border-bottom: 1px solid #c3c2b7; padding: 3pt 5pt; }
+td { border-bottom: 1px solid #e1e0d9; padding: 3pt 5pt; vertical-align: top; font-variant-numeric: tabular-nums; }
+img { max-width: 100%; display: block; margin: 6pt auto 2pt; break-inside: avoid; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #f4f3ef; padding: 0 2pt; border-radius: 2pt; }
+pre { background: #f4f3ef; padding: 6pt; border-radius: 3pt; font-size: 8pt; white-space: pre-wrap; break-inside: avoid; }
+blockquote { margin: 6pt 0; padding: 2pt 10pt; border-left: 3px solid #c3c2b7; color: #52514e; }
+.caption, em.caption { color: #52514e; font-size: 8.8pt; }
+</style></head><body><h1 id="exarch-model-e-preliminary-findings">EXARCH model E: preliminary findings</h1>
+<p><em>2026-10-04. Small-scale test runs on a laptop GPU (RTX 2060, 6 GiB). Every number below is read from a run's own
+<code>stats.json</code>, <code>residue.json</code> or <code>log.txt</code> (run index in the appendix). Single seed throughout.</em></p>
+<h2 id="summary">Summary</h2>
+<p>On 1% of TinyStories, model E now codes held-out text in fewer bits per character than both nanoGPT token
+baselines (matched to the original E's parameter count; see the caveats below). The best build so far, Merge derivations without fragments plus a learned composition input,
+reaches <strong>0.9912 bits/char complete</strong>, against 1.0262 for a byte-level nanoGPT and 1.0760 for a GPT-2-BPE nanoGPT.
+"Complete" means E's derivation and word-order bits plus a residue coder for everything else in the text, so the
+number is comparable with a token model's; a decoder round trip rebuilds every byte from those parts.</p>
+<p>Four caveats sit next to that result. It is one seed at 8–9.5M parameters on a simple corpus, with run-to-run
+noise of up to about 0.009 bits/char early in training and about 0.002 late. The best E has about 16% more
+parameters than the byte baseline (9.47M against 8.17M). Training compute is not matched: E uses about 0.6× the
+byte baseline's but about 4× the GPT-2 baseline's, because its action sequences are 2.8× longer than BPE tokens. And on WikiText-103, the only other corpus tried, E was
+far behind before today's fixes; its re-run with those fixes is still queued.</p>
+<p>Two findings cut against the README's design. Stored fragments make E worse, not better (fragment removal is the
+largest single gain of the day). And for the φ composition input, the README's hypothesis, a bracketing-sensitive
+Rényi-2 combiner, does no better on bits/char than an associative control, while a plain learned combiner does
+best. φ's own gate is BLiMP, which runs overnight.</p>
+<h2 id="1-setup">1. Setup</h2>
+<p><strong>Data.</strong> TinyStories 1%: the first 21,197 stories of training shard 0 (18,952,627 characters), and 2,000
+validation stories (1,591,942 characters). WikiText-103 slice: the first 1,125 training articles, chosen to match
+TinyStories 1% in characters (18,958,152), and the full 60-article validation split (1,142,150 characters).
+Both corpora are parsed by the same Stanza pipeline (tokenize, mwt, pos, lemma, depparse).</p>
+<p><strong>Model E.</strong> A 6-layer, 256-wide transformer over action sequences: lemma and feature actions, External Merge
+(REDUCE), optional fragment actions, and one order bit per vertex for word order (a planar embedding). Recipe
+<code>tinystories_1pct</code>: lemma cap 8,192, 3 epochs, AdamW, cosine schedule.</p>
+<p><strong>Baselines.</strong> nanoGPT built from the same transformer blocks, trained on the identical <code>.jsonl</code> text for the
+same 3 epochs. The byte model is matched to E's total parameters, the GPT-2-BPE model to E's non-embedding
+parameters (its 50,257-token embedding alone would exceed the budget).</p>
+<p><strong>Metric.</strong> Bits per character of the original held-out text. For E: its derivation + externalization code length
+plus the residue coder's (section 2.5). The baselines' numbers are complete by construction.</p>
+<h2 id="2-results-by-category">2. Results by category</h2>
+<h3 id="21-tinystories-all-runs">2.1 TinyStories, all runs</h3>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Parameters (total / non-embedding)</th>
+<th>E's part</th>
+<th>Residue</th>
+<th>Complete bits/char</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E v1 (insertion-index word order, superseded)</td>
+<td>8,254,753 / 4,732,449</td>
+<td>1.1303</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>E v2: closed + context fragments</td>
+<td>8,244,738 / 4,722,434</td>
+<td>1.0955</td>
+<td>0.0532</td>
+<td>1.1487</td>
+</tr>
+<tr>
+<td>E: closed fragments only</td>
+<td>7,720,450 / 4,722,434</td>
+<td>1.0704</td>
+<td>0.0532</td>
+<td>1.1237</td>
+</tr>
+<tr>
+<td>E: no fragments</td>
+<td>7,196,162 / 4,722,434</td>
+<td>0.9949</td>
+<td>0.0532</td>
+<td>1.0482</td>
+</tr>
+<tr>
+<td>E: no fragments + φ <code>shannon</code></td>
+<td>9,404,162 / 6,930,434</td>
+<td>0.9602</td>
+<td>0.0532</td>
+<td>1.0135</td>
+</tr>
+<tr>
+<td>E: no fragments + φ <code>renyi2</code></td>
+<td>9,404,162 / 6,930,434</td>
+<td>0.9561</td>
+<td>0.0532</td>
+<td>1.0093</td>
+</tr>
+<tr>
+<td>E: no fragments + φ <code>renyi2</code>, shuffled lemma assignment</td>
+<td>9,404,162 / 6,930,434</td>
+<td>0.9544</td>
+<td>0.0532</td>
+<td>1.0076</td>
+</tr>
+<tr>
+<td><strong>E: no fragments + φ <code>learned</code></strong></td>
+<td>9,469,954 / 6,996,226</td>
+<td>0.9379</td>
+<td>0.0532</td>
+<td><strong>0.9912</strong></td>
+</tr>
+<tr>
+<td>byte nanoGPT</td>
+<td>8,170,480 / 7,750,312</td>
+<td>—</td>
+<td>—</td>
+<td>1.0262</td>
+</tr>
+<tr>
+<td>GPT-2 BPE nanoGPT</td>
+<td>17,849,856 / 4,721,920</td>
+<td>—</td>
+<td>—</td>
+<td>1.0760</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Complete bits/char on TinyStories 1%" src="fig_tinystories_bits.png" /></p>
+<p><strong>Training compute is not matched.</strong> Per epoch, E without fragments trains on 13,364,598 actions, the GPT-2
+model on 4,730,875 tokens and the byte model on 18,999,961 bytes. Taking non-embedding parameters × positions as
+a rough measure, E without fragments uses about 0.43× the byte baseline's training compute and E with learned φ
+about 0.63×, while the GPT-2 baseline uses 0.15×. So E's lead over the byte model comes with less compute, and its
+lead over GPT-2 BPE with about 4× more (its action sequences are 2.8× longer than BPE tokens).</p>
+<p><em>Each E row spans from E's own part (hollow) to the complete number (filled); the span is the residue,
+0.0532 bits/char for every E run because it depends only on the annotations and the caps. E v1 has no
+complete number: its word-order scheme is retired and its checkpoint no longer loads.</em></p>
+<h3 id="22-word-order-one-bit-per-vertex">2.2 Word order: one bit per vertex</h3>
+<p>E v1 placed each new node with an insertion index; E v2 uses the planar embedding of Marcolli–Chomsky–Berwick
+(§1.12–1.13): one bit per vertex, dependent before or after the head, with a projective binarization. On the
+same data and schedule, E v2's word-order cost fell from 0.2245 to 0.0373 nats per decision and its total from
+1.1303 to 1.0955 bits/char. One bit per vertex rebuilds 99.23% of TinyStories validation statements exactly; the
+rest are non-planar and coded by the residue coder's order stream.</p>
+<h3 id="23-fragments-removing-them-is-the-largest-gain">2.3 Fragments: removing them is the largest gain</h3>
+<table>
+<thead>
+<tr>
+<th>Fragments</th>
+<th>Training internal nodes covered</th>
+<th>E's part</th>
+<th>Complete</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>closed + context (2,048 each)</td>
+<td>80.6%</td>
+<td>1.0955</td>
+<td>1.1487</td>
+</tr>
+<tr>
+<td>closed only (2,048)</td>
+<td>18.9%</td>
+<td>1.0704</td>
+<td>1.1237</td>
+</tr>
+<tr>
+<td>none</td>
+<td>0%</td>
+<td>0.9949</td>
+<td>1.0482</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Learning curves of the fragment ablation" src="fig_fragment_curves.png" /></p>
+<p>The ordering held at every matched evaluation step. Removing closed fragments helps most (0.0755 bits/char between
+the closed-only and no-fragment runs), removing contexts adds 0.0251. The fragment inventory clears the README's
+Phase 1 coverage gate (≥ 60% of internal nodes) and still hurts the model.</p>
+<p>An untested explanation: the action masks let E build a node leaf by leaf even where a stored fragment covers it,
+so some probability goes to derivations that never occur in training (spurious ambiguity). Masking those
+alternatives would test it; until then "no fragments" is the working choice, not a verdict on fragments.</p>
+<h3 id="24-composition-input">2.4 φ composition input</h3>
+<p>φ (README §3.F) feeds a function-valued embedding of the stack-top subtree back into E. All arms share the
+no-fragment build, φ dimension 256 (about 2.2M added parameters), β 1.0 and the bracketing margin loss.</p>
+<table>
+<thead>
+<tr>
+<th>Combiner</th>
+<th>What it tests</th>
+<th>E's part</th>
+<th>Complete</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none</td>
+<td>no composition input</td>
+<td>0.9949</td>
+<td>1.0482</td>
+</tr>
+<tr>
+<td><code>shannon</code></td>
+<td>associative (bracketing-blind) control</td>
+<td>0.9602</td>
+<td>1.0135</td>
+</tr>
+<tr>
+<td><code>renyi2</code></td>
+<td>the hypothesis: commutative, non-associative</td>
+<td>0.9561</td>
+<td>1.0093</td>
+</tr>
+<tr>
+<td><code>renyi2</code>, shuffled</td>
+<td>lemma → lexical-function assignment permuted (README control)</td>
+<td>0.9544</td>
+<td>1.0076</td>
+</tr>
+<tr>
+<td><strong><code>learned</code></strong></td>
+<td><code>gelu(W(x+y))</code>, learned commutative control</td>
+<td>0.9379</td>
+<td><strong>0.9912</strong></td>
+</tr>
+</tbody>
+</table>
+<p>A composition input helps by 0.035–0.057 bits/char. Bracketing sensitivity does not: <code>renyi2</code> and <code>shannon</code>
+differ by 0.0041, and the learned control beats both by 0.018–0.022. On this metric the gain comes from feeding a
+learned summary of the subtree into E, not from the Rényi-2 operation.</p>
+<p>The shuffled control lands 0.0017 from <code>renyi2</code>, which is expected and says nothing about φ here: the lexical
+function tables are learned from random initialization, so permuting which row each lemma uses only relabels
+them. The control needs lexical functions with prior structure (fixed or derived), which this build does not
+have. Its real use is as a second initialization of <code>renyi2</code>: the three fixed combiners span 0.9544–0.9602,
+which is a fair noise band for these arms. The README's gate for φ is BLiMP structural accuracy and attachment,
+not bits/char, so this section is a first read rather than the decision.</p>
+<h3 id="25-residue-coder-and-the-phase-0-round-trip">2.5 Residue coder and the Phase 0 round trip</h3>
+<p>The residue is everything between E's output and the exact text, coded by count models fitted on the training
+annotations (Witten–Bell backoff to byte trigrams):</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>What it codes</th>
+<th>bits/char (TinyStories valid)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>forms</td>
+<td>surface form given lemma + features, sentence-initial capitalization</td>
+<td>0.0278</td>
+</tr>
+<tr>
+<td>spacing</td>
+<td>whitespace after each word, incl. paragraph breaks and contractions</td>
+<td>0.0210</td>
+</tr>
+<tr>
+<td>order</td>
+<td>statements one bit per vertex cannot express</td>
+<td>0.0039</td>
+</tr>
+<tr>
+<td>receipts</td>
+<td>any remaining character difference</td>
+<td>0.0006</td>
+</tr>
+<tr>
+<td><strong>total</strong></td>
+<td></td>
+<td><strong>0.0532</strong></td>
+</tr>
+</tbody>
+</table>
+<p>That is 4.6–5.4% of all bits across the E runs (more of the total as E's own part shrinks), inside Phase 0's
+limit of 10%. A separate decoder (<code>tools/roundtrip.py</code>) rebuilt
+all 438,001 TinyStories statements (20,572,681 bytes, train + validation) exactly from E's trees and order bits
+plus the residue symbols. The receipts were needed by 23 validation and 393 training stories, all from one
+annotation bug (section 4).</p>
+<h3 id="26-wikitext-103-before-todays-fixes">2.6 WikiText-103 (before today's fixes)</h3>
+<table>
+<thead>
+<tr>
+<th>Model, WT-103 slice</th>
+<th>Parameters (total)</th>
+<th>E's part</th>
+<th>Complete</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E, lemma cap 8,192</td>
+<td>8,252,418</td>
+<td>2.0171</td>
+<td>not computed</td>
+</tr>
+<tr>
+<td>E, lemma cap 32,768</td>
+<td>14,543,874</td>
+<td>1.9378</td>
+<td>not computed</td>
+</tr>
+<tr>
+<td>byte nanoGPT</td>
+<td>8,170,480</td>
+<td>—</td>
+<td>1.8205</td>
+</tr>
+<tr>
+<td><strong>GPT-2 BPE nanoGPT</strong></td>
+<td>17,849,856</td>
+<td>—</td>
+<td><strong>1.7979</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Even E's own part trails both baselines here. The diagnosis, from the validation parse: the slice has 84,489
+training lemmas against the 8,192-lemma cap, so 9.25% of validation tokens were spelled byte by byte (3.91% at a
+32,768 cap). 57.6% of those are proper nouns and 46.9% repeat a lemma from earlier in the same article. The
+parse also kept WikiText's <code>@-@</code> artifacts, which README §3.A says to detokenize first (my deviation). Fixes now
+queued: the detokenized re-parse, a no-fragment E at the 32,768 cap, and the rare-word path (BPE spelling pieces
+and a copy action) in four variants.</p>
+<p>One more WikiText confound: all models see 1,024 positions, but a position holds about 2,340 characters of
+context for E (cap 8,192), 4,650 for GPT-2 BPE and 1,024 for the byte model.</p>
+<h3 id="27-samples-side-by-side">2.7 Samples side by side</h3>
+<p>First T=0.8 sample of each model, verbatim (E's text is realized from lemmas and features, so its spacing is the
+parser's tokenization):</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>First T=0.8 sample (truncated at 350 characters)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>byte nanoGPT</td>
+<td>Once upon a time, there was a little boy named Timmy. Timmy loved playing with his toy car in a party. One day, Timmy went outside to play outside and had a suic. His toy car was very old and saw his suiccess. "Look, my car!" Timmy replied. "I need to see the suiccess," he said. "What is that was a big kite on it. What was you doing?" Timmy replied…</td>
+</tr>
+<tr>
+<td>GPT-2 BPE nanoGPT</td>
+<td>Once upon a time, there was a happy little girl named Tom. She had a teddy bear and loved helping her. One day, Lily's mom said, "Mom, let's go on your way to your lunch!" Lily felt so happy that she didn't like to do. She tried to eat his birthday. As she got a boy went for a big, but she was not happy to be patient and was okay. Lily was very hap…</td>
+</tr>
+<tr>
+<td>E v2 (fragments)</td>
+<td>Once upon a time , there was a boy named Timmy . Timmy loved to play with his toys . One day , his mommy said , " let 's go on a adventure . Sure , Timmy was hungry ! " Mr. Timmy smiled replied and said " No , I want small ! What are you doing , snow ? I 'm know I forget healthy . " Timmy split very high and set it away . Suddenly , Timmy saw a sli…</td>
+</tr>
+<tr>
+<td>E, no fragments</td>
+<td>Once upon a time , there was a little girl named Lily . She loved going to the store with her family . One day , she wanted to put the opera for her mommy . She asked her mommy to wash it , and her mommy said , " Yes ! So , Lily and her mommy grabbed the drawings and put up the clown tightly . Her mom told her to be careful and keep calm . In the e…</td>
+</tr>
+<tr>
+<td>E, no fragments + φ renyi2</td>
+<td>Once upon a time , there was a little girl named Lily . She loved going for a walk with her family . One day , Lily saw a big dog in the park . She decided to run and play . Pulled the dog and ran away . Lily felt sad and ran away . She said , " sweetie , I will play with you soon . Sometimes it is not near . " Lily was sad , he went back and did n…</td>
+</tr>
+<tr>
+<td>E, no fragments + φ learned</td>
+<td>Once upon a time , there was a little girl named Lily . She loved going to the zoo with her family . One day , Lily saw a big candy and really wanted to eat it all . She said , " No , Lily . Do not get great . " Lily felt sad and did not know where she could go . She played with the truck all day . Suddenly , she heard a loud shout . Her mom came r…</td>
+</tr>
+<tr>
+<td>WT-103 byte nanoGPT</td>
+<td>= = = = = = = Carls ( 1990 ) = = = = = White New York Tracks ( 1992 ) was 1996 , in 1994 and 2015 , for southeast extra of shiping system with the armonitical between John Brooks of the 1990 November 2012 . The style was resulted to be several characters and the based of the New York Haiting Railway to the reach . In 2014 , such as the different wa…</td>
+</tr>
+<tr>
+<td>WT-103 GPT-2 BPE nanoGPT</td>
+<td>= The conventional actors began to any of building during the population of the television Jennings together in the world . However , the Soviet text , the Assembly were taken from the resulted in the parts of the government , in 1893 . The custody — the United Kingdom , was two , one of the Supreme Geographic and all other popular and the first Sc…</td>
+</tr>
+<tr>
+<td>WT-103 E, cap 32,768 (old parse)</td>
+<td>, as one of the low concept was applied of the technology . The critical song has a Alice 's top of identity he also said a way , causing the chorus with WrestleMania MS 's game . First version was released with its role That became who had drawn in a title without her ultimate divorce , " He considered a his list " . And dismissed she wrote Eaton …</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-gate-status-readme-section-6">3. Gate status (README section 6)</h2>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Gate</th>
+<th>Status at this scale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>100% exact byte reconstruction on ≥ 100k held-out statements</td>
+<td>Passed on TinyStories: 438,001 statements exact (30,508 of them held out)</td>
+</tr>
+<tr>
+<td>0</td>
+<td>residue ≤ 10% of total bits</td>
+<td>Passed: 4.6–5.4%</td>
+</tr>
+<tr>
+<td>0</td>
+<td>≤ 2% of tokens routed to residue for low confidence</td>
+<td>Not built (no confidence routing yet)</td>
+</tr>
+<tr>
+<td>1</td>
+<td>fragments with freq ≥ 5 cover ≥ 60% of internal nodes; hashes reproducible</td>
+<td>Passed (80.6%; identical hashes), though fragments hurt E</td>
+</tr>
+<tr>
+<td>1</td>
+<td>structure + externalization within 1.2× of <code>zstd -19</code></td>
+<td>Not measured</td>
+</tr>
+<tr>
+<td>2</td>
+<td>complete bits/char within 10% of a parameter-matched baseline (~100M params)</td>
+<td>At 8–9.5M on 1% of TinyStories: better than both baselines; not yet at the gate's scale</td>
+</tr>
+<tr>
+<td>3</td>
+<td>removing φ lowers BLiMP structural accuracy</td>
+<td>Pending: BLiMP scoring runs overnight</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-what-was-missing-inactive-or-wrong">4. What was missing, inactive or wrong</h2>
+<ul>
+<li><strong>φ never trained before today:</strong> train.py did not build φ's inputs, so <code>use_phi: true</code> would have trained
+  silently without it. Now built, verified against the reference path, and the model refuses to train φ without
+  its inputs.</li>
+<li><strong>No residue coder before today:</strong> earlier E numbers were lower bounds, and the "upper bound" printed beside them
+  left out spacing, segmentation and casing.</li>
+<li><strong>Contraction spacing dropped by our CoNLL-U writer:</strong> range lines for "couldn't" lost their <code>SpaceAfter=No</code>.
+  Fixed for future parses; the existing records pay for it in receipts.</li>
+<li><strong>WikiText-103 parsed without detokenization</strong> (README §3.A item 5). Fixed; re-run queued.</li>
+<li><strong>Never exercised:</strong> Internal Merge (the dependency-tree linearizer never emits it), discourse state and its
+  conditioning tag, the novelty penalty in sampling, the coded cache.</li>
+<li><strong>Capped:</strong> the fragment inventory (2,048 + 2,048, hit on both corpora) and the WikiText lemma vocabulary.</li>
+<li><strong>Run-to-run noise</strong> measured by accident: a restarted run with the same seed and data differed by 0.0089
+  bits/char at step 500 and by 0.0021 at step 3,500.</li>
+</ul>
+<h2 id="5-preliminary-judgment">5. Preliminary judgment</h2>
+<p>On simple narrative text at small scale, E is useful as a language model: a pure Merge-derivation model without
+fragments comes within 2.1% of a byte-level transformer with more parameters, and adding a learned composition
+input puts it 3.4% ahead, with the full residue paid. It gets there through a different factorization of the
+same text, which is the README's Phase 2 question, and the answer so far is that the structural route does not
+cost compression.</p>
+<p>What this does not show: that the advantage survives scale, seeds, compute matching (E uses less training compute
+than the byte baseline but about 4× that of the GPT-2 baseline), a parameter-matched rerun of the byte baseline,
+or open-vocabulary text (WikiText is pending, and E was well behind there before the fixes); that the README's
+specific φ hypothesis holds (on bits/char it does not distinguish itself); or anything about the uses that
+motivate EXARCH beyond compression: exact recall, structural retrieval and controlled generation are not measured
+here.</p>
+<h2 id="6-next">6. Next</h2>
+<ol>
+<li>WikiText-103 with the fixes, then the rare-word path variants (queued, overnight).</li>
+<li>BLiMP structural accuracy for every TinyStories and WikiText run, φ's actual gate (queued after).</li>
+<li>A canonical-derivation mask to test whether fragments fail from spurious ambiguity.</li>
+<li>A byte baseline matched to the best E's 9.47M parameters, and a second seed of the best E.</li>
+<li>Discourse state (coreference, entity grid), the last component of the build cycle; full-dataset runs on RunPod.</li>
+</ol>
+<h2 id="appendix-run-index">Appendix: run index</h2>
+<table>
+<thead>
+<tr>
+<th>Run folder (<code>logs/</code>)</th>
+<th>Kind</th>
+<th>Data</th>
+<th>E's part</th>
+<th>Complete bits/char</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>base_byte_2026-10-03_22-59-17</code></td>
+<td>baseline-byte</td>
+<td><code>data/tinystories</code></td>
+<td>—</td>
+<td>1.0262</td>
+</tr>
+<tr>
+<td><code>base_gpt2_2026-10-04_00-40-57</code></td>
+<td>baseline-gpt2</td>
+<td><code>data/tinystories</code></td>
+<td>—</td>
+<td>1.0760</td>
+</tr>
+<tr>
+<td><code>tinystories_1pct_2026-10-03_22-09-32</code></td>
+<td>E</td>
+<td><code>data/tinystories</code></td>
+<td>1.1303</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>tinystories_1pct_planar_2026-10-03_23-50-46</code></td>
+<td>E</td>
+<td><code>data/tinystories</code></td>
+<td>1.0955</td>
+<td>1.1487</td>
+</tr>
+<tr>
+<td><code>ts1pct_closed_fragments_only_2026-10-04_12-08-00</code></td>
+<td>E</td>
+<td><code>data/tinystories</code></td>
+<td>1.0704</td>
+<td>1.1237</td>
+</tr>
+<tr>
+<td><code>ts1pct_no_fragments_2026-10-04_11-35-24</code></td>
+<td>E</td>
+<td><code>data/tinystories</code></td>
+<td>0.9949</td>
+<td>1.0482</td>
+</tr>
+<tr>
+<td><code>ts1pct_phi_learned_2026-10-04_16-07-49</code></td>
+<td>E</td>
+<td><code>data/tinystories</code></td>
+<td>0.9379</td>
+<td>0.9912</td>
+</tr>
+<tr>
+<td><code>ts1pct_phi_renyi2_2026-10-04_14-00-21</code></td>
+<td>E</td>
+<td><code>data/tinystories</code></td>
+<td>0.9561</td>
+<td>1.0093</td>
+</tr>
+<tr>
+<td><code>ts1pct_phi_shannon_2026-10-04_15-37-15</code></td>
+<td>E</td>
+<td><code>data/tinystories</code></td>
+<td>0.9602</td>
+<td>1.0135</td>
+</tr>
+<tr>
+<td><code>ts1pct_phi_shuffled_2026-10-04_16-37-01</code></td>
+<td>E</td>
+<td><code>data/tinystories</code></td>
+<td>0.9544</td>
+<td>1.0076</td>
+</tr>
+<tr>
+<td><code>wt103_base_byte_2026-10-04_02-38-32</code></td>
+<td>baseline-byte</td>
+<td><code>data/wikitext103</code></td>
+<td>—</td>
+<td>1.8205</td>
+</tr>
+<tr>
+<td><code>wt103_base_gpt2_2026-10-04_03-18-21</code></td>
+<td>baseline-gpt2</td>
+<td><code>data/wikitext103</code></td>
+<td>—</td>
+<td>1.7979</td>
+</tr>
+<tr>
+<td><code>wt103_cap32k_2026-10-04_07-09-33</code></td>
+<td>E</td>
+<td><code>data/wikitext103</code></td>
+<td>1.9378</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>wt103_tsmatched_2026-10-04_02-13-56</code></td>
+<td>E</td>
+<td><code>data/wikitext103</code></td>
+<td>2.0171</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></body></html>

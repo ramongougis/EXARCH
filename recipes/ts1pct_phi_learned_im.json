@@ -1,0 +1,31 @@
+{
+  "_comment": "Review item R3 (Internal Merge for crossing dependents), 2026-10-04: ts1pct_phi_learned with im_movement on: a statement whose order no planar embedding gives is derived with the displaced term built in base position and moved by IM(k) to the edge of a contiguous constituent (core.merge.plan_movement); IM(k) indexes movable terms by derivation recency, K raised 8 → 32 (99.4% of TinyStories valid moves within K; 92.7% on WikiText-103). Valid: 156 of 235 non-planar statements become exact with 164 moves. The residue order stream can shrink by at most its 0.0039 bits/char. Compare against logs/ts1pct_phi_learned_2026-10-04_16-07-49 (0.9912).",
+
+  "n_lemma_actions": 8192,
+  "n_feats_actions": 256,
+  "n_closed_fragments": 0,
+  "n_context_fragments": 0,
+  "max_internal_merge_index": 32,
+  "max_stack_depth": 64,
+  "max_spell_bytes": 24,
+  "max_nodes_per_action": 8,
+  "fragment_max_depth": 3,
+  "fragment_min_count": 5,
+  "n_layer": 6,
+  "n_head": 8,
+  "n_embd": 256,
+  "block_size": 1024,
+  "dropout": 0.1,
+  "bias": false,
+
+  "im_movement": true,
+
+  "use_phi": true,
+  "phi_dim": 256,
+  "phi_combiner": "learned",
+  "phi_beta": 1.0,
+  "phi_learn_beta": false,
+  "phi_margin": 0.1,
+  "phi_margin_weight": 0.1,
+  "phi_shuffle_seed": -1
+}

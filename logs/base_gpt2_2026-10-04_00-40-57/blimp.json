@@ -1,0 +1,208 @@
+{
+ "run": "base_gpt2_2026-10-04_00-40-57",
+ "pairs": 39000,
+ "skipped": 0,
+ "accuracy": {
+  "all": {
+   "accuracy": 0.5258717948717949,
+   "pairs": 39000
+  },
+  "field:syntax": {
+   "accuracy": 0.5215,
+   "pairs": 26000
+  },
+  "field:syntax_semantics": {
+   "accuracy": 0.5346153846153846,
+   "pairs": 13000
+  },
+  "phenomenon:argument_structure": {
+   "accuracy": 0.6155714285714285,
+   "pairs": 7000
+  },
+  "phenomenon:binding": {
+   "accuracy": 0.5881666666666666,
+   "pairs": 6000
+  },
+  "phenomenon:control_raising": {
+   "accuracy": 0.545,
+   "pairs": 5000
+  },
+  "phenomenon:ellipsis": {
+   "accuracy": 0.2425,
+   "pairs": 2000
+  },
+  "phenomenon:filler_gap_dependency": {
+   "accuracy": 0.597,
+   "pairs": 7000
+  },
+  "phenomenon:island_effects": {
+   "accuracy": 0.454,
+   "pairs": 8000
+  },
+  "phenomenon:npi_licensing": {
+   "accuracy": 0.348,
+   "pairs": 2000
+  },
+  "phenomenon:s-selection": {
+   "accuracy": 0.477,
+   "pairs": 2000
+  },
+  "subset:adjunct_island": {
+   "accuracy": 0.539,
+   "pairs": 1000
+  },
+  "subset:animate_subject_passive": {
+   "accuracy": 0.492,
+   "pairs": 1000
+  },
+  "subset:animate_subject_trans": {
+   "accuracy": 0.462,
+   "pairs": 1000
+  },
+  "subset:causative": {
+   "accuracy": 0.502,
+   "pairs": 1000
+  },
+  "subset:complex_NP_island": {
+   "accuracy": 0.433,
+   "pairs": 1000
+  },
+  "subset:coordinate_structure_constraint_complex_left_branch": {
+   "accuracy": 0.356,
+   "pairs": 1000
+  },
+  "subset:coordinate_structure_constraint_object_extraction": {
+   "accuracy": 0.568,
+   "pairs": 1000
+  },
+  "subset:drop_argument": {
+   "accuracy": 0.75,
+   "pairs": 1000
+  },
+  "subset:ellipsis_n_bar_1": {
+   "accuracy": 0.179,
+   "pairs": 1000
+  },
+  "subset:ellipsis_n_bar_2": {
+   "accuracy": 0.306,
+   "pairs": 1000
+  },
+  "subset:existential_there_object_raising": {
+   "accuracy": 0.663,
+   "pairs": 1000
+  },
+  "subset:existential_there_subject_raising": {
+   "accuracy": 0.393,
+   "pairs": 1000
+  },
+  "subset:expletive_it_object_raising": {
+   "accuracy": 0.633,
+   "pairs": 1000
+  },
+  "subset:inchoative": {
+   "accuracy": 0.456,
+   "pairs": 1000
+  },
+  "subset:intransitive": {
+   "accuracy": 0.607,
+   "pairs": 1000
+  },
+  "subset:left_branch_island_echo_question": {
+   "accuracy": 0.487,
+   "pairs": 1000
+  },
+  "subset:left_branch_island_simple_question": {
+   "accuracy": 0.45,
+   "pairs": 1000
+  },
+  "subset:only_npi_scope": {
+   "accuracy": 0.275,
+   "pairs": 1000
+  },
+  "subset:passive_1": {
+   "accuracy": 0.709,
+   "pairs": 1000
+  },
+  "subset:passive_2": {
+   "accuracy": 0.662,
+   "pairs": 1000
+  },
+  "subset:principle_A_c_command": {
+   "accuracy": 0.302,
+   "pairs": 1000
+  },
+  "subset:principle_A_case_1": {
+   "accuracy": 1.0,
+   "pairs": 1000
+  },
+  "subset:principle_A_domain_1": {
+   "accuracy": 0.975,
+   "pairs": 1000
+  },
+  "subset:principle_A_domain_2": {
+   "accuracy": 0.524,
+   "pairs": 1000
+  },
+  "subset:principle_A_domain_3": {
+   "accuracy": 0.482,
+   "pairs": 1000
+  },
+  "subset:principle_A_reconstruction": {
+   "accuracy": 0.246,
+   "pairs": 1000
+  },
+  "subset:sentential_negation_npi_scope": {
+   "accuracy": 0.421,
+   "pairs": 1000
+  },
+  "subset:sentential_subject_island": {
+   "accuracy": 0.555,
+   "pairs": 1000
+  },
+  "subset:tough_vs_raising_1": {
+   "accuracy": 0.671,
+   "pairs": 1000
+  },
+  "subset:tough_vs_raising_2": {
+   "accuracy": 0.365,
+   "pairs": 1000
+  },
+  "subset:transitive": {
+   "accuracy": 0.623,
+   "pairs": 1000
+  },
+  "subset:wh_island": {
+   "accuracy": 0.244,
+   "pairs": 1000
+  },
+  "subset:wh_questions_object_gap": {
+   "accuracy": 0.521,
+   "pairs": 1000
+  },
+  "subset:wh_questions_subject_gap": {
+   "accuracy": 0.798,
+   "pairs": 1000
+  },
+  "subset:wh_questions_subject_gap_long_distance": {
+   "accuracy": 0.83,
+   "pairs": 1000
+  },
+  "subset:wh_vs_that_no_gap": {
+   "accuracy": 0.915,
+   "pairs": 1000
+  },
+  "subset:wh_vs_that_no_gap_long_distance": {
+   "accuracy": 0.9,
+   "pairs": 1000
+  },
+  "subset:wh_vs_that_with_gap": {
+   "accuracy": 0.092,
+   "pairs": 1000
+  },
+  "subset:wh_vs_that_with_gap_long_distance": {
+   "accuracy": 0.123,
+   "pairs": 1000
+  }
+ },
+ "seconds": 36
+}

@@ -27,9 +27,11 @@ Action classes (one softmax over all of them, valid-action masks keep outputs we
     UNK_LEMMA   start a rare lexical item, spelled out as BYTE(b)... BYTE_END (UTF-8)
     FEATS(j)    finish the lexical item with feature bundle j → push leaf (SO_0)
     REDUCE      External Merge of the two topmost components; the lower one is the head
-    IM(k)       Internal Merge on the top component with its k-th movable term
-                (canonical enumeration of core.merge.movable_terms: proper descendants of the
-                root's children; moving a root child is a content no-op), head = remainder
+    IM(k)       Internal Merge on the top component with its k-th movable term (proper
+                descendants of the root's children, most recently built first:
+                core.merge.recent_movable_terms; moving a root child is a content no-op),
+                head = remainder. With im_movement the linearizer derives crossing dependents
+                this way (core.merge.plan_movement); otherwise IM appears only in samples
     FRAG(f)     push ordered fragment f (a stored subtree T_v with its planar embedding)
     CTX(c)      wrap the top component in ordered context c (a stored T/^c T_v with its
                 planar embedding, the hole included)
@@ -65,8 +67,8 @@ import torch
 
 from .merge import (
     DEP_AFTER, DEP_BEFORE, SO, Leaf, Node, accessible_terms, internal_postorder, leaf_spans, leaves,
-    movable_terms, n_movable, order_bit, pair_hash, planar_bits, planar_key, quotient_contraction,
-    quotient_deletion, so_from_json, so_to_json, substitute, subtree_at,
+    n_movable, order_bit, order_bit_excluding, pair_hash, plan_movement, planar_bits, planar_key, quotient_contraction,
+    quotient_deletion, recent_movable_terms, so_from_json, so_to_json, substitute, subtree_at,
 )
 from .phi import CompositionPlan, ConstituentTable
 
@@ -87,6 +89,8 @@ class ActionSpaceConfig:
     max_nodes_per_action: int = 8         # J_max: internal nodes a fragment may create
     n_spell_pieces: int = 0               # BPE merges on top of the 256 bytes for spelling (README §3.E subword path)
     max_copy: int = 0                     # COPY(1..max_copy): reuse a recently spelled lemma of the same piece
+    factorized_leaf: bool = False         # the lemma-completing action also predicts the feature bundle (no FEATS step)
+    im_movement: bool = False             # derive crossing dependents in base position + IM (else their order is residue)
 
 
 # ==============================================================================
@@ -626,7 +630,7 @@ class TransitionState:
             return pair_hash(self.stack[-2].hash, self.stack[-1].hash)
         if kind == "IM":
             T = self.stack[-1]
-            path, tv = movable_terms(T)[arg - 1]
+            path, tv = recent_movable_terms(T)[arg - 1]
             return pair_hash(quotient_deletion(T, path).hash, tv.hash)
         if kind == "FRAG":
             return self.fragments.closed[arg].hash
@@ -659,7 +663,7 @@ class TransitionState:
 
     def apply(self, a: int, chooser: Optional[Chooser] = None, after_structure: Optional[AfterStructure] = None,
               leaf_override: Optional[Tuple[int, int, int]] = None, instance: Optional[SO] = None,
-              ) -> List[Tuple[Node, int]]:
+              feats: Optional[int] = None) -> List[Tuple[Node, int]]:
         """Apply one action. Returns the created internal nodes as (node, order bit).
 
         REDUCE and IM ask `chooser(node)` for the new vertex's order bit (default DEP_AFTER);
@@ -667,7 +671,8 @@ class TransitionState:
         after the structural update and before the chooser, so callers can compute φ(top) and the
         hidden state the chooser needs. leaf_override=(lemma rank, feats rank, inst) and
         instance=<corpus node> let the linearizer run the real corpus objects through the same
-        machinery.
+        machinery. With factorized leaves, the action that completes a lemma (LEMMA, BYTE_END,
+        COPY) carries the feature bundle in `feats` and pushes the leaf; otherwise FEATS follows.
         """
         if self.done:
             raise RuntimeError("derivation already ended")
@@ -677,8 +682,7 @@ class TransitionState:
         created: List[Tuple[Node, int]] = []
         if kind == "LEMMA":
             self._pending = (arg, None)
-            self.mode = MODE_FEATS
-            self._after(after_structure, self.top)
+            self._lemma_done(feats, leaf_override, after_structure)
         elif kind == "UNK":
             self._spell = bytearray()
             self.mode = MODE_SPELL
@@ -694,32 +698,12 @@ class TransitionState:
         elif kind == "BYTE_END":
             self._pending = (None, bytes(self._spell))
             self._spell = bytearray()
-            self.mode = MODE_FEATS
-            self._after(after_structure, self.top)
+            self._lemma_done(feats, leaf_override, after_structure)
         elif kind == "COPY":
             self._pending = (None, self.copy_cache[arg - 1])
-            self.mode = MODE_FEATS
-            self._after(after_structure, self.top)
+            self._lemma_done(feats, leaf_override, after_structure)
         elif kind == "FEATS":
-            lemma, spelled = self._pending
-            if leaf_override is not None:
-                lemma, feats, inst = leaf_override
-            else:
-                feats, inst = arg, self._fresh_inst()
-                if lemma is None:
-                    lemma = self.lexicon.add_lemma(spelled.decode("utf-8", "replace")) if self.lexicon is not None else 0
-            leaf = Leaf(lemma, feats, inst=inst)
-            self.tokens[inst] = (lemma, feats, spelled)
-            self.stack.append(leaf)
-            self.orders.append([inst])
-            self._pending = None
-            self.mode = MODE_TREE
-            if spelled is not None and self.cfg.max_copy > 0:
-                if spelled in self.copy_cache:
-                    self.copy_cache.remove(spelled)
-                self.copy_cache.insert(0, spelled)
-                del self.copy_cache[self.cfg.max_copy:]
-            self._after(after_structure, self.top)
+            self._push_leaf(arg, leaf_override, after_structure)
         elif kind == "REDUCE":
             X, oX = self.stack.pop(), self.orders.pop()
             H, oH = self.stack.pop(), self.orders.pop()
@@ -732,7 +716,7 @@ class TransitionState:
             created = [(node, bit)]
         elif kind == "IM":
             T, oT = self.stack.pop(), self.orders.pop()
-            path, tv = movable_terms(T)[arg - 1]
+            path, tv = recent_movable_terms(T)[arg - 1]
             node = Node(quotient_deletion(T, path), tv)
             ids_v = {l.inst for l in leaves(tv)}
             oV = [i for i in oT if i in ids_v]
@@ -763,6 +747,40 @@ class TransitionState:
             raise ValueError(kind)
         self.n_actions += 1
         return created
+
+    def _lemma_done(self, feats: Optional[int], leaf_override: Optional[Tuple[int, int, int]],
+                    after_structure: Optional[AfterStructure]) -> None:
+        """The lemma is known: with factorized leaves the same action carries the feature bundle and
+        pushes the leaf; otherwise a FEATS action follows."""
+        if self.cfg.factorized_leaf:
+            if feats is None and leaf_override is None:
+                raise ValueError("factorized leaves: the action completing a lemma needs its feature bundle")
+            self._push_leaf(feats, leaf_override, after_structure)
+        else:
+            self.mode = MODE_FEATS
+            self._after(after_structure, self.top)
+
+    def _push_leaf(self, feats: Optional[int], leaf_override: Optional[Tuple[int, int, int]],
+                   after_structure: Optional[AfterStructure]) -> None:
+        lemma, spelled = self._pending
+        if leaf_override is not None:
+            lemma, feats, inst = leaf_override
+        else:
+            inst = self._fresh_inst()
+            if lemma is None:
+                lemma = self.lexicon.add_lemma(spelled.decode("utf-8", "replace")) if self.lexicon is not None else 0
+        leaf = Leaf(lemma, feats, inst=inst)
+        self.tokens[inst] = (lemma, feats, spelled)
+        self.stack.append(leaf)
+        self.orders.append([inst])
+        self._pending = None
+        self.mode = MODE_TREE
+        if spelled is not None and self.cfg.max_copy > 0:
+            if spelled in self.copy_cache:
+                self.copy_cache.remove(spelled)
+            self.copy_cache.insert(0, spelled)
+            del self.copy_cache[self.cfg.max_copy:]
+        self._after(after_structure, self.top)
 
     def _build(self, template: SO, bits: Sequence[int], filler: Optional[SO], filler_order: Optional[List[int]],
                after_structure: Optional[AfterStructure], instance: Optional[SO]) -> List[Tuple[Node, int]]:
@@ -825,9 +843,11 @@ class ActionSequence:
     state_ids: List[int] = field(default_factory=list)       # state before each action
     ext: List[Optional[int]] = field(default_factory=list)   # per action: order bit to predict, −1 residue, None no decision
     top: List[Optional[SO]] = field(default_factory=list)    # stack top after each action
+    feats: List[int] = field(default_factory=list)           # factorized leaves: bundle carried by the action, −1 none
     n_nodes: int = 0                  # internal nodes created (REDUCE + fragment nodes)
     n_fragment_nodes: int = 0         # of which created by ordered FRAG / CTX actions
-    n_inexpressible: int = 0          # REDUCE vertices whose order is not a planar embedding (residue)
+    n_inexpressible: int = 0          # REDUCE / IM vertices whose order is not a planar embedding (residue)
+    n_moves: int = 0                  # IM actions deriving crossing dependents (im_movement)
     n_spell_truncated: int = 0
     n_feats_overflow: int = 0
     n_statements: int = 0
@@ -846,26 +866,33 @@ def linearize(roots: Union[SO, Sequence[SO]], cfg: ActionSpaceConfig, layout: Ac
     COPY(j) when it was spelled earlier in this sequence (max_copy > 0 and use_copy), else spelled
     in pieces (bytes without a PieceTable). Trees must carry occurrence indices. Every statement's
     word order is rebuilt through the transition system and compared with the surface order
-    (`n_statements_exact`)."""
+    (`n_statements_exact`). With cfg.im_movement a statement with crossing dependents follows
+    `plan_movement`: the displaced terms are built in base position (their leaves left out of the
+    order bits of the vertices above them until they move; a vertex the move contracts decides
+    nothing) and IM(k) fires right after the landing site; such a statement uses no fragments."""
     state = TransitionState(cfg, layout, fragments=fragments, pieces=pieces)
     seq = ActionSequence()
-    pending: List[int] = []
+    pending: List[Optional[int]] = []
+    waiting: List[frozenset] = []                   # moved terms (occurrence ids) not yet moved
 
     def teacher(node: Node) -> int:
-        bit = order_bit(node)
+        bit = order_bit_excluding(node, waiting) if waiting else order_bit(node)
         pending.append(bit)
+        if bit is None:                             # contracted by a later move: no decision
+            return DEP_AFTER
         if bit < 0:
             seq.n_inexpressible += 1
             return DEP_AFTER
         return bit
 
-    def emit(a: int, **kw) -> None:
+    def emit(a: int, feats: Optional[int] = None, **kw) -> None:
         pending.clear()
         if not state.is_valid(a):
             raise LinearizationError(f"{layout.describe(a)} invalid at depth {state.depth} (max_stack_depth={cfg.max_stack_depth})")
         seq.state_ids.append(state.state_id())
         seq.actions.append(a)
-        created = state.apply(a, chooser=teacher, **kw)
+        seq.feats.append(-1 if feats is None else feats)
+        created = state.apply(a, chooser=teacher, feats=feats, **kw)
         seq.n_nodes += len(created)
         if layout.kind(a)[0] in ("FRAG", "CTX"):
             seq.n_fragment_nodes += len(created)
@@ -874,8 +901,15 @@ def linearize(roots: Union[SO, Sequence[SO]], cfg: ActionSpaceConfig, layout: Ac
 
     def emit_leaf(leaf: Leaf) -> None:
         rank = leaf.lemma
+        feats_action = leaf.feats
+        if feats_action >= cfg.n_feats_actions:
+            feats_action = 0
+            seq.n_feats_overflow += 1
+        override = (rank, leaf.feats, leaf.inst)
+        # with factorized leaves the lemma-completing action carries the bundle and pushes the leaf
+        done = {"feats": feats_action, "leaf_override": override} if cfg.factorized_leaf else {}
         if rank < cfg.n_lemma_actions:
-            emit(layout.lemma(rank))
+            emit(layout.lemma(rank), **done)
         else:
             if lexicon is None:
                 raise LinearizationError("a lemma outside the action vocabulary needs a lexicon for spell-out")
@@ -887,40 +921,51 @@ def linearize(roots: Union[SO, Sequence[SO]], cfg: ActionSpaceConfig, layout: Ac
                 b = b"?"
             j = state.copy_index(b) if use_copy else 0
             if j:
-                emit(layout.copy(j))
+                emit(layout.copy(j), **done)
             else:
                 emit(layout.UNK_LEMMA)
                 for p in (pieces.encode(b) if pieces is not None else b):
                     emit(layout.byte(p))
-                emit(layout.BYTE_END)
-        feats_action = leaf.feats
-        if feats_action >= cfg.n_feats_actions:
-            feats_action = 0
-            seq.n_feats_overflow += 1
-        emit(layout.feats(feats_action), leaf_override=(rank, leaf.feats, leaf.inst))
+                emit(layout.BYTE_END, **done)
+        if not cfg.factorized_leaf:
+            emit(layout.feats(feats_action), leaf_override=override)
 
-    def build(node: SO, spans: Dict[int, Tuple[int, int]]) -> None:
+    def build(node: SO, spans: Dict[int, Tuple[int, int]], frags: Optional[FragmentInventory],
+              moves_at: Dict[int, List[frozenset]]) -> None:
         if node.is_leaf:
             emit_leaf(node)
             return
-        cov = fragments.best_cover(node, spans) if fragments is not None else None
+        cov = frags.best_cover(node, spans) if frags is not None else None
         if cov is not None and cov[0] == "FRAG":
             emit(layout.frag(cov[1]), instance=node)
             return
         if cov is not None and cov[0] == "CTX":
             _, cid, path = cov
-            build(subtree_at(node, path), spans)
+            build(subtree_at(node, path), spans, frags, moves_at)
             emit(layout.ctx(cid), instance=node)
             return
-        build(node.head, spans)
-        build(node.dep, spans)
+        build(node.head, spans, frags, moves_at)
+        build(node.dep, spans, frags, moves_at)
         emit(layout.REDUCE)
+        for moved in moves_at.get(id(node), ()):
+            waiting.remove(moved)
+            k = next((j for j, (_, t) in enumerate(recent_movable_terms(state.top), 1)
+                      if frozenset(l.inst for l in leaves(t)) == moved), 0)
+            if not 0 < k <= cfg.max_internal_merge_index:
+                raise LinearizationError(f"planned move not reachable as IM(1..{cfg.max_internal_merge_index}) (index {k})")
+            emit(layout.im(k))
+            seq.n_moves += 1
 
     roots_list = [roots] if isinstance(roots, SO) else list(roots)
     if not roots_list:
         raise LinearizationError("nothing to linearize")
     for i, root in enumerate(roots_list):
-        build(root, leaf_spans(root))
+        moves = plan_movement(root, cfg.max_internal_merge_index)[1] if cfg.im_movement else []
+        moves_at: Dict[int, List[frozenset]] = {}
+        for site, moved in moves:
+            moves_at.setdefault(id(site), []).append(moved)
+            waiting.append(moved)
+        build(root, leaf_spans(root), fragments if not moves else None, moves_at)
         close = (layout.END if last_action is None else last_action) if i == len(roots_list) - 1 else layout.NEXT
         emit(close)
         rebuilt = state.orders if close == layout.END else state.statement_orders[-1]
@@ -931,11 +976,14 @@ def linearize(roots: Union[SO, Sequence[SO]], cfg: ActionSpaceConfig, layout: Ac
 
 
 def replay(actions: Sequence[int], cfg: ActionSpaceConfig, layout: ActionLayout,
-           fragments: Optional[FragmentInventory] = None, lexicon=None, pieces: Optional[PieceTable] = None) -> TransitionState:
-    """Rebuild the workspace from an action sequence (the generation-side path)."""
+           fragments: Optional[FragmentInventory] = None, lexicon=None, pieces: Optional[PieceTable] = None,
+           feats: Optional[Sequence[int]] = None) -> TransitionState:
+    """Rebuild the workspace from an action sequence (the generation-side path); with factorized
+    leaves `feats` gives the bundle each action carries (−1 none)."""
     state = TransitionState(cfg, layout, fragments=fragments, lexicon=lexicon, pieces=pieces)
-    for a in actions:
-        state.apply(a)
+    for i, a in enumerate(actions):
+        f = feats[i] if feats is not None else -1
+        state.apply(a, feats=f if f >= 0 else None)
     return state
 
 
@@ -990,9 +1038,11 @@ def split_at_statements(seq: ActionSequence, max_len: int) -> Tuple[List[ActionS
         if cur_start is None:
             return
         p = ActionSequence(actions=seq.actions[cur_start:cur_end], state_ids=seq.state_ids[cur_start:cur_end],
-                           ext=seq.ext[cur_start:cur_end], top=seq.top[cur_start:cur_end], n_statements=cur_n)
+                           ext=seq.ext[cur_start:cur_end], top=seq.top[cur_start:cur_end],
+                           feats=seq.feats[cur_start:cur_end], n_statements=cur_n)
         if not pieces:
             p.n_nodes, p.n_fragment_nodes, p.n_inexpressible = seq.n_nodes, seq.n_fragment_nodes, seq.n_inexpressible
+            p.n_moves = seq.n_moves
             p.n_spell_truncated, p.n_feats_overflow = seq.n_spell_truncated, seq.n_feats_overflow
             p.n_statements_exact = seq.n_statements_exact
         pieces.append(p)
@@ -1019,10 +1069,11 @@ def sequence_to_arrays(seq: ActionSequence, table: Optional[ConstituentTable] = 
     """Compact storage of one sequence (what the trainer keeps for a whole corpus):
     actions int32 [L], state_ids int32 [L], ext_targets int8 [L] (order bit 0/1; −1 = no decision
     or residue); all aligned to the ACTION index, shifted by `collate_arrays`. With a constituent
-    table, also top int32 [L]: the table id of the stack top after each action (−1: none), for φ."""
+    table, also top int32 [L]: the table id of the stack top after each action (−1: none), for φ.
+    feats int16 [L]: the feature bundle a lemma-completing action carries (factorized leaves; −1 none)."""
     ext = np.array([-1 if e is None or e < 0 else e for e in seq.ext], dtype=np.int8)
     out = {"actions": np.asarray(seq.actions, dtype=np.int32), "state_ids": np.asarray(seq.state_ids, dtype=np.int32),
-           "ext_targets": ext}
+           "ext_targets": ext, "feats": np.asarray(seq.feats if seq.feats else [-1] * len(seq.actions), dtype=np.int16)}
     if table is not None:
         out["top"] = np.array([-1 if t is None else table.intern(t) for t in seq.top], dtype=np.int32)
     return out
@@ -1038,6 +1089,8 @@ def collate_arrays(items: Sequence[Dict[str, np.ndarray]], layout: ActionLayout,
     y = torch.full((B, T), -100, dtype=torch.long)
     state_ids = torch.zeros((B, T), dtype=torch.long)
     ext_targets = torch.full((B, T), -100, dtype=torch.long)
+    feats_in = torch.full((B, T), -1, dtype=torch.long)     # bundle carried by the INPUT action (factorized leaves)
+    feats_y = torch.full((B, T), -1, dtype=torch.long)      # bundle to predict with the TARGET action
     for b, it in enumerate(items):
         a = torch.from_numpy(it["actions"].astype(np.int64))
         n = a.shape[0]
@@ -1048,7 +1101,12 @@ def collate_arrays(items: Sequence[Dict[str, np.ndarray]], layout: ActionLayout,
         if n > 1:
             et = torch.from_numpy(it["ext_targets"][:n - 1].astype(np.int64))
             ext_targets[b, 1:n] = torch.where(et >= 0, et, torch.full_like(et, -100))
-    out: Dict[str, object] = {"x": x, "y": y, "state_ids": state_ids, "ext_targets": ext_targets}
+        if "feats" in it:
+            f = torch.from_numpy(it["feats"].astype(np.int64))
+            feats_y[b, :n] = f
+            feats_in[b, 1:n] = f[:-1]
+    out: Dict[str, object] = {"x": x, "y": y, "state_ids": state_ids, "ext_targets": ext_targets,
+                              "feats_in": feats_in, "feats_y": feats_y}
     if table is not None:
         plan, rows = table.plan(np.concatenate([it["top"] for it in items]).astype(np.int64), n_lemma_actions, n_feats_actions)
         phi_top = torch.full((B, T), -1, dtype=torch.long)
@@ -1077,6 +1135,8 @@ def collate(seqs: Sequence[ActionSequence], cfg: ActionSpaceConfig, layout: Acti
     state_ids = torch.zeros((B, T), dtype=torch.long)
     ext_targets = torch.full((B, T), -100, dtype=torch.long)
     phi_top = torch.full((B, T), -1, dtype=torch.long)
+    feats_in = torch.full((B, T), -1, dtype=torch.long)
+    feats_y = torch.full((B, T), -1, dtype=torch.long)
     for b, s in enumerate(seqs):
         n = len(s.actions)
         toks = [layout.BOS] + s.actions
@@ -1087,8 +1147,11 @@ def collate(seqs: Sequence[ActionSequence], cfg: ActionSpaceConfig, layout: Acti
             e = s.ext[i]
             if e is not None and e >= 0:
                 ext_targets[b, i + 1] = e
+        if s.feats:
+            feats_y[b, :n] = torch.tensor(s.feats)
+            feats_in[b, 1:n] = torch.tensor(s.feats[:n - 1])
     out: Dict[str, object] = {"x": x, "y": y, "state_ids": state_ids, "ext_targets": ext_targets,
-                              "phi_top": phi_top, "phi_plan": None}
+                              "phi_top": phi_top, "phi_plan": None, "feats_in": feats_in, "feats_y": feats_y}
     if build_phi:
         tops = [t for s in seqs for t in s.top if t is not None]
         plan = CompositionPlan.build(tops, cfg.n_lemma_actions, n_feats_actions or cfg.n_feats_actions)

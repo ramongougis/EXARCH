@@ -1,0 +1,32 @@
+{
+  "_comment": "Review items R5 + R3 combined, 2026-10-04: ts1pct_phi_learned with factorized_leaf and im_movement (K = 32). Compare against logs/ts1pct_phi_learned_2026-10-04_16-07-49 (0.9912) and the two single-change arms (recipes/ts1pct_phi_learned_fl.json, recipes/ts1pct_phi_learned_im.json).",
+
+  "n_lemma_actions": 8192,
+  "n_feats_actions": 256,
+  "n_closed_fragments": 0,
+  "n_context_fragments": 0,
+  "max_internal_merge_index": 32,
+  "max_stack_depth": 64,
+  "max_spell_bytes": 24,
+  "max_nodes_per_action": 8,
+  "fragment_max_depth": 3,
+  "fragment_min_count": 5,
+  "n_layer": 6,
+  "n_head": 8,
+  "n_embd": 256,
+  "block_size": 1024,
+  "dropout": 0.1,
+  "bias": false,
+
+  "factorized_leaf": true,
+  "im_movement": true,
+
+  "use_phi": true,
+  "phi_dim": 256,
+  "phi_combiner": "learned",
+  "phi_beta": 1.0,
+  "phi_learn_beta": false,
+  "phi_margin": 0.1,
+  "phi_margin_weight": 0.1,
+  "phi_shuffle_seed": -1
+}

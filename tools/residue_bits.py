@@ -70,7 +70,8 @@ def main() -> None:
     cfg = EXARCHConfig.from_json(run / "config.json")
     stats = json.load(open(run / "stats.json", encoding="utf-8"))
     lexicon = Lexicon.load(run / "lexicon.json")
-    coder = ResidueCoder(lexicon, cfg.n_lemma_actions, cfg.n_feats_actions, cfg.max_spell_bytes, load_surface(data_dir))
+    coder = ResidueCoder(lexicon, cfg.n_lemma_actions, cfg.n_feats_actions, cfg.max_spell_bytes, load_surface(data_dir),
+                         cfg.movement_index)
     t0 = time.time()
     coder.fit(documents(data_dir, args.train_name), order_docs=args.order_docs)
     print(f"fitted on {args.data}/{args.train_name} in {time.time() - t0:.0f}s "

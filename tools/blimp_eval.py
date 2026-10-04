@@ -65,7 +65,8 @@ def e_scores(run: Path, docs, texts, device, batch_size: int):
     run_args = next(json.loads(l[6:]) for l in (run / "log.txt").read_text(encoding="utf-8").splitlines() if l.startswith("args: "))
     data_dir = ROOT / run_args["data"]
     t0 = time.time()
-    coder = ResidueCoder(lexicon, cfg.n_lemma_actions, cfg.n_feats_actions, cfg.max_spell_bytes, load_surface(data_dir))
+    coder = ResidueCoder(lexicon, cfg.n_lemma_actions, cfg.n_feats_actions, cfg.max_spell_bytes, load_surface(data_dir),
+                         cfg.movement_index)
     coder.fit(documents(data_dir, run_args.get("train_name", "train")))
     coder.surface = lambda s: s                    # BLiMP sentences are plain text, whatever the training corpus
     print(f"residue coder fitted on {run_args['data']} in {time.time() - t0:.0f}s")
@@ -96,13 +97,17 @@ def e_scores(run: Path, docs, texts, device, batch_size: int):
         b = collate_arrays(arrays[i:i + batch_size], layout, table, cfg.n_lemma_actions, cfg.n_feats_actions)
         b = {k: v.to(device) for k, v in b.items()}
         with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=use_amp):
-            out = model(b["x"], b["state_ids"], phi_plan=b.get("phi_plan"), phi_top=b.get("phi_top"))
-        y, et = b["y"], b["ext_targets"]
+            out = model(b["x"], b["state_ids"], phi_plan=b.get("phi_plan"), phi_top=b.get("phi_top"), feats_in=b["feats_in"])
+        y, et, fy = b["y"], b["ext_targets"], b["feats_y"]
         # select, never multiply: a padded position's state can mask every action (log-softmax NaN), and NaN·0 = NaN
         logp = F.log_softmax(out["logits"].float(), dim=-1)
         act = torch.where(y >= 0, -logp.gather(-1, y.clamp(min=0).unsqueeze(-1)).squeeze(-1), torch.zeros((), device=y.device))
         ext_lp = F.log_softmax(model.ext_head(out["hidden"]).float(), dim=-1)
         ext = torch.where(et >= 0, -ext_lp.gather(-1, et.clamp(min=0).unsqueeze(-1)).squeeze(-1), torch.zeros((), device=et.device))
+        if cfg.factorized_leaf:                     # the bundles carried by lemma-completing actions
+            sel = fy >= 0
+            f_lp = F.log_softmax(model.feats_logits(out["hidden"][sel], y[sel]).float(), dim=-1)
+            act = act.index_put((sel,), act[sel] - f_lp.gather(-1, fy[sel].unsqueeze(-1)).squeeze(-1))
         for doc_id, n in zip(ids[i:i + batch_size], (act.sum(1) + ext.sum(1)).tolist()):
             scores[doc_id] += n
     return scores

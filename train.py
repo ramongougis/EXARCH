@@ -132,11 +132,14 @@ def build_sequences(stories, lexicon, inventory, acfg, layout, block_size, split
         st["nodes"] += seq.n_nodes
         st["nodes_covered_by_fragments"] += seq.n_fragment_nodes
         st["inexpressible_nodes"] += seq.n_inexpressible
+        st["im_moves"] += seq.n_moves
         st["spell_truncated"] += seq.n_spell_truncated
         st["feats_overflow"] += seq.n_feats_overflow
         for p in parts:                         # action counts: what is actually trained on
-            for a, e in zip(p.actions, p.ext):
+            for a, e, f in zip(p.actions, p.ext, p.feats):
                 kind = layout.kind(a)[0]
+                if f >= 0:                      # factorized leaves: the lemma-completing action carries the bundle
+                    st["leaves"] += 1
                 if kind in ("FRAG", "CTX"):
                     st[f"{kind}_actions"] += 1
                 elif kind == "UNK":
@@ -167,25 +170,31 @@ def to_device(batch, device):
 
 def run_batch(model, batch):
     return model(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"],
-                 phi_plan=batch.get("phi_plan"), phi_top=batch.get("phi_top"))
+                 phi_plan=batch.get("phi_plan"), phi_top=batch.get("phi_top"),
+                 feats_in=batch.get("feats_in"), feats_y=batch.get("feats_y"))
 
 
 @torch.no_grad()
 def evaluate(model, arrays, collate_fn, device, batch_size, use_amp):
+    """Valid code lengths: (derivation nats, order-bit nats, derivation choices, order bits, of which bundle
+    nats, bundle choices). With factorized leaves the bundles are part of the derivation: they replace the
+    FEATS actions, so the derivation totals include them and stay comparable across layouts."""
     model.eval()
     order = sorted(range(len(arrays)), key=lambda i: arrays[i]["actions"].shape[0])
-    nats_a = nats_e = 0.0
-    n_a = n_e = 0
+    nats_a = nats_e = nats_f = 0.0
+    n_a = n_e = n_f = 0
     for i in range(0, len(order), batch_size):
         batch = to_device(collate_fn([arrays[j] for j in order[i:i + batch_size]]), device)
         with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=use_amp):
             out = run_batch(model, batch)
-        nats_a += float(out["nats_action"])
+        nats_a += float(out["nats_action"]) + float(out["nats_feats"])
         nats_e += float(out["nats_ext"])
-        n_a += int(out["n_action_targets"])
+        nats_f += float(out["nats_feats"])
+        n_a += int(out["n_action_targets"]) + int(out["n_feats_targets"])
         n_e += int(out["n_ext_targets"])
+        n_f += int(out["n_feats_targets"])
     model.train()
-    return nats_a, nats_e, n_a, n_e
+    return nats_a, nats_e, n_a, n_e, nats_f, n_f
 
 
 def main() -> None:
@@ -317,15 +326,17 @@ def main() -> None:
               f"covered by fragments {st['nodes_covered_by_fragments']} = {st['nodes_covered_by_fragments'] / max(1, st['nodes']):.1%} "
               f"({st['FRAG_actions']} FRAG + {st['CTX_actions']} CTX actions)")
         print(f"  word order: {st['statements_exact_order']}/{st['statements']} statements = "
-              f"{st['statements_exact_order'] / max(1, st['statements']):.2%} rebuilt exactly from one bit per vertex; "
-              f"{st['order_bits']} bits for the model to predict ({st['order_bits_dep_after'] / max(1, st['order_bits']):.1%} dependent-after)")
+              f"{st['statements_exact_order'] / max(1, st['statements']):.2%} rebuilt exactly from one bit per vertex"
+              + (f" and {st['im_moves']} IM moves of crossing dependents" if cfg.im_movement else "")
+              + f"; {st['order_bits']} bits for the model to predict ({st['order_bits_dep_after'] / max(1, st['order_bits']):.1%} dependent-after)")
 
     valid_chars = sum(valid_meta[k]["n_chars"] for k in valid_stories)
     valid_bytes = sum(valid_meta[k]["n_bytes"] for k in valid_stories)
     # residue coder (core/residue.py): forms, spacing, non-planar order and receipts given what E emits, so
     # E's code length plus this is the complete code length of the original text
     t0 = time.time()
-    coder = ResidueCoder(lexicon, cfg.n_lemma_actions, cfg.n_feats_actions, cfg.max_spell_bytes, load_surface(data_dir))
+    coder = ResidueCoder(lexicon, cfg.n_lemma_actions, cfg.n_feats_actions, cfg.max_spell_bytes, load_surface(data_dir),
+                         cfg.movement_index)
     coder.fit((train_stories[k], train_meta[k]["text"]) for k in train_stories)
     residue = Counter()
     residue_exact = 0
@@ -379,15 +390,16 @@ def main() -> None:
           f"{steps_per_epoch} steps/epoch, {total_steps} steps total, warmup {warmup}, lr {args.lr:g} → {args.lr * args.min_lr_ratio:g} cosine")
 
     def report_eval(step):
-        na, ne, ka, ke = evaluate(model, valid_arrays, collate_fn, device, args.eval_batch_size, use_amp)
+        na, ne, ka, ke, nf, kf = evaluate(model, valid_arrays, collate_fn, device, args.eval_batch_size, use_amp)
         if device.type == "cuda":
             torch.cuda.empty_cache()   # eval's large-vocabulary blocks otherwise stay reserved and push training into host RAM
         bpc = bits_per_char(na + ne, valid_chars)
-        print(f"eval step {step} | valid nats/action {na / max(1, ka):.4f} nats/ext {ne / max(1, ke):.4f} | "
+        fb = f" (bundles {nf / max(1, kf):.4f} over {kf})" if cfg.factorized_leaf else ""
+        print(f"eval step {step} | valid nats/action {na / max(1, ka):.4f}{fb} nats/ext {ne / max(1, ke):.4f} | "
               f"E bits/char {bpc:.4f} + residue {bits_per_char(residue_nats, valid_chars):.4f} "
               f"= COMPLETE {bits_per_char(na + ne + residue_nats, valid_chars):.4f} bits/char "
               f"({bits_per_char(na + ne + residue_nats, valid_bytes):.4f} bits/byte)", flush=True)
-        return na, ne, ka, ke, bpc
+        return na, ne, ka, ke, nf, kf, bpc
 
     rng = random.Random(args.seed)
     order = list(range(len(train_arrays)))
@@ -422,12 +434,13 @@ def main() -> None:
         if args.eval_every and step > 0 and step % args.eval_every == 0:
             report_eval(step)
 
-    na, ne, ka, ke, bpc = report_eval(total_steps)
+    na, ne, ka, ke, nf, kf, bpc = report_eval(total_steps)
     train_time = time.time() - t_start
     stats = {
         "run": run_dir.name, "params_total": params_total, "params_non_embedding": params_body, "vocab_size": layout.vocab_size,
         "train": dict(tst), "valid": dict(vst), "valid_chars": valid_chars, "valid_bytes": valid_bytes,
         "valid_nats_action": na, "valid_nats_ext": ne, "valid_action_targets": ka, "valid_ext_targets": ke,
+        "valid_nats_feats": nf, "valid_feats_targets": kf,   # factorized leaves: already inside valid_nats_action
         "valid_bits_per_char_lower_bound": bpc, "valid_bits_per_byte_lower_bound": bits_per_char(na + ne, valid_bytes),
         "residue_nats": {s: residue[s] for s in STREAMS}, "residue_bits_per_char": bits_per_char(residue_nats, valid_chars),
         "residue_stories_rebuilt_exactly": residue_exact,

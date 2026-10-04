@@ -31,10 +31,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))   # tools/ scripts import core/ and model.py from the repo root
 
 from core.merge import (
-    DEP_AFTER, DEP_BEFORE, HOLE, Dag, Leaf, Node, Workspace, accessible_terms, bracket, coproduct,
+    DEP_AFTER, DEP_BEFORE, HOLE, Dag, Leaf, Node, Workspace, accessible_terms, bracket, coproduct, count_nonplanar,
     dependency_to_merge, hole_path, internal_merge, internal_postorder, leaf_spans, leaves, merge, movable_terms,
-    n_accessible, n_movable, order_bit, pair_hash, planar_bits, planar_key, quotient_contraction, quotient_deletion,
-    so_from_json, so_to_json, substitute,
+    n_accessible, n_movable, order_bit, pair_hash, plan_movement, planar_bits, planar_key, quotient_contraction,
+    quotient_deletion, recent_movable_terms, so_from_json, so_to_json, substitute,
 )
 from core.corpus import Lexicon, RealizationTable, Sentence, Token, read_conllu, realize_tokens, sentence_to_trees
 from core.phi import (
@@ -157,6 +157,9 @@ def test_algebra():
     pl = [p for p, s in accessible_terms(T) if s is T.left][0]
     assert internal_merge(T, path=pl).hash == T.hash
     assert len(movable_terms(T)) == n_movable(T) == 4
+    assert sorted(p for p, _ in recent_movable_terms(T)) == sorted(p for p, _ in movable_terms(T))
+    rec_first = recent_movable_terms(T)[0][1]     # most recently built: the dependent child's dependent
+    assert rec_first is T.dep.dep
     T3 = internal_merge(T, k=1)                   # k=1 = first grandchild in canonical pre-order
     assert T3.n_leaves == 4 and T3.dep is T.left.left and T3.head.dhash == quotient_deletion(T, (0, 0)).dhash
     assert T3.hash != T.hash and n_accessible(T3) == n_accessible(T)
@@ -360,6 +363,31 @@ def test_phi():
 # 4. transition system, masks, linearization, fragments, collate
 # ------------------------------------------------------------------------------
 
+def internal_leaves_head_first(so):
+    """Leaves in the order a head-first derivation pushes them (replay numbers its fresh leaves this way)."""
+    out, stack = [], [so]
+    while stack:
+        s = stack.pop()
+        if s.is_leaf:
+            out.append(s)
+        else:
+            stack.append(s.dep)
+            stack.append(s.head)
+    return out
+
+
+def crossing_examples():
+    """Two non-projective statements (lemma ranks 1..9, no features)."""
+    # "A hearing is scheduled on the issue today ."  (on the issue → hearing, across scheduled)
+    ex = dependency_to_merge([1, 3, 3, -1, 6, 6, 1, 3, 3],
+                             ["det", "nsubj:pass", "aux:pass", "root", "case", "det", "nmod", "obl:tmod", "punct"],
+                             list(range(1, 10)), [0] * 9)[0]
+    # "What did you say that he bought ?"  (What → bought, across say)
+    wh = dependency_to_merge([6, 3, 3, -1, 6, 6, 3, 3], ["obj", "aux", "nsubj", "root", "mark", "nsubj", "ccomp", "punct"],
+                             [1, 2, 3, 4, 5, 6, 7, 8], [0] * 8)[0]
+    return ex, wh
+
+
 def small_action_cfg(**kw) -> ActionSpaceConfig:
     base = dict(n_lemma_actions=16, n_feats_actions=8, n_closed_fragments=32, n_context_fragments=32,
                 max_internal_merge_index=4, max_stack_depth=16, max_spell_bytes=12, allow_internal_merge=True,
@@ -428,6 +456,37 @@ def test_actions():
        f"with pieces + {n_copy} COPY ({len(plain.actions)} pieces only, {n_bytes_only} bytes only); replay rebuilds every tree; "
        f"per-piece re-linearization never outgrows the copy-free cut ({len(parts)} pieces)")
 
+    # factorized leaves (R5): the lemma-completing action carries the bundle, no FEATS step, same trees and order bits
+    cfg_fl = ActionSpaceConfig(**{**cfg_rw.__dict__, "factorized_leaf": True})
+    layout_fl = ActionLayout(cfg_fl)
+    fl = linearize(story_rw, cfg_fl, layout_fl, lexicon=lex, pieces=pt)
+    kinds_fl = [layout_fl.kind(a)[0] for a in fl.actions]
+    n_leaves = sum(t.n_leaves for t in story_rw)
+    assert "FEATS" not in kinds_fl and len(fl.actions) == len(rw.actions) - n_leaves == len(fl.feats)
+    assert all((f >= 0) == (k in ("LEMMA", "BYTE_END", "COPY")) for f, k in zip(fl.feats, kinds_fl))
+    assert [f for f in fl.feats if f >= 0] == [layout_rw.kind(a)[1] for a in rw.actions if layout_rw.kind(a)[0] == "FEATS"]
+    assert [e for e in fl.ext if e is not None] == [e for e in rw.ext if e is not None]
+    st_fl = replay(fl.actions, cfg_fl, layout_fl, lexicon=lex, pieces=pt, feats=fl.feats)
+    assert [c.dhash for stmt in st_fl.statements for c in stmt] + [c.dhash for c in st_fl.stack] == [t.dhash for t in story_rw]
+    try:
+        replay(fl.actions, cfg_fl, layout_fl, lexicon=lex, pieces=pt)
+        raise AssertionError("a factorized lemma-completing action without its bundle must raise")
+    except ValueError:
+        pass
+    fl_parts, _ = split_at_statements(fl, 60)
+    assert all(len(p.feats) == len(p.actions) for p in fl_parts)
+    ref_fl = collate(fl_parts, cfg_fl, layout_fl)
+    arr_fl = collate_arrays([sequence_to_arrays(p) for p in fl_parts], layout_fl)
+    for k in ("x", "y", "state_ids", "ext_targets", "feats_in", "feats_y"):
+        assert torch.equal(ref_fl[k], arr_fl[k]), k
+    for b, p in enumerate(fl_parts):
+        n = len(p.actions)
+        assert ref_fl["feats_y"][b, :n].tolist() == p.feats and ref_fl["feats_in"][b, 1:n].tolist() == p.feats[:-1]
+        assert ref_fl["feats_in"][b, 0] == -1
+    ok(f"factorized leaves: {len(fl.actions)} actions vs {len(rw.actions)} ({n_leaves} FEATS steps folded into the "
+       f"lemma-completing actions); bundles and order bits identical; replay exact; replay without bundles raises; "
+       f"collate and collate_arrays shift feats_in / align feats_y identically")
+
     # word order: one bit per vertex rebuilds every (projective) toy sentence exactly
     exact = sum(linearize(root, cfg, layout, lexicon=lex).n_statements_exact for root in trees[:200])
     assert exact == 200, exact
@@ -438,6 +497,51 @@ def test_actions():
     cr_seq = linearize(cr, cfg, layout)
     assert cr_seq.n_inexpressible >= 1 and cr_seq.n_statements_exact == 0 and -1 in cr_seq.ext
     ok(f"order bits rebuild the exact surface order of all 200 toy statements; crossing arcs counted as residue")
+
+    # Internal Merge for crossing dependents (im_movement): extraposition and a long-distance wh-question
+    ex, wh = crossing_examples()
+    cfg_mv = ActionSpaceConfig(**{**cfg.__dict__, "im_movement": True})
+    layout_mv = ActionLayout(cfg_mv)
+    for name, t, size in (("extraposition", ex, 3), ("wh", wh, 1)):
+        derived, moves = plan_movement(t, cfg_mv.max_internal_merge_index)
+        assert count_nonplanar(t) > 0 and count_nonplanar(derived) == 0 and len(moves) == 1 and len(moves[0][1]) == size, name
+        assert rebuilt_order(t) != sorted(l.inst for l in leaves(t)) and rebuilt_order(derived) == sorted(l.inst for l in leaves(t))
+        off = linearize(t, cfg, layout)
+        on = linearize(t, cfg_mv, layout_mv)
+        kinds = [layout_mv.kind(a)[0] for a in on.actions]
+        assert off.n_statements_exact == 0 and on.n_statements_exact == 1 and on.n_inexpressible == 0, name
+        assert kinds.count("IM") == on.n_moves == 1 and len(on.actions) == len(off.actions) + 1
+        # the vertex the move contracts decides nothing: one order bit fewer than vertices created
+        assert sum(e is not None for e in on.ext) == on.n_nodes - 1 and -1 not in on.ext
+        st = replay(on.actions, cfg_mv, layout_mv)
+        assert st.done and st.stack[0].dhash == derived.dhash
+    # wh: the clause is {{{say, [that he bought What]}, you}, did}; at its edge the movable terms, most recent first, are
+    # you, {say, …}, [that he bought What], What → IM(4)
+    assert layout_mv.im(4) in linearize(wh, cfg_mv, layout_mv).actions
+    assert all(plan_movement(t, 8) == (t, []) for t in trees[:200])     # planar statements are untouched
+    # two moves at one landing site, the first taking a word out of the second's term (a WikiText-103 valid parse):
+    # the vertex that becomes the second term's root must keep its order bit
+    heads = [1, 21, 1, 5, 5, 9, 9, 9, 7, 21, 9, 12, 13, 19, 16, 14, 13, 18, 19, 21, 19, -1, 45, 24, 21, 24, 36, 36, 36, 36,
+             33, 33, 33, 36, 33, 36, 24, 24, 41, 41, 41, 36, 41, 45, 45, 41, 45, 50, 47, 50, 46, 21]
+    rels = ["case", "obl", "punct", "det", "amod", "nmod:unmarked", "case", "nmod:poss", "case", "obl", "punct", "compound",
+            "compound", "nmod:desc", "compound", "punct", "compound", "cc", "nmod:desc", "nsubj", "flat", "root", "mark",
+            "nmod:desc", "nsubj", "flat", "punct", "nsubj", "cop", "advmod", "det", "amod", "compound", "nmod:poss", "case",
+            "compound", "acl:relcl", "punct", "punct", "amod", "compound", "appos", "punct", "nsubj", "advmod", "acl:relcl",
+            "xcomp", "nmod:poss", "case", "compound", "obj", "punct"]
+    two = dependency_to_merge(heads, rels, [1 + i % 15 for i in range(52)], [0] * 52)[0]
+    cfg_two = ActionSpaceConfig(**{**cfg_mv.__dict__, "max_internal_merge_index": 32, "max_stack_depth": 64})
+    layout_two = ActionLayout(cfg_two)
+    derived, moves = plan_movement(two, 32)
+    assert [sorted(v) for _, v in moves] == [[22], list(range(38, 51))] and moves[0][0] is moves[1][0]
+    seq_two = linearize(two, cfg_two, layout_two)
+    st = TransitionState(cfg_two, layout_two)
+    for a, e in zip(seq_two.actions, seq_two.ext):
+        st.apply(a, chooser=lambda node, e=e: e if e in (0, 1) else DEP_AFTER)
+    first_built = [l.inst for l in internal_leaves_head_first(two)]
+    assert [first_built[i] for o in st.orders for i in o] == rebuilt_order(derived) == list(range(52))
+    ok("im_movement: extraposition (3-word term) and long-distance wh (IM(4)) become planar with one IM each; the "
+       "contracted vertex carries no order bit; replay rebuilds the derived tree; residue's rebuilt order agrees; two "
+       "moves at one site (the first taking a word out of the second's term) rebuild a 52-word statement exactly")
 
     # fragments: build, cover, linearize with FRAG/CTX, replay, save/load
     inv = FragmentInventory.build(trees, max_depth=2, min_count=3, max_closed=32, max_contexts=32, max_internal=8)
@@ -468,6 +572,17 @@ def test_actions():
     assert inv_sk.closed_bits == inv.closed_bits and inv_sk.context_bits == inv.context_bits
     ok(f"ordered fragments: {len(inv.closed)} closed + {len(inv.contexts)} contexts; FRAG used {used_frag}×, CTX {used_ctx}×, "
        f"{frag_nodes} nodes placed by stored bits; content replay exact; order exact on 200/200; save/load")
+    # a statement that moves takes no fragment covers; the planar statements around it keep theirs
+    t0_, t1_ = [t for t in trees[:50] if linearize(t, cfg, layout, lexicon=lex, fragments=inv).n_fragment_nodes > 0][:2]
+    story_mv = [t0_, ex, t1_, wh]
+    seq_mv = linearize(story_mv, cfg_mv, layout_mv, lexicon=lex, fragments=inv)
+    plain_mv = [linearize(t, cfg_mv, layout_mv, lexicon=lex, fragments=inv) for t in (t0_, t1_)]
+    assert seq_mv.n_moves == 2 and seq_mv.n_statements_exact == 4
+    assert sum(p.n_fragment_nodes for p in plain_mv) == seq_mv.n_fragment_nodes > 0
+    st = replay(seq_mv.actions, cfg_mv, layout_mv, fragments=inv, lexicon=lex)
+    assert [s[0].dhash for s in st.statements] + [st.stack[0].dhash] == \
+        [t0_.dhash, plan_movement(ex, 8)[0].dhash, t1_.dhash, plan_movement(wh, 8)[0].dhash]
+    ok("im_movement in a story with fragments: moving statements derive leaf by leaf, the others keep their fragment covers")
 
     # Internal Merge through the transition system
     root = trees[0]
@@ -475,7 +590,7 @@ def test_actions():
     st = replay(seq.actions[:-1], cfg, layout, lexicon=lex)       # everything but END
     assert st.depth == 1 and st.is_valid(layout.im(1)) and st.acc_top == n_movable(root)
     before = (st.depth, n_accessible(st.top))
-    path2, moved = movable_terms(st.top)[1]
+    path2, moved = recent_movable_terms(st.top)[1]                # IM(k) indexes by derivation recency
     expect_head = quotient_deletion(st.top, path2)
     st.apply(layout.im(2), chooser=lambda node: DEP_BEFORE)
     assert (st.depth, n_accessible(st.top)) == before
@@ -565,6 +680,7 @@ def model_cfg(acfg: ActionSpaceConfig, use_phi=True) -> EXARCHConfig:
         max_internal_merge_index=acfg.max_internal_merge_index, max_stack_depth=acfg.max_stack_depth,
         max_spell_bytes=acfg.max_spell_bytes, allow_internal_merge=acfg.allow_internal_merge,
         require_single_tree=acfg.require_single_tree, max_nodes_per_action=acfg.max_nodes_per_action,
+        factorized_leaf=acfg.factorized_leaf, im_movement=acfg.im_movement,
         n_layer=2, n_head=2, n_embd=64, block_size=160, dropout=0.0, bias=False, n_cond_tags=0,
         use_phi=use_phi, phi_dim=64, phi_combiner="renyi2", phi_beta=1.0, phi_margin=0.1, phi_margin_weight=0.1,
     )
@@ -597,6 +713,50 @@ def test_model(sents, lex, trees, inv, acfg, layout, train: bool):
     perm = shuffled.lexical.lemma_perm
     assert sorted(perm.tolist()) == list(range(perm.numel())) and not torch.equal(perm, torch.arange(perm.numel()))
     ok("use_phi without a plan raises; phi_shuffle_seed installs a non-identity lemma → function permutation")
+
+    # factorized leaves (R5): the bundle head scores exactly the lemma-completing targets; sampling carries bundles
+    acfg_fl = ActionSpaceConfig(**{**acfg.__dict__, "factorized_leaf": True})
+    layout_fl = ActionLayout(acfg_fl)
+    torch.manual_seed(0)
+    model_fl = EXARCH(model_cfg(acfg_fl, use_phi=True))
+    seqs_fl = [linearize(r, acfg_fl, layout_fl, lexicon=lex, fragments=inv) for r in trees[:32]]
+    bfl = collate(seqs_fl, acfg_fl, layout_fl, build_phi=True)
+    out = model_fl(bfl["x"], bfl["state_ids"], bfl["y"], bfl["ext_targets"], phi_plan=bfl["phi_plan"], phi_top=bfl["phi_top"],
+                   feats_in=bfl["feats_in"], feats_y=bfl["feats_y"])
+    n_lv = sum(sum(f >= 0 for f in s.feats) for s in seqs_fl)
+    assert torch.isfinite(out["loss"]) and int(out["n_feats_targets"]) == n_lv > 0 and float(out["nats_feats"]) > 0
+    out["loss"].backward()
+    assert all(torch.isfinite(p.grad).all() for p in model_fl.parameters() if p.grad is not None)
+    assert model_fl.feats_fc.weight.grad.abs().sum() > 0
+    for kw in ({}, {"feats_in": bfl["feats_in"]}):
+        try:
+            model_fl(bfl["x"], bfl["state_ids"], bfl["y"], bfl["ext_targets"], phi_plan=bfl["phi_plan"], phi_top=bfl["phi_top"], **kw)
+            raise AssertionError("factorized_leaf=true without feats_in / feats_y must raise")
+        except ValueError:
+            pass
+    for seed in range(3):
+        g = model_fl.generate(fragments=inv, lexicon=lex, max_steps=200, temperature=1.0, seed=seed)
+        kinds = [layout_fl.kind(a)[0] for a in g.actions]
+        assert "FEATS" not in kinds and len(g.feats) == len(g.actions)
+        assert all((f >= 0) == (k in ("LEMMA", "BYTE_END", "COPY")) for f, k in zip(g.feats, kinds))
+        st = replay(g.actions, acfg_fl, layout_fl, fragments=inv, lexicon=lex, feats=g.feats)
+        assert [c.dhash for c in st.stack] == [c.dhash for c in g.workspace] and st.done == g.ended
+    # im_movement: IM targets pass the model's masks and are coded, with factorized leaves on too (the R5 + R3 build)
+    for fl_on in (False, True):
+        acfg_mv = ActionSpaceConfig(**{**acfg.__dict__, "im_movement": True, "factorized_leaf": fl_on})
+        layout_mv = ActionLayout(acfg_mv)
+        model_mv = EXARCH(model_cfg(acfg_mv, use_phi=True))
+        seqs_mv = [linearize(t, acfg_mv, layout_mv, lexicon=lex, fragments=inv) for t in crossing_examples() + tuple(trees[:6])]
+        bmv = collate(seqs_mv, acfg_mv, layout_mv, build_phi=True)
+        out = model_mv(bmv["x"], bmv["state_ids"], bmv["y"], bmv["ext_targets"], phi_plan=bmv["phi_plan"], phi_top=bmv["phi_top"],
+                       feats_in=bmv["feats_in"], feats_y=bmv["feats_y"])
+        n_im = int(((bmv["y"] >= layout_mv.IM_BASE) & (bmv["y"] < layout_mv.LEMMA_BASE)).sum())
+        assert torch.isfinite(out["loss"]) and n_im == 2
+        out["loss"].backward()
+    ok("im_movement: IM targets pass the model's masks and are coded (alone and with factorized leaves)")
+    ok(f"factorized leaves: {model_fl.num_params()/1e6:.2f}M params (+{model_fl.num_params() - model.num_params():,} for the "
+       f"bundle head); forward/backward finite with {n_lv} bundles scored; missing feats_in / feats_y raises; "
+       f"sampled derivations carry a bundle on every lemma-completing action and replay exactly")
 
     # config JSON round trip + the shipped config and recipe load
     with tempfile.TemporaryDirectory() as td:
@@ -698,6 +858,27 @@ def test_model(sents, lex, trees, inv, acfg, layout, train: bool):
             print(f"      sample {seed}: {' '.join(words)}    {bracket(g.workspace[0], lex.lemma_string)}    ended={g.ended}")
     assert n_end >= 2, "the trained toy model should reach END"
     ok(f"trained sampler: {n_end}/3 seeds end with a single tree")
+
+    # factorized leaves train too: action + bundle loss falls the same way
+    torch.manual_seed(1)
+    model_fl = EXARCH(model_cfg(acfg_fl, use_phi=True))
+    opt = torch.optim.AdamW(model_fl.parameters(), lr=3e-3, weight_decay=0.0)
+    fl_seqs = [linearize(r, acfg_fl, layout_fl, lexicon=lex, fragments=inv) for r in trees]
+    first = last = None
+    for step in range(steps):
+        batch = collate(rng.sample(fl_seqs, 16), acfg_fl, layout_fl, build_phi=True)
+        out = model_fl(batch["x"], batch["state_ids"], batch["y"], batch["ext_targets"], phi_plan=batch["phi_plan"],
+                       phi_top=batch["phi_top"], feats_in=batch["feats_in"], feats_y=batch["feats_y"])
+        opt.zero_grad(set_to_none=True)
+        out["loss"].backward()
+        torch.nn.utils.clip_grad_norm_(model_fl.parameters(), 1.0)
+        opt.step()
+        last = float(out["loss_action"].detach())
+        first = last if first is None else first
+    assert last < 0.5 * first, (first, last)
+    n_end = sum(int(model_fl.generate(fragments=inv, lexicon=lex, max_steps=200, temperature=0.8, seed=s).ended) for s in range(3))
+    assert n_end >= 2, "the trained factorized toy model should reach END"
+    ok(f"factorized toy training: action + bundle loss {first:.3f} → {last:.3f} in {steps} steps; {n_end}/3 samples end")
 
 
 def main():

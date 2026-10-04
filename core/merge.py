@@ -53,7 +53,7 @@ layer uses it to recover surface positions.
 
 from __future__ import annotations
 
-from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, FrozenSet, Iterable, List, Optional, Sequence, Tuple
 
 try:  # 128-bit content hashing
     import xxhash
@@ -306,6 +306,26 @@ def movable_terms(so: SO) -> List[Tuple[Path, SO]]:
 def n_movable(so: SO) -> int:
     """#movable terms = #Acc(T) − 2 for an internal node, 0 for a leaf."""
     return 0 if so.is_leaf else n_accessible(so) - 2
+
+
+def recent_movable_terms(so: SO) -> List[Tuple[Path, SO]]:
+    """The movable terms in the order the transition system's IM(k) indexes them: most recently
+    built first under head-first construction (head subtree, dependent subtree, then the vertex).
+    Same set as `movable_terms`; the canonical pre-order there follows content hashes, which a model
+    reading the derivation cannot see, while recency is a function of the derivation itself."""
+    out: List[Tuple[Path, SO]] = []
+    stack: List[Tuple[SO, Path, bool]] = [(so, (), False)]
+    while stack:
+        s, path, expanded = stack.pop()
+        if s.is_leaf or expanded:
+            if len(path) >= 2:
+                out.append((path, s))
+            continue
+        stack.append((s, path, True))
+        stack.append((s.dep, path + (1 - s.head_idx,), False))
+        stack.append((s.head, path + (s.head_idx,), False))
+    out.reverse()
+    return out
 
 
 def internal_postorder(so: SO) -> List[Node]:
@@ -709,6 +729,84 @@ def planar_bits(node: SO, spans: Optional[Dict[int, Tuple[int, int]]] = None,
 
     rec(node)
     return tuple(out)
+
+
+def count_nonplanar(so: SO) -> int:
+    """Internal vertices of an occurrence-indexed tree whose surface order interleaves (bit −1)."""
+    if so.is_leaf:
+        return 0
+    spans = leaf_spans(so)
+    return sum(order_bit(n, spans) < 0 for n in internal_postorder(so))
+
+
+def plan_movement(root: SO, max_index: int, max_moves: int = 4) -> Tuple[SO, List[Tuple[SO, FrozenSet[int]]]]:
+    """Internal Merge for crossing dependents: a statement whose surface order no planar embedding
+    gives is derived with each displaced term built in its base position and then moved by IM to the
+    edge of a constituent that contains it.
+
+    Bottom-up in derivation order (head-first post-order), at every vertex whose yield is contiguous
+    (a landing site must be, for the statement to become planar) and that still contains crossing
+    vertices, take the IM(k), k ≤ `max_index` in `recent_movable_terms` order, that leaves the fewest
+    crossing vertices, as long as that number falls; at most `max_moves` per statement. Returns the
+    derived tree and the moves in firing order: (vertex of `root` right after whose construction IM
+    fires, occurrence ids of the moved term). A planar statement returns (root, []); crossings no
+    move removes stay residue."""
+    if count_nonplanar(root) == 0:
+        return root, []
+    spans = leaf_spans(root)
+    moves: List[Tuple[SO, FrozenSet[int]]] = []
+
+    def rec(node: SO) -> Tuple[SO, int]:
+        if node.is_leaf:
+            return node, 0
+        h, bh = rec(node.head)
+        d, bd = rec(node.dep)
+        cur = node if (h is node.head and d is node.dep) else Node(h, d)
+        bad = bh + bd + int(order_bit(cur) < 0)
+        lo, hi = spans[id(node)]
+        if hi - lo + 1 != node.n_leaves:
+            return cur, bad
+        while bad and len(moves) < max_moves:
+            best = None
+            for path, tv in recent_movable_terms(cur)[:max_index]:
+                cand = Node(quotient_deletion(cur, path), tv)
+                c = count_nonplanar(cand)
+                if c < bad and (best is None or c < best[0]):
+                    best = (c, cand, tv)
+            if best is None:
+                break
+            bad, cur, tv = best
+            moves.append((node, frozenset(l.inst for l in leaves(tv))))
+        return cur, bad
+
+    derived, _ = rec(root)
+    return derived, moves
+
+
+def order_bit_excluding(node: Node, excluded: Sequence[FrozenSet[int]]) -> Optional[int]:
+    """The order bit of a vertex built while terms inside it still wait to move (`excluded`: their
+    occurrence ids, in firing order): the leaves of every pending moved term strictly inside `node`
+    are left out (they will not be here in the surface order). Containment is judged after the
+    earlier moves, so a vertex that becomes a later move's whole term once an earlier move took a
+    word out of it keeps its bit. None when one side is entirely such leaves: that vertex is
+    contracted when the term moves, so its bit decides nothing."""
+    own = {l.inst for l in leaves(node)}
+    ex = set()
+    for v in excluded:
+        if v < own:
+            ex |= v
+            own -= v
+    if not ex:
+        return order_bit(node)
+    h = [l.inst for l in leaves(node.head) if l.inst not in ex]
+    d = [l.inst for l in leaves(node.dep) if l.inst not in ex]
+    if not h or not d:
+        return None
+    if max(d) < min(h):
+        return DEP_BEFORE
+    if min(d) > max(h):
+        return DEP_AFTER
+    return -1
 
 
 def planar_key(dhash: int, bits: Sequence[int]) -> int:

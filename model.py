@@ -23,7 +23,9 @@ Per statement, given discourse state D (Phase 4; here a conditioning tag slot):
 
 * derivation       one causal transformer (nanoGPT layout) over the action sequence of
                    `core/actions.py`, with valid-action masks applied to the logits so every
-                   sample is a well-formed tree (or forest); masks are tensor gathers.
+                   sample is a well-formed tree (or forest); masks are tensor gathers. With
+                   `factorized_leaf` the lemma-completing action also predicts the feature
+                   bundle (a small head over the FEATS embedding rows), so no FEATS step follows.
 * externalization  a planar embedding (MCB §1.12–1.13): one order bit per vertex created by
                    REDUCE / IM, predicted by a 2-way head on the same hidden states; ordered
                    fragments carry their own bits.
@@ -82,6 +84,12 @@ class EXARCHConfig:
     # lemma spelled earlier in the same sequence; 0 / 0 = byte spelling only
     n_spell_pieces: int = 0
     max_copy: int = 0
+    # factorized leaf: the action completing a lemma (LEMMA / BYTE_END / COPY) also predicts the feature
+    # bundle from a head conditioned on that action, so no FEATS step follows (~⅓ fewer positions)
+    factorized_leaf: bool = False
+    # Internal Merge for crossing dependents: built in base position, moved by IM(k ≤ max_internal_merge_index)
+    # to the edge of a constituent (core.merge.plan_movement); off = their word order is residue
+    im_movement: bool = False
     ext_loss_weight: float = 1.0
     # fragment inventory (capped DOP extraction, README §3.B)
     fragment_max_depth: int = 3
@@ -113,8 +121,15 @@ class EXARCHConfig:
             max_internal_merge_index=self.max_internal_merge_index, max_stack_depth=self.max_stack_depth,
             max_spell_bytes=self.max_spell_bytes, allow_internal_merge=self.allow_internal_merge,
             require_single_tree=self.require_single_tree, max_nodes_per_action=self.max_nodes_per_action,
-            n_spell_pieces=self.n_spell_pieces, max_copy=self.max_copy,
+            n_spell_pieces=self.n_spell_pieces, max_copy=self.max_copy, factorized_leaf=self.factorized_leaf,
+            im_movement=self.im_movement,
         )
+
+    @property
+    def movement_index(self) -> int:
+        """What the residue coder needs to rebuild E's word order: the IM index bound when crossing
+        dependents are derived by IM, else 0."""
+        return self.max_internal_merge_index if self.im_movement else 0
 
     @classmethod
     def from_json(cls, path: Union[str, Path], overrides: Optional[Dict] = None) -> "EXARCHConfig":
@@ -144,6 +159,7 @@ class GenerationResult:
     ended: bool
     statements: List[List[SO]]                            # statements closed by NEXT, in order
     statement_yields: List[List[List[Tuple[int, int, Optional[bytes]]]]]
+    feats: List[int]                                      # bundle carried by each action (factorized leaves; −1 none)
 
 
 class EXARCH(nn.Module):
@@ -162,6 +178,13 @@ class EXARCH(nn.Module):
         self.lm_head = nn.Linear(C, V, bias=False)
         self.lm_head.weight = self.wte.weight  # tied action embedding / action head
         self.ext_head = nn.Linear(C, 2, bias=True)  # order bit: dependent before / after the head's block
+        if cfg.factorized_leaf:
+            # feature bundle given the hidden state and the lemma-completing action: one residual GELU layer
+            # (width C, 2C² weights) for lemma × context interactions, read out against the FEATS embedding rows
+            self.feats_ln_in = LayerNorm(C, cfg.bias)
+            self.feats_fc = nn.Linear(C, C, bias=cfg.bias)
+            self.feats_proj = nn.Linear(C, C, bias=cfg.bias)
+            self.feats_ln = LayerNorm(C, cfg.bias)
         if cfg.use_phi:
             self.lexical = LexicalWavelets(cfg.n_lemma_actions + 1, cfg.n_feats_actions, cfg.phi_dim, cfg.phi_init_std)
             self.combiner = MergeCombiner(cfg.phi_combiner, cfg.phi_dim, cfg.phi_beta, cfg.phi_learn_beta)
@@ -199,14 +222,33 @@ class EXARCH(nn.Module):
         """[..., V] bool from [...] state ids: two gathers and one AND, no Python per step."""
         return self.class_valid[state_ids][..., self.class_of_action] & self.action_enabled
 
+    def completes_lemma(self, actions: torch.Tensor) -> torch.Tensor:
+        """Bool mask of the actions that complete a lemma (LEMMA, BYTE_END, COPY)."""
+        L = self.layout
+        return (((actions >= L.LEMMA_BASE) & (actions < L.FEATS_BASE)) | (actions == L.BYTE_END)
+                | ((actions >= L.COPY_BASE) & (actions < L.vocab_size)))
+
+    def feats_logits(self, h: torch.Tensor, actions: torch.Tensor) -> torch.Tensor:
+        """[N, n_feats] logits of the feature bundle carried by `actions` [N] (factorized leaves), from
+        the hidden states [N, C] that predicted them."""
+        L = self.layout
+        z = h + self.wte(actions)
+        z = z + self.feats_proj(F.gelu(self.feats_fc(self.feats_ln_in(z))))
+        return self.feats_ln(z) @ self.wte.weight[L.FEATS_BASE:L.FEATS_BASE + self.cfg.n_feats_actions].T
+
     # ---- forward --------------------------------------------------------------------
 
-    def _hidden(self, x: torch.Tensor, cond: Optional[torch.Tensor], phi_feats: Optional[torch.Tensor]) -> torch.Tensor:
+    def _hidden(self, x: torch.Tensor, cond: Optional[torch.Tensor], phi_feats: Optional[torch.Tensor],
+                feats_in: Optional[torch.Tensor] = None) -> torch.Tensor:
         B, T = x.shape
         if T > self.cfg.block_size:
             raise ValueError(f"sequence length {T} exceeds block_size {self.cfg.block_size}")
         pos = torch.arange(T, device=x.device)
         h = self.wte(x) + self.wpe(pos)[None]
+        if feats_in is not None:
+            # factorized leaves: an input action that completed a lemma also carries its bundle's embedding
+            has = feats_in >= 0
+            h = h + self.wte(self.layout.FEATS_BASE + feats_in.clamp(min=0)) * has.unsqueeze(-1).to(h.dtype)
         if cond is not None and self.cond_emb is not None:
             h = h + self.cond_emb(cond)[:, None, :]
         if phi_feats is not None:
@@ -224,16 +266,20 @@ class EXARCH(nn.Module):
 
     def forward(self, x: torch.Tensor, state_ids: torch.Tensor, y: Optional[torch.Tensor] = None,
                 ext_targets: Optional[torch.Tensor] = None, cond: Optional[torch.Tensor] = None,
-                phi_plan: Optional[CompositionPlan] = None, phi_top: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
+                phi_plan: Optional[CompositionPlan] = None, phi_top: Optional[torch.Tensor] = None,
+                feats_in: Optional[torch.Tensor] = None, feats_y: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
         cfg = self.cfg
         if cfg.use_phi and y is not None and (phi_plan is None or phi_top is None):
             raise ValueError("use_phi=true needs phi_plan and phi_top in every training/eval batch; without them φ "
                              "would silently be inactive (collate_arrays builds both from a ConstituentTable)")
+        if cfg.factorized_leaf and (feats_in is None or (y is not None and feats_y is None)):
+            raise ValueError("factorized_leaf=true needs feats_in (and feats_y with targets) in every batch; the "
+                             "feature bundles live there, not in the action sequence")
         phi_table = self._phi_table(phi_plan)
         phi_feats = None
         if phi_table is not None and phi_top is not None:
             phi_feats = phi_table[phi_top.clamp(min=0)] * (phi_top >= 0).unsqueeze(-1).to(phi_table.dtype)
-        h = self._hidden(x, cond, phi_feats)
+        h = self._hidden(x, cond, phi_feats, feats_in if cfg.factorized_leaf else None)
         logits = self.lm_head(h)
         mask = self.valid_mask(state_ids)
         logits = logits.masked_fill(~mask, float("-inf"))
@@ -249,7 +295,18 @@ class EXARCH(nn.Module):
                 raise ValueError("a target action is invalid under its state mask (linearizer/model config mismatch)")
         nats_action = F.cross_entropy(logits.view(-1, logits.size(-1)).float(), y.view(-1), ignore_index=-100, reduction="sum")
         n_action = has_t.sum()
-        loss_action = nats_action / n_action.clamp(min=1)
+        # feature bundles (factorized leaves): one more choice at each lemma-completing target, weighted
+        # like the FEATS positions it replaces (the mean runs over actions + bundles)
+        nats_feats, n_feats = zero, torch.zeros((), dtype=torch.long, device=x.device)
+        if cfg.factorized_leaf:
+            sel_f = feats_y >= 0
+            if not bool((sel_f == (self.completes_lemma(y) & has_t)).all()):
+                raise ValueError("feature bundles must sit exactly on the lemma-completing targets")
+            if sel_f.any():
+                fl = self.feats_logits(h[sel_f], y[sel_f]).float()
+                nats_feats = F.cross_entropy(fl, feats_y[sel_f], reduction="sum")
+                n_feats = sel_f.sum()
+        loss_action = (nats_action + nats_feats) / (n_action + n_feats).clamp(min=1)
         # externalization code length: one order bit per vertex created by REDUCE / IM
         nats_ext, n_ext, loss_ext = zero, torch.zeros((), dtype=torch.long, device=x.device), zero
         if ext_targets is not None:
@@ -271,8 +328,9 @@ class EXARCH(nn.Module):
                 phi_int = interior_fraction(phi_table[a_rows], phi_table[b_rows], self.combiner.beta).detach()
         loss = loss_action + cfg.ext_loss_weight * loss_ext + (cfg.phi_margin_weight * loss_phi if cfg.use_phi else 0.0)
         out.update(loss=loss, loss_action=loss_action, loss_ext=loss_ext, loss_phi=loss_phi,
-                   nats_action=nats_action.detach(), nats_ext=nats_ext.detach(),
-                   n_action_targets=n_action, n_ext_targets=n_ext, phi_sep=phi_sep, phi_interior=phi_int)
+                   nats_action=nats_action.detach(), nats_ext=nats_ext.detach(), nats_feats=nats_feats.detach(),
+                   n_action_targets=n_action, n_ext_targets=n_ext, n_feats_targets=n_feats,
+                   phi_sep=phi_sep, phi_interior=phi_int)
         return out
 
     # ---- sampling -------------------------------------------------------------------
@@ -287,7 +345,8 @@ class EXARCH(nn.Module):
         logit of any structural action whose resulting content hash is in `known_hashes`
         (README operating mode "Generation"). Order bits are sampled at `ext_temperature`
         (default: `temperature`; 0 = most likely side), independently of the structure.
-        `pieces` is the run's PieceTable when spelling uses BPE pieces (n_spell_pieces > 0)."""
+        `pieces` is the run's PieceTable when spelling uses BPE pieces (n_spell_pieces > 0). With
+        factorized leaves the bundle of a lemma-completing action is sampled right after it, at `temperature`."""
         was_training = self.training
         self.eval()
         cfg, layout = self.cfg, self.layout
@@ -298,6 +357,7 @@ class EXARCH(nn.Module):
         state = TransitionState(self.acfg, layout, fragments=fragments, lexicon=lexicon, class_valid=self.class_valid.cpu(),
                                 pieces=pieces)
         tokens: List[int] = [layout.BOS]
+        feats_hist: List[int] = [-1]                 # bundle carried by each token (factorized leaves)
         phis: List[Optional[torch.Tensor]] = [None]
         cache: Dict[int, torch.Tensor] = {}
         cond_t = torch.tensor([cond], device=device) if (cond is not None and self.cond_emb is not None) else None
@@ -310,7 +370,8 @@ class EXARCH(nn.Module):
             if cfg.use_phi:
                 window = phis[-cfg.block_size:]
                 feats = torch.stack([p if p is not None else torch.zeros(cfg.phi_dim, device=device) for p in window])[None]
-            return self._hidden(x, cond_t, feats)[0, -1]
+            f_in = torch.tensor([feats_hist[-cfg.block_size:]], device=device) if cfg.factorized_leaf else None
+            return self._hidden(x, cond_t, feats, f_in)[0, -1]
 
         h = last_hidden()
 
@@ -342,8 +403,13 @@ class EXARCH(nn.Module):
                 kth = torch.topk(logits, min(top_k, logits.numel())).values[-1]
                 logits = logits.masked_fill(logits < kth, float("-inf"))
             a = int(torch.multinomial(F.softmax(logits, dim=-1).cpu(), 1, generator=gen))
+            f: Optional[int] = None
+            if cfg.factorized_leaf and bool(self.completes_lemma(torch.tensor(a))):
+                fl = self.feats_logits(h[None], torch.tensor([a], device=device))[0].float() / temp
+                f = int(torch.multinomial(F.softmax(fl, dim=-1).cpu(), 1, generator=gen))
             tokens.append(a)
-            state.apply(a, chooser=chooser, after_structure=after_structure)
+            feats_hist.append(-1 if f is None else f)
+            state.apply(a, chooser=chooser, after_structure=after_structure, feats=f)
             if state.done:
                 break
         if was_training:
@@ -352,7 +418,8 @@ class EXARCH(nn.Module):
             actions=tokens[1:], workspace=list(state.stack),
             yields=[[state.tokens[i] for i in o] for o in state.orders], ended=state.done,
             statements=[list(s) for s in state.statements],
-            statement_yields=[[[state.tokens[i] for i in o] for o in orders] for orders in state.statement_orders])
+            statement_yields=[[[state.tokens[i] for i in o] for o in orders] for orders in state.statement_orders],
+            feats=feats_hist[1:])
 
 
 def bits_per_char(nats_total: float, n_chars: int) -> float:

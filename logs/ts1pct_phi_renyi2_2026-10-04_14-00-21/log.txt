@@ -82,3 +82,83 @@ step  2350/5859 | loss 1.1735 action 1.1284 ext 0.0417 φ margin 0.0331 sep 0.06
 step  2400/5859 | loss 1.2422 action 1.1844 ext 0.0543 φ margin 0.0345 sep 0.0656 | lr 4.57e-04 | 2,736s | eta 3,940s | peak 2.38G
 step  2450/5859 | loss 1.1388 action 1.1032 ext 0.0322 φ margin 0.0344 sep 0.0656 | lr 4.50e-04 | 2,799s | eta 3,892s | peak 2.38G
 step  2500/5859 | loss 1.2082 action 1.1523 ext 0.0526 φ margin 0.0331 sep 0.0669 | lr 4.43e-04 | 2,902s | eta 3,896s | peak 2.38G
+eval step 2500 | valid nats/action 1.0988 nats/ext 0.0318 | E bits/char 1.1060 + residue 0.0532 = COMPLETE 1.1593 bits/char (1.1578 bits/byte)
+step  2550/5859 | loss 1.0695 action 1.0353 ext 0.0307 φ margin 0.0349 sep 0.0652 | lr 4.35e-04 | 3,086s | eta 4,001s | peak 2.38G
+step  2600/5859 | loss 1.0078 action 0.9882 ext 0.0163 φ margin 0.0331 sep 0.0669 | lr 4.28e-04 | 3,159s | eta 3,957s | peak 2.38G
+step  2650/5859 | loss 1.0708 action 1.0363 ext 0.0313 φ margin 0.0321 sep 0.0679 | lr 4.20e-04 | 3,229s | eta 3,908s | peak 2.38G
+step  2700/5859 | loss 1.1501 action 1.1102 ext 0.0365 φ margin 0.0342 sep 0.0658 | lr 4.13e-04 | 3,309s | eta 3,869s | peak 2.38G
+step  2750/5859 | loss 1.1295 action 1.0961 ext 0.0301 φ margin 0.0330 sep 0.0670 | lr 4.05e-04 | 3,386s | eta 3,826s | peak 2.38G
+step  2800/5859 | loss 1.1206 action 1.0681 ext 0.0493 φ margin 0.0319 sep 0.0681 | lr 3.97e-04 | 3,465s | eta 3,783s | peak 2.38G
+step  2850/5859 | loss 1.1586 action 1.1294 ext 0.0259 φ margin 0.0339 sep 0.0661 | lr 3.89e-04 | 3,541s | eta 3,736s | peak 2.38G
+step  2900/5859 | loss 1.0047 action 0.9841 ext 0.0173 φ margin 0.0328 sep 0.0672 | lr 3.81e-04 | 3,610s | eta 3,681s | peak 2.38G
+step  2950/5859 | loss 1.0142 action 0.9926 ext 0.0182 φ margin 0.0335 sep 0.0665 | lr 3.74e-04 | 3,678s | eta 3,625s | peak 2.38G
+step  3000/5859 | loss 1.0438 action 1.0081 ext 0.0327 φ margin 0.0304 sep 0.0697 | lr 3.66e-04 | 3,749s | eta 3,570s | peak 2.38G
+eval step 3000 | valid nats/action 1.0656 nats/ext 0.0293 | E bits/char 1.0721 + residue 0.0532 = COMPLETE 1.1254 bits/char (1.1240 bits/byte)
+step  3050/5859 | loss 1.1096 action 1.0838 ext 0.0224 φ margin 0.0339 sep 0.0661 | lr 3.58e-04 | 3,835s | eta 3,530s | peak 2.38G
+step  3100/5859 | loss 1.0825 action 1.0510 ext 0.0282 φ margin 0.0333 sep 0.0667 | lr 3.50e-04 | 3,881s | eta 3,452s | peak 2.38G
+step  3150/5859 | loss 1.0833 action 1.0465 ext 0.0335 φ margin 0.0336 sep 0.0664 | lr 3.42e-04 | 3,927s | eta 3,375s | peak 2.38G
+step  3200/5859 | loss 1.0956 action 1.0515 ext 0.0408 φ margin 0.0332 sep 0.0669 | lr 3.34e-04 | 3,973s | eta 3,299s | peak 2.38G
+step  3250/5859 | loss 1.0416 action 1.0095 ext 0.0288 φ margin 0.0329 sep 0.0671 | lr 3.25e-04 | 4,006s | eta 3,213s | peak 2.38G
+step  3300/5859 | loss 1.0211 action 0.9869 ext 0.0308 φ margin 0.0337 sep 0.0664 | lr 3.17e-04 | 4,034s | eta 3,126s | peak 2.38G
+step  3350/5859 | loss 1.0119 action 0.9704 ext 0.0383 φ margin 0.0330 sep 0.0671 | lr 3.09e-04 | 4,063s | eta 3,041s | peak 2.38G
+step  3400/5859 | loss 1.0910 action 1.0458 ext 0.0419 φ margin 0.0319 sep 0.0682 | lr 3.01e-04 | 4,090s | eta 2,956s | peak 2.38G
+step  3450/5859 | loss 1.0272 action 1.0025 ext 0.0215 φ margin 0.0325 sep 0.0676 | lr 2.93e-04 | 4,116s | eta 2,872s | peak 2.38G
+step  3500/5859 | loss 1.0601 action 1.0241 ext 0.0328 φ margin 0.0329 sep 0.0672 | lr 2.85e-04 | 4,147s | eta 2,793s | peak 2.38G
+eval step 3500 | valid nats/action 1.0294 nats/ext 0.0245 | E bits/char 1.0345 + residue 0.0532 = COMPLETE 1.0878 bits/char (1.0864 bits/byte)
+step  3550/5859 | loss 1.0253 action 0.9932 ext 0.0289 φ margin 0.0318 sep 0.0683 | lr 2.78e-04 | 4,174s | eta 2,713s | peak 2.38G
+step  3600/5859 | loss 0.9932 action 0.9671 ext 0.0229 φ margin 0.0327 sep 0.0674 | lr 2.70e-04 | 4,184s | eta 2,623s | peak 2.38G
+step  3650/5859 | loss 1.0714 action 1.0414 ext 0.0269 φ margin 0.0318 sep 0.0683 | lr 2.62e-04 | 4,194s | eta 2,536s | peak 2.38G
+step  3700/5859 | loss 1.0318 action 0.9921 ext 0.0364 φ margin 0.0333 sep 0.0667 | lr 2.54e-04 | 4,204s | eta 2,451s | peak 2.38G
+step  3750/5859 | loss 1.0130 action 0.9887 ext 0.0212 φ margin 0.0315 sep 0.0686 | lr 2.46e-04 | 4,213s | eta 2,368s | peak 2.38G
+step  3800/5859 | loss 1.0645 action 1.0217 ext 0.0396 φ margin 0.0316 sep 0.0684 | lr 2.39e-04 | 4,223s | eta 2,287s | peak 2.38G
+step  3850/5859 | loss 1.0212 action 0.9815 ext 0.0365 φ margin 0.0312 sep 0.0689 | lr 2.31e-04 | 4,238s | eta 2,210s | peak 2.38G
+step  3900/5859 | loss 1.0376 action 1.0088 ext 0.0255 φ margin 0.0326 sep 0.0674 | lr 2.24e-04 | 4,249s | eta 2,133s | peak 2.38G
+step  3950/5859 | loss 0.9970 action 0.9790 ext 0.0147 φ margin 0.0325 sep 0.0675 | lr 2.17e-04 | 4,260s | eta 2,057s | peak 2.38G
+step  4000/5859 | loss 1.0093 action 0.9891 ext 0.0170 φ margin 0.0319 sep 0.0682 | lr 2.09e-04 | 4,270s | eta 1,983s | peak 2.38G
+eval step 4000 | valid nats/action 1.0050 nats/ext 0.0230 | E bits/char 1.0098 + residue 0.0532 = COMPLETE 1.0630 bits/char (1.0617 bits/byte)
+step  4050/5859 | loss 0.9386 action 0.9113 ext 0.0240 φ margin 0.0325 sep 0.0676 | lr 2.02e-04 | 4,294s | eta 1,917s | peak 2.38G
+step  4100/5859 | loss 0.9783 action 0.9483 ext 0.0269 φ margin 0.0317 sep 0.0684 | lr 1.95e-04 | 4,304s | eta 1,845s | peak 2.38G
+step  4150/5859 | loss 1.0983 action 1.0677 ext 0.0273 φ margin 0.0327 sep 0.0674 | lr 1.88e-04 | 4,316s | eta 1,776s | peak 2.38G
+step  4200/5859 | loss 0.9952 action 0.9578 ext 0.0341 φ margin 0.0331 sep 0.0670 | lr 1.81e-04 | 4,326s | eta 1,707s | peak 2.38G
+step  4250/5859 | loss 1.0393 action 1.0214 ext 0.0148 φ margin 0.0311 sep 0.0689 | lr 1.75e-04 | 4,336s | eta 1,640s | peak 2.38G
+step  4300/5859 | loss 0.9891 action 0.9636 ext 0.0222 φ margin 0.0326 sep 0.0675 | lr 1.68e-04 | 4,346s | eta 1,574s | peak 2.38G
+step  4350/5859 | loss 0.9921 action 0.9682 ext 0.0207 φ margin 0.0329 sep 0.0672 | lr 1.62e-04 | 4,356s | eta 1,510s | peak 2.38G
+step  4400/5859 | loss 0.9442 action 0.9184 ext 0.0226 φ margin 0.0318 sep 0.0682 | lr 1.56e-04 | 4,367s | eta 1,447s | peak 2.38G
+step  4450/5859 | loss 1.0858 action 1.0629 ext 0.0197 φ margin 0.0321 sep 0.0679 | lr 1.50e-04 | 4,377s | eta 1,385s | peak 2.38G
+step  4500/5859 | loss 1.0052 action 0.9810 ext 0.0210 φ margin 0.0325 sep 0.0676 | lr 1.44e-04 | 4,386s | eta 1,323s | peak 2.38G
+eval step 4500 | valid nats/action 0.9820 nats/ext 0.0212 | E bits/char 0.9863 + residue 0.0532 = COMPLETE 1.0395 bits/char (1.0382 bits/byte)
+step  4550/5859 | loss 0.9742 action 0.9399 ext 0.0311 φ margin 0.0323 sep 0.0678 | lr 1.38e-04 | 4,408s | eta 1,267s | peak 2.38G
+step  4600/5859 | loss 1.1375 action 1.0946 ext 0.0396 φ margin 0.0342 sep 0.0659 | lr 1.32e-04 | 4,418s | eta 1,208s | peak 2.38G
+step  4650/5859 | loss 0.8882 action 0.8636 ext 0.0213 φ margin 0.0328 sep 0.0672 | lr 1.27e-04 | 4,429s | eta 1,150s | peak 2.38G
+step  4700/5859 | loss 0.9148 action 0.8907 ext 0.0209 φ margin 0.0320 sep 0.0681 | lr 1.22e-04 | 4,438s | eta 1,093s | peak 2.38G
+step  4750/5859 | loss 0.9629 action 0.9444 ext 0.0152 φ margin 0.0323 sep 0.0678 | lr 1.17e-04 | 4,449s | eta 1,037s | peak 2.38G
+step  4800/5859 | loss 1.0334 action 1.0053 ext 0.0248 φ margin 0.0335 sep 0.0666 | lr 1.12e-04 | 4,458s | eta 982s | peak 2.38G
+step  4850/5859 | loss 1.0647 action 1.0362 ext 0.0253 φ margin 0.0325 sep 0.0675 | lr 1.07e-04 | 4,468s | eta 928s | peak 2.38G
+step  4900/5859 | loss 1.0780 action 1.0496 ext 0.0253 φ margin 0.0312 sep 0.0689 | lr 1.03e-04 | 4,478s | eta 875s | peak 2.38G
+step  4950/5859 | loss 1.0108 action 0.9845 ext 0.0229 φ margin 0.0334 sep 0.0667 | lr 9.86e-05 | 4,487s | eta 823s | peak 2.38G
+step  5000/5859 | loss 1.0541 action 1.0227 ext 0.0282 φ margin 0.0323 sep 0.0678 | lr 9.46e-05 | 4,497s | eta 772s | peak 2.38G
+eval step 5000 | valid nats/action 0.9675 nats/ext 0.0203 | E bits/char 0.9716 + residue 0.0532 = COMPLETE 1.0248 bits/char (1.0235 bits/byte)
+step  5050/5859 | loss 0.9383 action 0.9087 ext 0.0266 φ margin 0.0312 sep 0.0689 | lr 9.07e-05 | 4,519s | eta 723s | peak 2.38G
+step  5100/5859 | loss 0.9284 action 0.9162 ext 0.0090 φ margin 0.0318 sep 0.0683 | lr 8.71e-05 | 4,528s | eta 673s | peak 2.38G
+step  5150/5859 | loss 0.9729 action 0.9349 ext 0.0349 φ margin 0.0316 sep 0.0685 | lr 8.37e-05 | 4,538s | eta 624s | peak 2.38G
+step  5200/5859 | loss 0.8546 action 0.8362 ext 0.0153 φ margin 0.0315 sep 0.0685 | lr 8.05e-05 | 4,548s | eta 575s | peak 2.38G
+step  5250/5859 | loss 0.9709 action 0.9472 ext 0.0204 φ margin 0.0321 sep 0.0680 | lr 7.76e-05 | 4,558s | eta 528s | peak 2.38G
+step  5300/5859 | loss 0.9804 action 0.9537 ext 0.0236 φ margin 0.0318 sep 0.0682 | lr 7.48e-05 | 4,568s | eta 481s | peak 2.38G
+step  5350/5859 | loss 0.9460 action 0.9149 ext 0.0280 φ margin 0.0312 sep 0.0690 | lr 7.23e-05 | 4,578s | eta 435s | peak 2.38G
+step  5400/5859 | loss 0.9569 action 0.9331 ext 0.0207 φ margin 0.0316 sep 0.0684 | lr 7.00e-05 | 4,587s | eta 389s | peak 2.38G
+step  5450/5859 | loss 0.9703 action 0.9462 ext 0.0210 φ margin 0.0314 sep 0.0686 | lr 6.80e-05 | 4,597s | eta 344s | peak 2.38G
+step  5500/5859 | loss 0.9335 action 0.9062 ext 0.0240 φ margin 0.0326 sep 0.0674 | lr 6.62e-05 | 4,607s | eta 300s | peak 2.38G
+eval step 5500 | valid nats/action 0.9575 nats/ext 0.0193 | E bits/char 0.9613 + residue 0.0532 = COMPLETE 1.0145 bits/char (1.0133 bits/byte)
+step  5550/5859 | loss 0.9646 action 0.9422 ext 0.0191 φ margin 0.0339 sep 0.0662 | lr 6.46e-05 | 4,629s | eta 257s | peak 2.38G
+step  5600/5859 | loss 0.9819 action 0.9614 ext 0.0172 φ margin 0.0329 sep 0.0671 | lr 6.32e-05 | 4,639s | eta 214s | peak 2.38G
+step  5650/5859 | loss 1.0110 action 0.9866 ext 0.0212 φ margin 0.0311 sep 0.0690 | lr 6.21e-05 | 4,649s | eta 171s | peak 2.38G
+step  5700/5859 | loss 0.9115 action 0.8951 ext 0.0133 φ margin 0.0317 sep 0.0684 | lr 6.12e-05 | 4,658s | eta 129s | peak 2.38G
+step  5750/5859 | loss 1.0899 action 1.0578 ext 0.0289 φ margin 0.0316 sep 0.0685 | lr 6.06e-05 | 4,668s | eta 88s | peak 2.38G
+step  5800/5859 | loss 0.9935 action 0.9705 ext 0.0197 φ margin 0.0328 sep 0.0672 | lr 6.02e-05 | 4,678s | eta 47s | peak 2.38G
+step  5850/5859 | loss 1.0550 action 1.0221 ext 0.0297 φ margin 0.0319 sep 0.0682 | lr 6.00e-05 | 4,688s | eta 6s | peak 2.38G
+step  5858/5859 | loss 0.9656 action 0.9475 ext 0.0148 φ margin 0.0330 sep 0.0670 | lr 6.00e-05 | 4,689s | eta 0s | peak 2.38G
+eval step 5859 | valid nats/action 0.9525 nats/ext 0.0187 | E bits/char 0.9561 + residue 0.0532 = COMPLETE 1.0093 bits/char (1.0081 bits/byte)
+saved C:\Users\Tippy\OneDrive\Desktop\AI\EXARCH\logs\ts1pct_phi_renyi2_2026-10-04_14-00-21\stats.json and ckpt.pt; training took 78.3 min
+sample 0 (9 statements, ended=True): Once upon a time , there was a little boy named Timmy . Timmy loved to play with his toys and run around outside . One day , he went for a walk and saw a bird . Timmy felt sad and wanted to play with it too . He saw his backyard tree and came to help . Timmy gave him a hug and took the bird inside to Timmy . The bird was very happy and thanked Lily . Timmy was happy to be together , and Timmy learned that it is important . From that day on , Timmy knew he had to be more careful .
+sample 1 (12 statements, ended=True): Once upon a time , there was a little girl named Lily . She loved to play outside with her friends . One day , Lily was playing in the wood when she saw a burn . It was very pretty because it had a long tail . Lily picked it up and said No . She did not want to eat it . She said Yes and Lily learned a important lesson . But she said Lily was happy because she was nice . Lily 's friend asked her to help her . Lily said they both had the new snack and had lots of fun . Her mom was very happy and Lily started eating while they played together for a while . The end .
+sample 2 (12 statements, ended=True): Once upon a time , there was a little girl named Lily . She had a daddy she loved that with to play . One day , he asked her to get a treat . Lily was sad . Lily 's mom told her to try and she started to worry . She asked to help her fix it . Lily said Yes and started to pour the cream from the bowl . When she was finished , Lily flew away , but Lily never played . After a while , Lily 's mom came back and gave her mum . She realized that the water was very mean . Lily learned their lesson that day to make her feel better . Helping others is important , and you always needs to clean up your mess if you need it .
