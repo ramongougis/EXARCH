@@ -53,6 +53,9 @@ Here is the complete, uninterrupted architectural blueprint for the pure **Choms
                         - PhaseExternalizer (Δθ → Order Bits)
                         - Surface Yield Generation
                         - core/residue.py Integration
+                                     ▼
+                       [ engine/orchestrator.py ]
+                        - AlgebraicDerivationEngine
 ```
 
 ---

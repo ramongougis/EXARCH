@@ -1,6 +1,4 @@
-Here is the complete, uninterrupted architectural blueprint for the pure **Chomsky–Marcolli–Berwick algebraic-neurobiological engine**. 
-
-This completely removes the Transformer backbone (attention matrices, feed-forward MLPs, 1D positional encodings, LayerNorms, and `phi_proj`). The entire derivation is modeled as a **Hopf algebra Markov chain operating over a workspace of continuous wave packets in a deformed semiring**.
+Here is the complete, uninterrupted architectural blueprint for the pure **Chomsky–Marcolli–Berwick algebraic-neurobiological engine**. The entire derivation is modeled as a **Hopf algebra Markov chain operating over a workspace of continuous wave packets in a deformed semiring**.
 
 ---
 
@@ -47,6 +45,9 @@ This completely removes the Transformer backbone (attention matrices, feed-forwa
                         - PhaseExternalizer (Δθ → Order Bits)
                         - Surface Yield Generation
                         - core/residue.py Integration
+                                     ▼
+                       [ engine/orchestrator.py ]
+                        - AlgebraicDerivationEngine
 ```
 
 ---
