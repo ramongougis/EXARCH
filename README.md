@@ -43,7 +43,7 @@
                           * Phase resonance ⟨ψ_X, ψ_Y⟩
                           * Rényi entropy ΔS₂
                         - Agree / Feature Filter (Toggleable)
-                        - Gibbs Kernel: P(W → W') ∝ exp(-β·H)
+                        - Gibbs Kernel: P(W → W') ∝ exp(-H/T)
                                      │
                          (Derives Root Tree T)
                                      ▼
@@ -84,9 +84,13 @@ class WaveformGrid:
 
     def phase_lag(self, psi_1: np.ndarray, psi_2: np.ndarray) -> float:
         """
-        Computes the relative phase angle Delta theta in [-pi, pi] between the dominant 
+        Computes the relative phase angle Delta theta in (-pi, pi] between the dominant 
         carrier modes using cross-spectral Fourier density.
         Used by the externalizer to determine temporal precedence (planar order).
+        Defined only for carriers of the same frequency (or after n:m cross-frequency
+        phase locking, Marcolli & Berwick 2025, §7.4.2): for frequencies omega_1 != omega_2 the
+        raw difference drifts in time as (omega_1 - omega_2) * t. The sign of a wrapped angle is
+        discontinuous at +/- pi, so precedence read from it is unstable near antiphase.
         """
         ...
 
@@ -105,6 +109,10 @@ class LexicalWaveletBank:
     def __init__(self, grid: WaveformGrid, n_lemmas: int, n_features: int):
         # Generates deterministic, mutually distinguishable localized wave packets 
         # (e.g., continuous Morlet / Meyer wavelets at scale j and translation k).
+        # Capacity: at most N = 1024 mutually orthogonal packets fit on this grid (an orthonormal
+        # wavelet basis on 1024 samples has exactly 1024 elements). The lexicon is larger
+        # (8,192–32,768 lemmas, plus feature bundles), so distinct items overlap and their inner
+        # products are nonzero.
         ...
 
     def get_lexical_waveform(self, lemma_id: int, feature_bundle_id: int) -> np.ndarray:
@@ -127,18 +135,27 @@ class RenyiSemiringCombiner:
 
     def renyi_entropy(self, psi: np.ndarray) -> float:
         """
-        Computes the second Rényi entropy S_2(P) = -ln \int |psi(t)|^4 dt.
+        Computes the second Rényi (collision) entropy of the normalized density
+        P(t) = |psi(t)|^2 / \int |psi|^2 dt:
+            S_2(P) = -ln \int P(t)^2 dt = -ln( \int |psi(t)|^4 dt / (\int |psi(t)|^2 dt)^2 ),
+        which is scale-invariant (S_2 of a * psi equals S_2 of psi).
         Measures the informational concentration / dispersion of the wave packet.
+        (This is the entropy of a waveform; the semiring's own Ry2(p) in combine() is the
+        entropy of the binary mixing weight p.)
         """
         ...
 
     def combine(self, psi_1: np.ndarray, psi_2: np.ndarray) -> np.ndarray:
         """
-        Evaluates the deformed semiring sum:
-            psi_{X, Y} = (1 / beta) * log_{oplus}( exp(beta * psi_1) + exp(beta * psi_2) )
-        Produces an operadic circuit output where the second-order interference term 
-        (~ beta * Delta^2) distinguishes [[A, B], C] from [A, [B, C]] without 
-        symbolic brackets or sequence tags.
+        Evaluates the deformed semiring sum pointwise (Marcolli & Berwick 2025, S = Ry2, eq. 3.6):
+            x (+)_{Ry2, beta} y = min over p in [0, 1] of { p * x + (1 - p) * y - (1 / beta) * Ry2(p) },
+            Ry2(p) = -ln( p^2 + (1 - p)^2 ).
+        Closed form: it equals min(x, y) once |x - y| >= 2 / beta, and near the diagonal
+            x (+) y = (x + y) / 2 - ln(2) / beta - beta * (x - y)^2 / 16 + O((x - y)^4).
+        The Shannon case, -(1 / beta) * ln( exp(-beta * x) + exp(-beta * y) ), is associative
+        (and has a beta * Delta^2 term too, with coefficient -1/8), so it cannot tell bracketings
+        apart. The Rényi-2 operation is non-associative: [[A, B], C] and [A, [B, C]] produce
+        different outputs without symbolic brackets or sequence tags.
         """
         ...
 ```
@@ -172,8 +189,9 @@ class SyntacticObject:
         # hash({a, b}) = H(sort(hash(a), hash(b))) -> guarantees commutativity
         self.hash: int = self._compute_merkle_hash()
         
-        # Hopf algebra grading degree (number of internal nodes + leaves)
-        self.degree: int = 1 if self.is_leaf() else (left.degree + right.degree + 1)
+        # Hopf algebra grading degree: the number of leaves (MCB p. 84), which is additive under
+        # the deletion coproduct, deg(T_v) + deg(T/T_v) = deg(T); a vertex count is not
+        self.degree: int = 1 if self.is_leaf() else (left.degree + right.degree)
         self.depth: int = 0 if self.is_leaf() else (max(left.depth, right.depth) + 1)
 
     def is_leaf(self) -> bool:
@@ -189,14 +207,26 @@ class MinimalSearchNavigator:
         """
         Extracts all accessible sub-constituents T_v along with their structural 
         distance d_tree (path length from root). 
-        Corresponds to the Connes-Kreimer tree coproduct Delta(T) = \sum T_v \otimes T/T_v.
+        These are the single-cut terms T_v \otimes T/T_v of the coproduct; the full coproduct
+        sums over admissible cuts (forests of disjoint accessible terms) plus the primitive
+        terms T \otimes 1 + 1 \otimes T (MCB p. 57).
         """
         ...
 
     @staticmethod
     def structural_distance(root: SyntacticObject, target: SyntacticObject) -> int:
         """
-        Computes shortest structural path / c-command distance between root and target.
+        Computes the depth of target below root (path length from the root), the quantity
+        Minimal Search's cost grows with (MCB §1.5). (c-command is a relation, not a distance.)
+        """
+        ...
+
+    @staticmethod
+    def quotient(root: SyntacticObject, target: SyntacticObject) -> SyntacticObject:
+        """
+        T / T_v. Deletion quotient T /^d T_v: cut the edge above T_v and contract the vertex
+        left with one child. Contraction quotient T /^c T_v: replace T_v by a trace leaf
+        (the lower copy). (MCB §1.2, §1.8)
         """
         ...
 
@@ -223,8 +253,12 @@ class Workspace:
 
     def apply_internal_merge(self, tree_idx: int, target: SyntacticObject, combiner: RenyiSemiringCombiner) -> 'Workspace':
         """
-        W' = (W \ {T_i}) U {{T_i, target_{copy}}}
-        Maintains forest cardinality while introducing re-entrancy / movement.
+        W' = (W \ {T_i}) U {M(T_v, T_i / T_v)},  T_v = target   (MCB pp. 87–88)
+        The moved term merges with the quotient of T_i. With the deletion quotient the number
+        of accessible terms is conserved; with the contraction quotient (a trace in the base
+        position) it grows by 1. The grading is preserved: deg(M(T_v, T_i/T_v)) = deg(T_i)
+        (MCB p. 93). Maintains forest cardinality. Moving a child of the root gives back T_i,
+        so only terms at depth >= 2 move.
         """
         ...
 
@@ -240,7 +274,7 @@ class Workspace:
 
 ## Module 3: `engine/hopf_markov.py` — The Transition Engine
 
-Replaces the 12-block Transformer with the **Hopf algebra Markov chain** (Marcolli & Skigin 2025). Computes transition probabilities via Minimal Search, phase resonance, and entropy dissipation.
+Replaces the 6-block Transformer with a Gibbs-weighted Markov chain on the Merge graph, modeled on the **Hopf algebra Markov chain** (Marcolli & Skigin 2025). Computes transition probabilities via Minimal Search, phase resonance, and entropy dissipation.
 
 ```python
 @dataclass
@@ -302,7 +336,7 @@ class HopfTransitionKernel:
         for i, t in enumerate(W.trees):
             accessible = MinimalSearchNavigator.accessible_terms(t)
             for sub, dist in accessible:
-                if sub is t:
+                if dist < 2:   # the root and its children: moving them gives back t
                     continue
                 # Apply Agree/Feature Filter if enabled
                 if self.cfg.im_filter_mode == "agree_filtered":
@@ -322,6 +356,8 @@ class HopfTransitionKernel:
         """
         Computes the cost functional H(W -> W'):
             H = c_search * Cost_search - c_resonance * <psi_X, psi_Y> + c_entropy * Delta S_2
+        Delta S_2 is the same quantity for every Merge: S_2 of the merged output minus the mean
+        S_2 of the two objects merged (EM: the two trees; IM: the quotient and the moved term).
         """
         if cand.action_type == 'EM':
             t1, t2 = W.trees[cand.tree_idx_1], W.trees[cand.tree_idx_2]
@@ -337,12 +373,15 @@ class HopfTransitionKernel:
         elif cand.action_type == 'IM':
             t1 = W.trees[cand.tree_idx_1]
             sub = cand.subconstituent
+            quotient = MinimalSearchNavigator.quotient(t1, sub)   # T / T_v: IM merges T_v with it
             # Minimal Search: deep displacement is heavily penalized
             search_cost = float(MinimalSearchNavigator.structural_distance(t1, sub))
-            resonance = self.grid.inner_product(t1.waveform, sub.waveform)
-            combined_psi = self.combiner.combine(t1.waveform, sub.waveform)
+            resonance = self.grid.inner_product(quotient.waveform, sub.waveform)
+            combined_psi = self.combiner.combine(quotient.waveform, sub.waveform)
             cand.new_waveform = combined_psi
-            delta_s2 = self.combiner.renyi_entropy(combined_psi) - self.combiner.renyi_entropy(t1.waveform)
+            delta_s2 = self.combiner.renyi_entropy(combined_psi) - 0.5 * (
+                self.combiner.renyi_entropy(quotient.waveform) + self.combiner.renyi_entropy(sub.waveform)
+            )
 
         elif cand.action_type == 'SELECT':
             search_cost = 2.0
@@ -364,7 +403,10 @@ class HopfTransitionKernel:
 
     def step(self, W: Workspace, available_lexicon: Optional[List[SyntacticObject]] = None) -> Tuple[Workspace, TransitionCandidate]:
         """
-        Executes one discrete step of the Hopf algebra Markov chain.
+        Executes one discrete step of the Gibbs-weighted chain on the Merge graph.
+        (MCB's Hopf algebra Markov chain builds its transition matrices by Perron–Frobenius
+        rescaling of the Merge operator on each graded piece, MCB pp. 33 and 110; Marcolli &
+        Skigin 2025 show that the weighting decides whether the dynamics converges to trees.)
         """
         candidates = self.enumerate_candidates(W, available_lexicon)
         if not candidates:
@@ -393,11 +435,17 @@ class HopfTransitionKernel:
         an active, interpretable feature bundle on the goal (subconstituent).
         Returns True if the movement/agreement is syntactically licit.
         """
-        if probe.feature_id is None or goal.feature_id is None:
+        # feature_id is a rank in the feature-bundle table, not a bit field: compare the
+        # bundles' atoms (UD Feature=Value pairs) as sets. Internal nodes carry no feature_id, so
+        # the probe's features must come from its head (a head function, MCB §1.14–1.15);
+        # without one the filter passes every move from a root.
+        probe_atoms = feature_atoms(head_leaf(probe))
+        goal_atoms = feature_atoms(head_leaf(goal))
+        if not probe_atoms or not goal_atoms:
             return True
         # In a full UD setting, this checks category-feature compatibility 
         # (e.g. [wh] feature on C matching [wh] on DP, or case/phi-feature valuation).
-        return (probe.feature_id & goal.feature_id) != 0
+        return bool(probe_atoms & goal_atoms)
 ```
 
 ---
@@ -421,7 +469,7 @@ class PhaseExternalizer:
         Computes the relative phase lag Delta theta = phase_lag(psi_left, psi_right).
         - If Delta theta > 0: left oscillator phase leads -> left precedes right (bit = 0).
         - If Delta theta <= 0: right oscillator phase leads -> right precedes left (bit = 1).
-        Replaces the learned ext_head (Linear 768 -> 2) with pure oscillatory dynamics.
+        Replaces the learned ext_head (Linear 256 -> 2) with pure oscillatory dynamics.
         """
         delta_theta = self.grid.phase_lag(left.waveform, right.waveform)
         return 0 if delta_theta > 0 else 1
@@ -558,11 +606,11 @@ class AlgebraicDerivationEngine:
 
 | Feature | Old NanoGPT-Based Model E | New Chomsky–Marcolli–Berwick Engine |
 | :--- | :--- | :--- |
-| **Computational Substrate** | 12 causal self-attention Transformer blocks | Hilbert space $L^2(\mathbb{R})$ with multi-frequency wavelets |
-| **Syntactic Composition** | Soft projection matrix (`phi_proj` $2048 \to 768$) | Non-associative semiring combiner $\oplus_{Ry2, \beta}$ (Rényi-2) |
+| **Computational Substrate** | 6 causal self-attention Transformer blocks (width 256) | Hilbert space $L^2(\mathbb{R})$ with multi-frequency wavelets |
+| **Syntactic Composition** | Soft projection matrix (`phi_proj` $256 \to 256$) | Non-associative semiring combiner $\oplus_{Ry2, \beta}$ (Rényi-2) |
 | **State Tracking** | 1D pushdown stack + linear token positions (`wpe`) | Commutative Workspace monoid $W = \{T_1, \dots, T_k\}$ |
-| **Derivation Dynamics** | Masked autoregressive categorical logits | Hopf algebra Markov chain with Gibbs-Boltzmann kernel |
+| **Derivation Dynamics** | Masked autoregressive categorical logits | Gibbs-Boltzmann Markov chain on the Merge graph (after the Hopf algebra Markov chain) |
 | **Search / Selection** | Dense matrix multiplications ($Q K^T / \sqrt{d}$) | Minimal Search path cost $d_{\text{tree}}$ + Phase resonance $\langle \psi_X, \psi_Y \rangle$ |
 | **Word Order (Externalization)**| Learned linear classifier (`ext_head` with bias) | Planar readout from oscillatory phase lag $\Delta \theta$ |
-| **Parameter Count** | $\approx 85\text{M}$ neural parameters | **$0$ neural parameters** (governed by $\beta, c_{\text{search}}, c_{\text{res}}, c_{\text{ent}}$) |
+| **Parameter Count** | 9.47M (TinyStories, with φ) / 14.54M (WikiText-103 slice) neural parameters | **$0$ neural parameters** (governed by $\beta, c_{\text{search}}, c_{\text{res}}, c_{\text{ent}}, T$) |
 | **World Knowledge Storage** | Leaked into Transformer weights | Cleanly segregated in the Exact `zstd` Inverted Index |
