@@ -52,10 +52,16 @@
 
 ## Quickstart (`OLD/`)
 
+> [!NOTE]
+> Model checkpoints (`*.pt`) and parsed corpus files are gitignored; run `train.py` first (or place a trained run directory under `OLD/logs/<run>/`) before launching `chat.py` or `generate.py`.
+
 ```bash
 cd OLD
 
-# Interactive Merge-tree continuation playground on CPU (loads best TinyStories checkpoint by default)
+# Train Model E with centered Rényi-2 + joint NLL (produces OLD/logs/<run>/ckpt.pt)
+python train.py --data data/tinystories --override recipes/tinystories_1pct.json --run ts1pct_centered_renyi2
+
+# Interactive Merge-tree continuation playground on CPU (loads latest/best checkpoint under OLD/logs/)
 python chat.py --trees
 
 # One-shot prompt continuation with live bracketed Merge trees
@@ -63,9 +69,6 @@ python chat.py --device cpu --trees --prompt "Once upon a time, a curious little
 
 # Unconditional sampling with optional training-store novelty penalty
 python generate.py --run logs/ts1pct_phi_learned_2026-10-04_16-07-49 --n 3 --temperature 0.8 --trees
-
-# Train Model E with centered Rényi-2 + joint NLL
-python train.py --data data/tinystories --override recipes/tinystories_1pct.json --run ts1pct_centered_renyi2
 ```
 
 ### Example Live Continuation (`chat.py --trees`, 9.47M params on CPU)
