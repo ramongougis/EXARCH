@@ -11,8 +11,6 @@
 
 <h3 align="center"><b>EXact Algebraic Retrieval and Composition over Hopf algebras</b></h3>
 
----
-
 ## Overview
 
 **EXARCH** is a neuro-symbolic language modeling and lossless structural compression architecture that generates prose as **bottom-up binary syntactic Merge trees** (with 1 planar word-order bit per branch + a lightweight Witten–Bell residue coder for surface formatting) rather than flat left-to-right token streams.
