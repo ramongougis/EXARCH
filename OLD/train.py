@@ -101,10 +101,11 @@ def build_sequences(stories, lexicon, inventory, acfg, layout, block_size, split
     block_size, and keep compact arrays only (plus stack-top ids interned in `table`, for φ).
     With COPY (max_copy > 0) each piece is re-linearized from the fresh state so a copy never
     reaches across a cut; the copy-free sequence fixes the cuts (copies only shorten a piece).
-    Returns (arrays, stats, story lengths in trained actions)."""
+    Returns (arrays, stats, story lengths in trained actions, kept_story_ids)."""
     arrays: List[Dict[str, np.ndarray]] = []
     st: Counter = Counter()
     lengths: List[int] = []
+    kept_story_ids: List[str] = []
     t0 = time.time()
     for k, (sid, sents) in enumerate(stories.items(), 1):
         roots = []
@@ -125,6 +126,8 @@ def build_sequences(stories, lexicon, inventory, acfg, layout, block_size, split
         except LinearizationError:
             st["stories_failed"] += 1
             continue
+        if parts:
+            kept_story_ids.append(sid)
         # structure is the same with or without COPY: story-level counts come from the copy-free sequence
         st["stories"] += 1
         st["statements"] += seq.n_statements
@@ -161,7 +164,7 @@ def build_sequences(stories, lexicon, inventory, acfg, layout, block_size, split
         arrays.extend(sequence_to_arrays(p, table) for p in parts)
         if k % 2000 == 0:
             print(f"  {split}: {k}/{len(stories)} stories linearized ({time.time() - t0:.0f}s)", flush=True)
-    return arrays, st, lengths
+    return arrays, st, lengths, kept_story_ids
 
 
 def to_device(batch, device):
@@ -303,8 +306,8 @@ def main() -> None:
     layout = ActionLayout(acfg)
     t0 = time.time()
     table = ConstituentTable() if cfg.use_phi else None
-    train_arrays, tst, train_lengths = build_sequences(train_stories, lexicon, inventory, acfg, layout, cfg.block_size, "train", table, pieces)
-    valid_arrays, vst, valid_lengths = build_sequences(valid_stories, lexicon, inventory, acfg, layout, cfg.block_size, "valid", table, pieces)
+    train_arrays, tst, train_lengths, _ = build_sequences(train_stories, lexicon, inventory, acfg, layout, cfg.block_size, "train", table, pieces)
+    valid_arrays, vst, valid_lengths, kept_valid_ids = build_sequences(valid_stories, lexicon, inventory, acfg, layout, cfg.block_size, "valid", table, pieces)
     print(f"linearized in {time.time() - t0:.0f}s")
     if table is not None:
         print(f"φ: {len(table):,} distinct constituents in the table (stack tops of train + valid and their subtrees); "
@@ -330,8 +333,13 @@ def main() -> None:
               + (f" and {st['im_moves']} IM moves of crossing dependents" if cfg.im_movement else "")
               + f"; {st['order_bits']} bits for the model to predict ({st['order_bits_dep_after'] / max(1, st['order_bits']):.1%} dependent-after)")
 
-    valid_chars = sum(valid_meta[k]["n_chars"] for k in valid_stories)
-    valid_bytes = sum(valid_meta[k]["n_bytes"] for k in valid_stories)
+    valid_chars_all = sum(valid_meta[k]["n_chars"] for k in valid_stories)
+    valid_bytes_all = sum(valid_meta[k]["n_bytes"] for k in valid_stories)
+    valid_chars = sum(valid_meta[k]["n_chars"] for k in kept_valid_ids)
+    valid_bytes = sum(valid_meta[k]["n_bytes"] for k in kept_valid_ids)
+    if len(kept_valid_ids) != len(valid_stories) or vst["statements_dropped"] > 0:
+        print(f"  [accounting] valid denominator uses {len(kept_valid_ids)}/{len(valid_stories)} linearized stories "
+              f"({valid_chars:,}/{valid_chars_all:,} chars; statements_dropped={vst['statements_dropped']})", flush=True)
     # residue coder (core/residue.py): forms, spacing, non-planar order and receipts given what E emits, so
     # E's code length plus this is the complete code length of the original text
     t0 = time.time()
@@ -340,7 +348,8 @@ def main() -> None:
     coder.fit((train_stories[k], train_meta[k]["text"]) for k in train_stories)
     residue = Counter()
     residue_exact = 0
-    for k, sents in valid_stories.items():
+    for k in kept_valid_ids:
+        sents = valid_stories[k]
         nats, exact = coder.cost(sents, valid_meta[k]["text"])
         residue.update(nats)
         residue_exact += exact
@@ -426,9 +435,10 @@ def main() -> None:
         scaler.update()
         if step % 50 == 0 or step == total_steps - 1:
             el = time.time() - t_start
-            m = {k: float(out[k].detach()) for k in ("loss", "loss_action", "loss_ext", "loss_phi", "phi_sep")}
+            m = {k: float(out[k].detach()) for k in ("loss", "loss_action", "loss_ext", "loss_phi", "phi_sep", "phi_interior", "phi_interior_deep")}
             mem = f" | peak {torch.cuda.max_memory_allocated() / 2**30:.2f}G" if device.type == "cuda" else ""
-            phi = f" φ margin {m['loss_phi']:.4f} sep {m['phi_sep']:.4f}" if cfg.use_phi else ""
+            phi = (f" φ margin {m['loss_phi']:.4f} sep {m['phi_sep']:.4f} int {m['phi_interior']:.2f}/{m['phi_interior_deep']:.2f}"
+                   if cfg.use_phi else "")
             print(f"step {step:5d}/{total_steps} | loss {m['loss']:.4f} action {m['loss_action']:.4f} "
                   f"ext {m['loss_ext']:.4f}{phi} | lr {lr_at(step):.2e} | {el:,.0f}s | eta {el / (step + 1) * (total_steps - step - 1):,.0f}s{mem}", flush=True)
         if args.eval_every and step > 0 and step % args.eval_every == 0:

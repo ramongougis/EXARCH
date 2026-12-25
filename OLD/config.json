@@ -17,6 +17,7 @@
   "factorized_leaf": false,
   "im_movement": false,
   "ext_loss_weight": 1.0,
+  "joint_nll_loss": true,
 
   "fragment_max_depth": 3,
   "fragment_min_count": 5,
@@ -34,6 +35,7 @@
   "phi_combiner": "renyi2",
   "phi_beta": 1.0,
   "phi_learn_beta": false,
+  "phi_centered": true,
   "phi_init_std": 1.0,
   "phi_margin": 0.1,
   "phi_margin_weight": 0.1,

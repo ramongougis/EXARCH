@@ -66,8 +66,15 @@ INV_SQRT2 = 1.0 / math.sqrt(2.0)
 # 1. THERMODYNAMIC SEMIRING ADDITIONS (elementwise, fused per tree level)
 # ==============================================================================
 
-def renyi2_add(x: torch.Tensor, y: torch.Tensor, beta, eps: float = 1e-12) -> torch.Tensor:
-    """x ⊕_{Ry₂,β} y, elementwise, exactly commutative (computed from min/max)."""
+def renyi2_add(x: torch.Tensor, y: torch.Tensor, beta, eps: float = 1e-12, centered: bool = True) -> torch.Tensor:
+    """x ⊕_{Ry₂,β} y, elementwise, exactly commutative (computed from min/max).
+
+    When `centered=True` (default), adds +ln(2)/β across both chambers so the diagonal
+    evaluates to (x + y)/2 rather than (x + y)/2 − ln(2)/β. This preserves exact C¹
+    continuity across |x − y| = 2/β, exact commutativity, and the full non-associative
+    bracketing curvature −β(x − y)²/16, while preventing multi-level trees from sliding
+    downhill into the associative tropical boundary min(x, y).
+    """
     c = 1.0 / beta
     lo = torch.minimum(x, y)
     hi = torch.maximum(x, y)
@@ -77,7 +84,10 @@ def renyi2_add(x: torch.Tensor, y: torch.Tensor, beta, eps: float = 1e-12) -> to
     s = torch.sqrt((u * (two_c + d)).clamp_min(eps))
     p = u / (u + s)
     val = lo + p * d + c * torch.log(p * p + (1.0 - p) * (1.0 - p))
-    return torch.where(d < two_c, val, lo)
+    out = torch.where(d < two_c, val, lo)
+    if centered:
+        out = out + c * math.log(2.0)
+    return out
 
 
 def shannon_add(x: torch.Tensor, y: torch.Tensor, beta) -> torch.Tensor:
@@ -185,11 +195,13 @@ class MergeCombiner(nn.Module):
 
     KINDS = ("renyi2", "shannon", "learned")
 
-    def __init__(self, kind: str = "renyi2", dim: Optional[int] = None, beta: float = 1.0, learn_beta: bool = False):
+    def __init__(self, kind: str = "renyi2", dim: Optional[int] = None, beta: float = 1.0,
+                 learn_beta: bool = False, centered: bool = True):
         super().__init__()
         if kind not in self.KINDS:
             raise ValueError(f"combiner kind {kind!r} not in {self.KINDS}")
         self.kind = kind
+        self.centered = bool(centered)
         log_beta = torch.tensor(math.log(beta), dtype=torch.float32)
         if learn_beta:
             self.log_beta = nn.Parameter(log_beta)
@@ -208,7 +220,7 @@ class MergeCombiner(nn.Module):
         x = x.float()
         y = y.float()
         if self.kind == "renyi2":
-            return renyi2_add(x, y, self.beta)
+            return renyi2_add(x, y, self.beta, centered=self.centered)
         if self.kind == "shannon":
             return shannon_add(x, y, self.beta)
         return F.gelu(self.lin(x + y))

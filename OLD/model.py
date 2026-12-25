@@ -91,6 +91,9 @@ class EXARCHConfig:
     # to the edge of a constituent (core.merge.plan_movement); off = their word order is residue
     im_movement: bool = False
     ext_loss_weight: float = 1.0
+    # True: optimize true joint NLL over (actions + feats + ext bits) rather than averaging ext separately
+    # (defaults False so legacy 2026-10-04 config.json files retain exact historical behavior)
+    joint_nll_loss: bool = False
     # fragment inventory (capped DOP extraction, README §3.B)
     fragment_max_depth: int = 3
     fragment_min_count: int = 5
@@ -108,6 +111,7 @@ class EXARCHConfig:
     phi_combiner: str = "renyi2"
     phi_beta: float = 1.0
     phi_learn_beta: bool = False
+    phi_centered: bool = False         # True: add +ln(2)/β centering in renyi2_add (prevents depth-drift collapse)
     phi_init_std: float = 1.0
     phi_margin: float = 0.1
     phi_margin_weight: float = 0.1
@@ -187,7 +191,8 @@ class EXARCH(nn.Module):
             self.feats_ln = LayerNorm(C, cfg.bias)
         if cfg.use_phi:
             self.lexical = LexicalWavelets(cfg.n_lemma_actions + 1, cfg.n_feats_actions, cfg.phi_dim, cfg.phi_init_std)
-            self.combiner = MergeCombiner(cfg.phi_combiner, cfg.phi_dim, cfg.phi_beta, cfg.phi_learn_beta)
+            self.combiner = MergeCombiner(cfg.phi_combiner, cfg.phi_dim, cfg.phi_beta, cfg.phi_learn_beta,
+                                          centered=cfg.phi_centered)
             self.phi_proj = nn.Linear(cfg.phi_dim, C, bias=False)
         self.register_buffer("class_of_action", self.layout.class_of_action_tensor(), persistent=False)
         self.register_buffer("class_valid", build_class_valid_table(self.acfg, self.layout), persistent=False)
@@ -316,21 +321,29 @@ class EXARCH(nn.Module):
                 nats_ext = F.cross_entropy(el, ext_targets[sel], reduction="sum")
                 n_ext = sel.sum()
                 loss_ext = nats_ext / n_ext
-        # φ bracketing margin
-        loss_phi, phi_sep, phi_int = zero, zero, zero
+        # φ bracketing margin + all-depth interior-chamber telemetry
+        loss_phi, phi_sep, phi_int, phi_int_deep = zero, zero, zero, zero
         if phi_table is not None and phi_plan.rot_triples.numel():
             tri = phi_plan.rot_triples
             if tri.size(0) > cfg.phi_margin_max_triples:
                 tri = tri[torch.randperm(tri.size(0), device=tri.device)[:cfg.phi_margin_max_triples]]
             loss_phi, phi_sep = bracketing_margin_loss(phi_table, self.combiner, tri, cfg.phi_margin)
             if phi_plan.levels and self.combiner.kind == "renyi2":
-                a_rows, b_rows = phi_plan.levels[0]
-                phi_int = interior_fraction(phi_table[a_rows], phi_table[b_rows], self.combiner.beta).detach()
-        loss = loss_action + cfg.ext_loss_weight * loss_ext + (cfg.phi_margin_weight * loss_phi if cfg.use_phi else 0.0)
+                lvl_ints = [interior_fraction(phi_table[a_r], phi_table[b_r], self.combiner.beta).detach()
+                            for a_r, b_r in phi_plan.levels if a_r.numel() > 0]
+                if lvl_ints:
+                    phi_int = torch.stack(lvl_ints).mean()
+                    phi_int_deep = torch.stack(lvl_ints[1:]).mean() if len(lvl_ints) > 1 else lvl_ints[0]
+        if cfg.joint_nll_loss:
+            total_targets = (n_action + n_feats + n_ext).clamp(min=1)
+            base_loss = (nats_action + nats_feats + cfg.ext_loss_weight * nats_ext) / total_targets
+        else:
+            base_loss = loss_action + cfg.ext_loss_weight * loss_ext
+        loss = base_loss + (cfg.phi_margin_weight * loss_phi if cfg.use_phi else 0.0)
         out.update(loss=loss, loss_action=loss_action, loss_ext=loss_ext, loss_phi=loss_phi,
                    nats_action=nats_action.detach(), nats_ext=nats_ext.detach(), nats_feats=nats_feats.detach(),
                    n_action_targets=n_action, n_ext_targets=n_ext, n_feats_targets=n_feats,
-                   phi_sep=phi_sep, phi_interior=phi_int)
+                   phi_sep=phi_sep, phi_interior=phi_int, phi_interior_deep=phi_int_deep)
         return out
 
     # ---- sampling -------------------------------------------------------------------
@@ -340,13 +353,18 @@ class EXARCH(nn.Module):
                  temperature: float = 1.0, top_k: Optional[int] = None, cond: Optional[int] = None,
                  novelty_penalty: float = 0.0, known_hashes: Optional[Set[int]] = None, novelty_top_k: int = 32,
                  seed: Optional[int] = None, ext_temperature: Optional[float] = None,
-                 pieces: Optional[PieceTable] = None) -> GenerationResult:
+                 pieces: Optional[PieceTable] = None,
+                 prefix_actions: Optional[Sequence[int]] = None,
+                 prefix_ext: Optional[Sequence[Optional[int]]] = None,
+                 prefix_feats: Optional[Sequence[int]] = None) -> GenerationResult:
         """Sample one derivation. Masks guarantee well-formedness; `novelty_penalty` lowers the
         logit of any structural action whose resulting content hash is in `known_hashes`
         (README operating mode "Generation"). Order bits are sampled at `ext_temperature`
         (default: `temperature`; 0 = most likely side), independently of the structure.
         `pieces` is the run's PieceTable when spelling uses BPE pieces (n_spell_pieces > 0). With
-        factorized leaves the bundle of a lemma-completing action is sampled right after it, at `temperature`."""
+        factorized leaves the bundle of a lemma-completing action is sampled right after it, at `temperature`.
+        Optional `prefix_actions` (with optional `prefix_ext` / `prefix_feats`) seeds the discourse
+        context with one or more prompt statements before sampling continuations."""
         was_training = self.training
         self.eval()
         cfg, layout = self.cfg, self.layout
@@ -372,6 +390,30 @@ class EXARCH(nn.Module):
                 feats = torch.stack([p if p is not None else torch.zeros(cfg.phi_dim, device=device) for p in window])[None]
             f_in = torch.tensor([feats_hist[-cfg.block_size:]], device=device) if cfg.factorized_leaf else None
             return self._hidden(x, cond_t, feats, f_in)[0, -1]
+
+        # Teacher-force optional prompt prefix before sampling
+        if prefix_actions:
+            p_ext = list(prefix_ext) if prefix_ext is not None else [None] * len(prefix_actions)
+            p_feats = list(prefix_feats) if prefix_feats is not None else [-1] * len(prefix_actions)
+            for idx_p, a_p in enumerate(prefix_actions):
+                if state.done:
+                    break
+                f_p = int(p_feats[idx_p]) if idx_p < len(p_feats) else -1
+                e_p = p_ext[idx_p] if idx_p < len(p_ext) else None
+                tokens.append(int(a_p))
+                feats_hist.append(f_p)
+
+                def _pf_after(top: Optional[SO]) -> None:
+                    phis.append(
+                        compose_so(top, self.lexical, self.combiner, cache, cfg.n_lemma_actions, cfg.n_feats_actions)
+                        if (cfg.use_phi and top is not None) else None
+                    )
+
+                def _pf_chooser(node, _bit=e_p) -> int:
+                    return 0 if _bit is None or int(_bit) < 0 else int(_bit)
+
+                state.apply(int(a_p), chooser=_pf_chooser, after_structure=_pf_after,
+                            feats=(None if f_p < 0 else f_p))
 
         h = last_hidden()
 
