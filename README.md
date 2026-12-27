@@ -4,8 +4,8 @@
 
 <p align="center">
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg" alt="Python 3.10+"></a>
-  <a href="https://github.com/ramongougis/EXARCH/.github/workflows/codeql.yml"><img src="https://img.shields.io/badge/CodeQL_Advanced-passing-brightgreen.svg" alt="CodeQL Advanced"></a>
-  <a href="https://github.com/ramongougis/EXARCH/.github/workflows/scorecard.yml"><img src="https://img.shields.io/badge/Scorecard_supply--chain_security-passing-brightgreen.svg" alt="Scorecard supply-chain security"></a>
+  <a href="https://github.com/ramongougis/EXARCH/actions/workflows/codeql.yml"><img src="https://img.shields.io/badge/CodeQL_Advanced-passing-brightgreen.svg" alt="CodeQL Advanced"></a>
+  <a href="https://github.com/ramongougis/EXARCH/actions/workflows/scorecard.yml"><img src="https://img.shields.io/badge/Scorecard_supply--chain_security-passing-brightgreen.svg" alt="Scorecard supply-chain security"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
 </p>
 
