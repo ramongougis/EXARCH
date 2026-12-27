@@ -77,7 +77,7 @@ python scripts/exarch_hopf_chat.py --index artifacts/wt103_hopf.pkl.zst,artifact
 | Internal Merge copy deletion (`PhaseExternalizer`) | Lower copy silenced (`['what', 'fox', 'see']`) |
 | Hopf $\Delta^c$ + substitution round-trip $C[\square := T_v] = T$ | Exact hash match, `max_wf_err = 0.00e+00` |
 | HRR unitary role binding (`nsubj` vs. `obj`) | `unbind_err = 3.33e-16`, asymmetry 2.9323 |
-| TinyStories 1% CPU index (`ts_full_438k_hopf.pkl.zst`) | **406,328** Merge trees (20.7 MB raw / 24.0 MB parsed) · **45,595** donors · **134.5 MB** (18m 12s CPU) |
+| TinyStories 1% CPU index (`ts_full_438k_hopf.pkl.zst`) | **407,326** Merge trees (20.7 MB raw / 24.0 MB parsed) · **104,514** donors · **2,889** verb-role prototypes · **150.9 MB** (8m 18s CPU) |
 | WikiText-103 ~3.7% CPU index (`wt103_hopf.pkl.zst`) | **107,598** Merge trees (19.2 MB raw / 27.3 MB parsed) · **103,645** donors · **70,593** lemmas · **7,623** verb-role prototypes · **106.2 MB** (16m 39s CPU) |
 
 ### 2. Perplexity & Generation Fluency vs. GPT-2 124M (`scripts/eval_hopf_ppl.py`, Pure CPU)
