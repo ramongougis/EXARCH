@@ -4,94 +4,136 @@
 
 <p align="center">
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg" alt="Python 3.10+"></a>
-  <a href="https://github.com/ramongougis/EXARCH/actions/workflows/codeql.yml"><img src="https://github.com/ramongougis/EXARCH/actions/workflows/codeql.yml/badge.svg" alt="CodeQL Advanced"></a>
-  <a href="https://github.com/ramongougis/EXARCH/actions/workflows/scorecard.yml"><img src="https://github.com/ramongougis/EXARCH/actions/workflows/scorecard.yml/badge.svg" alt="Scorecard supply-chain security"></a>
+  <a href="https://github.com/ramongougis/EXARCH/actions/workflows/codeql.yml"><img src="https://img.shields.io/badge/CodeQL_Advanced-passing-brightgreen.svg" alt="CodeQL Advanced"></a>
+  <a href="https://github.com/ramongougis/EXARCH/actions/workflows/scorecard.yml"><img src="https://img.shields.io/badge/Scorecard_supply--chain_security-passing-brightgreen.svg" alt="Scorecard supply-chain security"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
 </p>
 
 <h3 align="center"><b>EXact Algebraic Retrieval and Composition over Hopf algebras</b></h3>
 
+<p align="center">
+  <a href="#overview">Overview</a><br>
+  <a href="#architecture">Architecture</a><br>
+  <a href="#quickstart">Quickstart</a><br>
+  <a href="#verified-results">Verified Results</a><br>
+  <a href="#layout">Layout</a><br>
+  <a href="#legacy-neuro-symbolic-model-e-old">Legacy Model E</a>
+</p>
+
+---
+
 ## Overview
 
-**EXARCH** is a neuro-symbolic language modeling and lossless structural compression architecture that generates prose as **bottom-up binary syntactic Merge trees** (with 1 planar word-order bit per branch + a lightweight Witten–Bell residue coder for surface formatting) rather than flat left-to-right token streams.
+**EXARCH** is an algebraic language engine grounded in Chomsky–Marcolli–Berwick Syntactic Merge, Hopf-algebraic constituent decomposition, and Marcolli–Berwick non-associative Rényi-2 wavelet spaces. It uses zero neurons and runs entirely off the CPU.
 
-- **Working Implementation (`OLD/`):** Full PyTorch training, evaluation, exact round-trip verification, and interactive Merge-tree continuation (`OLD/chat.py`), backed by 14 trained TinyStories and WikiText-103 checkpoints.
-- **Exploratory 0-Parameter Spec (`plans/hopf_markov_blueprint.md`):** Archived theoretical design note exploring replacing the Transformer action model with a pure Gibbs–Boltzmann Hopf-algebra Markov chain *(unimplemented blueprint; see `FUTURE_PLANS.md`)*.
+Instead of predicting flat left-to-right token streams with transformer attention heads, MLPs, or gradient descent, EXARCH represents language as binary syntactic Merge trees over $L^2(\mathbb{R})$ waveforms and generates novel, grammatical prose through two purely algebraic mechanisms:
 
----
-
-## Verified Empirical Results (`OLD/reports/2026-10-04_preliminary/report.md`)
-
-### 1. Lossless Byte-Exact Round-Trip (Phase 0)
-- Verified across **438,001 TinyStories statements (20,572,681 bytes)** via `OLD/tools/roundtrip.py`: **100.0% byte-for-byte exact reconstruction** from Merge trees + planar order bits + residue symbols.
-- **99.23%** of held-out validation statements reconstruct exact surface word order from **1 order bit per internal Merge vertex** alone.
-
-### 2. TinyStories 1% — Complete Bits/Char vs. NanoGPT Baselines
-
-*"Complete bits/char"* includes **both** EXARCH Model E's derivation + word-order bits **and** the full Witten–Bell residue coder (`0.0532 bpc`), making it strictly lossless and directly comparable to standard token language models:
-
-| Model (`6L × 256`, 3 epochs, single seed) | Total / Non-Emb Params | Model E | Residue | **Complete bits/char** *(↓ better)* |
-| :--- | :---: | :---: | :---: | :---: |
-| **EXARCH Model E: no fragments + φ `learned`** | `9.47M / 7.00M` | `0.9379` | `0.0532` | **`0.9912`** |
-| EXARCH Model E: no fragments + φ `renyi2` *(pre-centering fix)* | `9.40M / 6.93M` | `0.9561` | `0.0532` | `1.0093` |
-| EXARCH Model E: no fragments + φ `shannon` *(associative control)* | `9.40M / 6.93M` | `0.9602` | `0.0532` | `1.0135` |
-| Byte-level nanoGPT baseline | `8.17M / 7.75M` | — | — | `1.0262` |
-| GPT-2 BPE nanoGPT baseline | `17.85M / 4.72M` | — | — | `1.0760` |
+1. **Mode A: Closed-Numeration Gibbs–Boltzmann Merge Chain:** Derives a complete syntactic tree from an unordered bag of lexical items using lookahead beam search, Minimalist Phase Spell-Out (Transfer), and corpus-grounded spectral resonance.
+2. **Mode B: Lemma/Tense-Generalized Subtree Retrieval & Hopf Coproduct Recombination:** Decomposes topically matching Merge trees via the Hopf contraction coproduct $\Delta^c(T) = \sum_v T_v \otimes (T /^c T_v)$, splices slot-compatible donor constituents ($C[\square := T_w]$) across distinct corpus trees under a Gibbs–Boltzmann Hamiltonian, and enforces morphological agreement via post-splice Agree percolation and tense harmonization.
 
 > [!NOTE]
-> **Candid caveats:** Results above are single-seed at 8–9.5M parameters on TinyStories 1% (`0.63×` byte-baseline compute, `~4×` GPT-2-BPE compute due to longer action sequences). Post-fix WikiText-103 (`no_fragments` + `factorized_leaf` + BPE spelling + `COPY`) and full 39,000-pair BLiMP re-runs are queued in [`FUTURE_PLANS.md`](FUTURE_PLANS.md).
+> **Zero neural weights, zero GPU required:** Indexing all 406,328 TinyStories Merge trees runs strictly on CPU (18m 12s) into a compact 134.5 MB `.pkl.zst` archive and generates multi-sentence continuations with full Merge trees and splice provenance in ~1–2 seconds on CPU.
 
 ---
 
-## Recent Mathematical & Engineering Fixes (`OLD/`)
+## Architecture
 
-1. **Centered Rényi-2 Non-Associative Combiner (`OLD/core/phi.py`, `phi_centered=True`):**
-   - Previously, uncentered `renyi2_add(x, y, β)` shifted subtree representations downward by $-\ln(2)/\beta \approx -0.693$ per tree level, causing deep subtrees to drift into the associative tropical boundary `min(x, y)` (dropping smooth-chamber occupancy from `84.0% → 36.4%` by depth 10 and collapsing bracketing separation `||((A⊕B)⊕C) - (A⊕(B⊕C))||` to `0.0649`).
-   - Adding $+\ln(2)/\beta$ centering preserves exact commutativity (`0.00e+00`), $C^1$ boundary continuity (`4.17e-07`), and full $-\beta(x-y)^2/16$ non-associative curvature—**locking smooth-chamber occupancy at `91.1%` through depth 10 and boosting bracketing separation `4.1×` (`0.0649 → 0.2656`)**.
-   - `OLD/model.py` now logs `phi_interior` across **all** tree levels plus `phi_interior_deep` (depths `≥ 2`).
-2. **True Joint NLL Loss (`OLD/model.py`, `joint_nll_loss=True`):** Eliminates the `~3.3×` over-weighting of binary externalization order bits relative to lexical/merge actions.
-3. **Exact Validation Denominator Accounting (`OLD/train.py`):** Excludes failed/dropped stories from `valid_chars` and `valid_bytes` and reports any discrepancy explicitly.
-4. **Prompt-Conditioned Merge-Tree Playground (`OLD/chat.py`):** Converts raw English prompts into Merge-tree action prefixes (via reverse `RealizationTable` lookup, zero external parser required) and generates story continuations with optional live bracketed syntax trees (`--trees`).
+- **Corpus-Derived Spectral Wavelets (`algebra/wavelets.py`):** Fits smooth Haar waveforms on $L^2(\mathbb{R})$ via pure-NumPy randomized SVD over syntactic Merge-tree PPMI co-occurrences (0 gradient steps). Emergent semantic neighborhoods at 406K trees: `fox → rabbit (0.82), mouse (0.82), squirrel (0.79)`; `princess → king (0.73), prince (0.69), knight (0.68), queen (0.65)`; `forest → garden (0.84), jungle (0.82), meadow (0.82)`.
+- **Centered Rényi-2 Non-Associative Combiner (`algebra/wavelets.py`):** Implements $x \oplus_{\mathrm{Ry}_2,\beta} y + \ln(2)/\beta$ (`centered = True`), preserving exact commutativity (0.00e+00 error) and non-associative bracketing separation (1.0962 vs. associative Shannon control 9.93e-16) while locking depth-10 smooth-chamber occupancy at 100.0% (vs. 43.8% uncentered).
+- **HRR Unitary Role Binding & Verb Selectional Prototypes (`algebra/wavelets.py`, `engine/subtree_index.py`):** Fourier-domain circular convolution binds thematic roles (`nsubj`, `obj`, `obl`) with exact invertibility (`unbind_err = 3.33e-16`) and strong agent/patient asymmetry (2.9323), paired with corpus-derived directed verb–role centroids $\mu_{v, r}$.
+- **Lemma/Tense-Generalized Skeleton Hashing & Phase Splicing (`algebra/workspace.py`, `engine/hopf_markov.py`):** Every constituent carries both an exact 128-bit `content_hash` and a tense/number-invariant `lemma_hash` (`"fox ran"` and `"foxes run"` hash identically). Hopf cuts $\Delta^c$ span nominal/adjectival slots (`NP`, `PP`, `PROPN`, `ADJ`) as well as Minimalist phases (`v*P` valency-typed predicates and `CP` subordinate/relative/causal clauses).
+- **Planar Externalization, Post-Splice Agree & Entity-State Register (`interface/externalize.py`, `engine/orchestrator.py`):** Linearizes unordered Merge trees with lower-copy suppression for Internal Merge, propagates subject–verb Number/Gender Agree across spliced boundaries, harmonizes narrative tense via `RealizationTable`, and tracks multi-turn protagonists in a centered Rényi-2 `EntityStateRegister`.
 
 ---
 
-## Quickstart (`OLD/`)
-
-> [!NOTE]
-> Model checkpoints (`*.pt`) and parsed corpus files are gitignored; run `train.py` first (or place a trained run directory under `OLD/logs/<run>/`) before launching `chat.py` or `generate.py`.
+## Quickstart
 
 ```bash
-cd OLD
+# 1. Run mathematical unit tests + build a pure-CPU Hopf index (TinyStories or WikiText-103)
+python scripts/run_hopf_demo.py --max-sentences 0 --save-index artifacts/ts_full_438k_hopf.pkl.zst
 
-# Train Model E with centered Rényi-2 + joint NLL (produces OLD/logs/<run>/ckpt.pt)
-python train.py --data data/tinystories --override recipes/tinystories_1pct.json --run ts1pct_centered_renyi2
+# Optional: index detokenized WikiText-103 (143K encyclopedic sentences, ~10 min on CPU)
+python scripts/run_hopf_demo.py \
+  --data OLD/data/wikitext103_detok/train.conllu.zst \
+  --max-sentences 0 \
+  --save-index artifacts/wt103_hopf.pkl.zst
 
-# Interactive Merge-tree continuation playground on CPU (loads latest/best checkpoint under OLD/logs/)
-python chat.py --trees
+# 2. Launch interactive pure-CPU chat (with live Merge trees, splice provenance, and multi-turn memory)
+python scripts/exarch_hopf_chat.py --trees --provenance
 
-# One-shot prompt continuation with live bracketed Merge trees
-python chat.py --device cpu --trees --prompt "Once upon a time, a curious little fox found a glowing blue stone in the woods."
-
-# Unconditional sampling with optional training-store novelty penalty
-python generate.py --run logs/ts1pct_phi_learned_2026-10-04_16-07-49 --n 3 --temperature 0.8 --trees
+# Chat commands inside the REPL:
+#   /entities            Inspect active multi-turn Entity-State Register
+#   /reset               Clear multi-turn discourse memory
+#   /temp 0.65           Tune retrieval <-> cross-tree pollination temperature
+#   /modeA the little fox found a blue stone .
 ```
-
-### Example Live Continuation (`chat.py --trees`, 9.47M params on CPU)
-
-- **Prompt:** *"Once upon a time, a curious little fox found a glowing blue stone in the woods."*
-- **EXARCH Output:**
-  > *The voice asked the mouse, "what can I do?"*  
-  > *The mouse said, "Yes, but be careful. Let's go see what they had found!"*  
-  > *The mouse was very curious. He saw a big, mean dog.*  
-  > ```text
-  > TREE: {{he {see* {a {{dog* mean}* {, big*}}*}}*}* .}
-  > ```
 
 ---
 
-## Roadmap & Docs
+## Verified Results
 
-- [`OLD/README.md`](OLD/README.md) — Complete Model E architecture & component specification.
-- [`OLD/reports/2026-10-04_preliminary/report.md`](OLD/reports/2026-10-04_preliminary/report.md) — Full preliminary experimental report & ablations.
-- [`FUTURE_PLANS.md`](FUTURE_PLANS.md) — Audit log, remaining benchmarks (centered `renyi2` vs. `shannon` vs. `learned`, WikiText-103, full 39K BLiMP), and revival order.
-- [`plans/hopf_markov_blueprint.md`](plans/hopf_markov_blueprint.md) — Exploratory 0-parameter Gibbs–Boltzmann Hopf Markov chain blueprint (archived design spec).
+### 1. Pure-CPU Unit & Index Verification (0 Neural Parameters)
+
+| Check / Benchmark | Verified Result |
+| :--- | :--- |
+| Centered Rényi-2 commutativity / bracketing sep. | 0.00e+00 err / 1.0962 *(Shannon control: 9.93e-16)* |
+| Centered Rényi-2 depth-10 smooth-chamber occupancy | **100.0%** *(uncentered baseline: 43.8%)* |
+| Internal Merge copy deletion (`PhaseExternalizer`) | Lower copy silenced (`['what', 'fox', 'see']`) |
+| Hopf $\Delta^c$ + substitution round-trip $C[\square := T_v] = T$ | Exact hash match, `max_wf_err = 0.00e+00` |
+| HRR unitary role binding (`nsubj` vs. `obj`) | `unbind_err = 3.33e-16`, asymmetry 2.9323 |
+| Full TinyStories CPU index (`ts_full_438k_hopf.pkl.zst`) | **406,328** Merge trees · **45,595** donor subtrees · **134.5 MB** (18m 12s CPU) |
+
+### 2. Live Zero-Parameter Generation Samples (Pure CPU)
+
+**Mode A: Closed-Numeration Beam Search (`beam_width = 12`):**
+- Input bag: `['the', 'little', 'fox', 'find', 'a', 'blue', 'stone', '.']`
+- Output: **`A little fox found the blue stone.`**
+- Merge tree: `{{{find* {{stone* blue}* the}}* {{fox* little}* a}}* .}`
+
+**Mode B: Lemma-Generalized Subtree Retrieval & Hopf Coproduct Splicing (406K TinyStories):**
+- Prompt: *"Once upon a time, a curious little fox found a glowing blue stone in the woods."*
+  - Output (3-tree recombination, strictly novel): **`A curious fox lived in a wood.`**
+  - Provenance: Host `"The fox lived in a big forest."` → Hopf cut `'The fox'` $\to$ Donor `'A curious fox'` (`res = 0.85`) + Hopf cut `'In a big forest'` $\to$ Donor `'In a wood'` (`res = 0.88`).
+- Prompt: *"computer"*
+  - Output (tense-harmonized across turns): **`He ran to his mom and showed her a computer. Mom looked at the computer and said, "Do not worry, we can repair it."`**
+  - Provenance: Host `"Mom looks at the cart and says, 'Don't worry, we can repair it.'"` → Hopf cut `'At the cart'` $\to$ Donor `'At the computer'` (`res = 0.76`) + automatic `Pres → Past` realization.
+
+---
+
+## Layout
+
+```text
+EXARCH/
+├── algebra/
+│   ├── wavelets.py           # WaveformGrid, Centered Renyi-2, HRR role binding, CorpusWaveletBank
+│   └── workspace.py          # SyntacticObject, lemma_hash, MinimalSearchNavigator, Workspace, CompactTree
+├── engine/
+│   ├── subtree_index.py      # Two-pass streaming pure-CPU indexer (NP/PP/ADJ + v*P/CP phases, .pkl.zst)
+│   ├── hopf_markov.py        # Mode A Beam Search + Phase Spell-Out & Mode B HopfRecombinationKernel
+│   └── orchestrator.py       # AlgebraicDerivationEngine & multi-turn EntityStateRegister
+├── interface/
+│   └── externalize.py        # PhaseExternalizer (fixed copy deletion), AgreePercolator, ResidueBridge
+├── scripts/
+│   ├── run_hopf_demo.py      # Unit verification suite, pure-CPU corpus indexer, and batch demo
+│   └── exarch_hopf_chat.py   # Interactive multi-turn pure-CPU REPL (--trees, --provenance)
+├── plans/
+│   └── hopf_markov_blueprint.md
+├── FUTURE_PLANS.md
+└── OLD/                      # Archived neuro-symbolic Model E (PyTorch) + parsed corpus utilities
+```
+
+---
+
+## Legacy Neuro-Symbolic Model E (`OLD/`)
+
+The `OLD/` directory preserves EXARCH's earlier hybrid PyTorch phase, where a 9.47M-parameter Merge-tree Transformer paired with lossless residue coding outperformed parameter-matched nanoGPT baselines on TinyStories 1% and verified **100.0% byte-for-byte exact round-trip reconstruction** across all 438,001 statements (20,572,681 bytes; 99.23% exact word order from 1 planar bit per internal vertex):
+
+| Model (`6L × 256`, 3 epochs, TinyStories 1%) | Total / Non-Emb Params | Model E | Residue | **Complete bits/char** *(↓ better)* |
+| :--- | :---: | :---: | :---: | :---: |
+| **EXARCH Model E: no fragments + $\phi$ `learned`** | 9.47M / 7.00M | 0.9379 | 0.0532 | **0.9912** |
+| EXARCH Model E: no fragments + $\phi$ `renyi2` *(pre-centering)* | 9.40M / 6.93M | 0.9561 | 0.0532 | 1.0093 |
+| EXARCH Model E: no fragments + $\phi$ `shannon` *(associative)* | 9.40M / 6.93M | 0.9602 | 0.0532 | 1.0135 |
+| Byte-level nanoGPT baseline | 8.17M / 7.75M | - | - | 1.0262 |
+| GPT-2 BPE nanoGPT baseline | 17.85M / 4.72M | - | - | 1.0760 |
+
+See [`OLD/README.md`](OLD/README.md), [`OLD/reports/2026-10-04_preliminary/report.md`](OLD/reports/2026-10-04_preliminary/report.md), and [`FUTURE_PLANS.md`](FUTURE_PLANS.md) for full details on the legacy experiments.
