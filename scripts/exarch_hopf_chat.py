@@ -3,8 +3,11 @@
 
 """scripts/exarch_hopf_chat.py — Interactive Pure-CPU CLI for EXARCH (0 Neural Parameters).
 
-Supports single OR comma-separated multi-corpus federated .pkl.zst shards:
-  python scripts/exarch_hopf_chat.py --index artifacts/wt103_hopf.pkl.zst,artifacts/ts_full_438k_hopf.pkl.zst --trees --provenance
+Supports single OR comma-separated multi-corpus federated .pkl.zst shards, plus:
+  - Mode B (default): Hopf Coproduct Recombination C[□ := T_w]
+  - Mode C (`/modeC`): Phase-Level Constructive Clause Assembly (synthesizes brand-new clauses from 3-5 trees!)
+  - `/factual`: Zero-hallucination PROPN/date/number lock for factual QA
+  - `/modeA <words>`: Closed-numeration Beam-12 Merge derivation
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ if str(EXARCH_ROOT) not in sys.path:
 from engine.federated import FederatedHopfEngine
 
 
-def run_prompt(
+def run_mode_b(
     fed: FederatedHopfEngine,
     prompt: str,
     n_sentences: int,
@@ -44,14 +47,15 @@ def run_prompt(
             ent_str = " | entities=" + ",".join(f"{e.name}({e.salience:.1f})" for e in top_e)
     intent_str = f" | intent={analysis.question_intent}" if analysis.question_intent else ""
     shard_str = f" | shard={shard_name}" if len(fed.shards) > 1 else ""
+    fact_str = " | FACTUAL" if active_eng.cfg.factual_mode else ""
     print(
-        f"\n[EXARCH 0-param CPU | {dt_ms:.1f} ms{shard_str}{intent_str} | "
+        f"\n[EXARCH Mode B | {dt_ms:.1f} ms{shard_str}{intent_str}{fact_str} | "
         f"tense={analysis.target_tense or 'Auto'} | lemmas={lemmas}{ent_str}]"
     )
     print("  " + " ".join(s.text for s in sents))
     if show_prov or show_trees:
         for i, s in enumerate(sents, 1):
-            tag = "NOVEL" if s.is_novel else "VERBATIM"
+            tag = "NOVEL" if s.is_novel else "EXACT-FACT"
             print(f"  [{i}] ({tag} | H={s.energy:.2f} | sim={s.prompt_similarity_count} | res={s.waveform_resonance:.2f}) {s.text}")
             if show_prov:
                 print(f"      Host[{s.host_sent_id}]: {s.host_text}")
@@ -60,6 +64,43 @@ def run_prompt(
                         f"      Cut {sp.slot_sig}: '{sp.cut_text}' -> Donor[{sp.donor_sent_id}] "
                         f"'{sp.donor_text}' (res={sp.waveform_resonance:.2f})"
                     )
+            if show_trees:
+                print(f"      Tree: {s.tree.bracket()}")
+    print()
+
+
+def run_mode_c(
+    fed: FederatedHopfEngine,
+    prompt: str,
+    n_sentences: int,
+    show_trees: bool,
+    show_prov: bool,
+    seed: int,
+) -> None:
+    t0 = time.perf_counter()
+    shard_name, analysis, sents = fed.synthesize_clauses(prompt, n_sentences=n_sentences, seed=seed)
+    dt_ms = (time.perf_counter() - t0) * 1000.0
+    active_eng = next(sh.engine for sh in fed.shards if sh.name == shard_name)
+    lemmas = sorted(active_eng.index.lexicon.lemma_string(lid) for lid in analysis.content_lemma_ids)
+    shard_str = f" | shard={shard_name}" if len(fed.shards) > 1 else ""
+    print(
+        f"\n[EXARCH Mode C Constructive Synthesis | {dt_ms:.1f} ms{shard_str} | "
+        f"tense={analysis.target_tense or 'Auto'} | lemmas={lemmas}]"
+    )
+    if not sents:
+        print("  [No v*P/CP phase bank in loaded shard(s); index with Extensions 1-2 or use Mode B.]\n")
+        return
+    print("  " + " ".join(s.text for s in sents))
+    if show_prov or show_trees:
+        for i, s in enumerate(sents, 1):
+            tag = "SYNTH" if s.is_novel else "VERBATIM"
+            print(
+                f"  [{i}] ({tag} | {len(s.pieces)} trees fused | H={s.energy:.2f} | "
+                f"cov={s.prompt_coverage_count} | res={s.waveform_resonance:.2f}) {s.text}"
+            )
+            if show_prov:
+                for pc in s.pieces:
+                    print(f"      + {pc.role:10s} [sent {pc.source_sent_id:6d}]: '{pc.text}' (fit={pc.resonance:.2f})")
             if show_trees:
                 print(f"      Tree: {s.tree.bracket()}")
     print()
@@ -93,12 +134,14 @@ def main() -> None:
         default=str(EXARCH_ROOT / "artifacts" / "wt103_hopf.pkl.zst"),
         help="Path (or comma-separated paths for federated multi-corpus routing) to .pkl.zst index(es)",
     )
+    parser.add_argument("--mode", choices=["b", "c"], default="b", help="Default generation mode: b (Hopf splice) or c (Phase synthesis)")
+    parser.add_argument("--factual", action="store_true", help="Enable zero-hallucination PROPN/date/number lock in Mode B")
     parser.add_argument("--prompt", type=str, default="", help="One-shot prompt (omit for interactive REPL)")
     parser.add_argument("--n-sentences", type=int, default=3, help="Sentences per continuation")
     parser.add_argument("--temperature", type=float, default=0.45, help="Gibbs-Boltzmann temperature")
     parser.add_argument("--no-memory", action="store_true", help="Disable multi-turn Entity-State Register")
     parser.add_argument("--trees", action="store_true", help="Show bracketed Merge trees")
-    parser.add_argument("--provenance", action="store_true", help="Show Hopf cut & donor provenance")
+    parser.add_argument("--provenance", action="store_true", help="Show Hopf cut / phase provenance")
     parser.add_argument("--seed", type=int, default=42, help="Random seed")
     args = parser.parse_args()
 
@@ -113,23 +156,30 @@ def main() -> None:
     t0 = time.perf_counter()
     print(f"Loading {len(raw_paths)} EXARCH HopfSubtreeIndex shard(s) ...")
     fed = FederatedHopfEngine.from_paths(raw_paths, temperature=args.temperature, seed=args.seed)
+    if args.factual:
+        fed.set_factual_mode(True)
     tot_trees = sum(len(sh.engine.index.sentences) for sh in fed.shards)
     tot_donors = sum(len(sh.engine.index.donors) for sh in fed.shards)
+    phase_ready = [sh.name for sh in fed.shards if sh.engine.clause_assembler.has_phase_banks]
     print(
         f"Ready in {time.perf_counter() - t0:.2f}s | {len(fed.shards)} shard(s) | "
-        f"{tot_trees:,} Merge trees | {tot_donors:,} donor subtrees | 0 neural params (PURE CPU)"
+        f"{tot_trees:,} Merge trees | {tot_donors:,} donor subtrees | Mode-C shards={phase_ready} | 0 neural params"
     )
 
     use_memory = not args.no_memory
+    active_mode = args.mode
     if args.prompt:
-        run_prompt(fed, args.prompt, args.n_sentences, args.trees, args.provenance, args.seed, use_memory=False)
+        if active_mode == "c":
+            run_mode_c(fed, args.prompt, args.n_sentences, args.trees, args.provenance, args.seed)
+        else:
+            run_mode_b(fed, args.prompt, args.n_sentences, args.trees, args.provenance, args.seed, use_memory=False)
         return
 
-    print("Commands: /entities, /reset, /temp <T>, /modeA <shuffled words>, /quit")
+    print("Commands: /modeB, /modeC [prompt], /factual, /temp [T], /entities, /reset, /modeA <words>, /quit")
     turn = 0
     while True:
         try:
-            prompt = input("\nPrompt> ").strip()
+            prompt = input(f"\n[{active_mode.upper()}] Prompt> ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nBye!")
             break
@@ -140,10 +190,17 @@ def main() -> None:
             print("  [Entity-State Register cleared across all shards]")
             continue
         if prompt == "/entities":
+            any_e = False
             for sh in fed.shards:
                 ents = sh.engine.entity_register.top_entities(6)
                 if ents:
+                    any_e = True
                     print(f"  [{sh.name}] " + ", ".join(f"{e.name}({e.salience:.2f})" for e in ents))
+            if not any_e:
+                print("  [No active entities yet]")
+            continue
+        if prompt == "/temp":
+            print(f"  [Current temperature = {fed.shards[0].engine.cfg.temperature:.2f}]")
             continue
         if prompt.startswith("/temp "):
             try:
@@ -153,12 +210,32 @@ def main() -> None:
             except ValueError:
                 print("  Usage: /temp 0.6")
             continue
+        if prompt == "/factual":
+            cur = not fed.shards[0].engine.cfg.factual_mode
+            fed.set_factual_mode(cur)
+            print(f"  [Factual PROPN/date/number lock = {'ON' if cur else 'OFF'}]")
+            continue
+        if prompt == "/modeB":
+            active_mode = "b"
+            print("  [Switched to Mode B: Hopf Coproduct Recombination]")
+            continue
+        if prompt == "/modeC":
+            active_mode = "c"
+            print("  [Switched to Mode C: Phase-Level Constructive Clause Assembly]")
+            continue
+        if prompt.startswith("/modeC "):
+            turn += 1
+            run_mode_c(fed, prompt.split(None, 1)[1], args.n_sentences, args.trees, args.provenance, args.seed + turn)
+            continue
         if prompt.startswith("/modeA "):
             run_mode_a_words(fed, prompt.split(None, 1)[1])
             continue
 
         turn += 1
-        run_prompt(fed, prompt, args.n_sentences, args.trees, args.provenance, args.seed + turn, use_memory=use_memory)
+        if active_mode == "c":
+            run_mode_c(fed, prompt, args.n_sentences, args.trees, args.provenance, args.seed + turn)
+        else:
+            run_mode_b(fed, prompt, args.n_sentences, args.trees, args.provenance, args.seed + turn, use_memory=use_memory)
 
 
 if __name__ == "__main__":

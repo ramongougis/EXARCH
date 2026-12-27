@@ -315,8 +315,10 @@ class ResidueBridge:
                 )
             )
 
-        # English phonological a/an agreement across spliced boundaries
+        # English phonological a/an agreement strictly on determiners (prevents math variable 'matrix A' -> 'matrix An'!)
         for i in range(len(forms) - 1):
+            if leaf_yield[i].upos != "DET":
+                continue
             low = forms[i].lower()
             nxt = forms[i + 1]
             if low in ("a", "an") and nxt and nxt[0].isalpha():

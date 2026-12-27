@@ -97,6 +97,7 @@ class DerivationConfig:
     temperature: float = 0.45
     allow_internal_merge: bool = True
     max_splices_per_sentence: int = 2
+    factual_mode: bool = False
     seed: int = 42
 
 
@@ -494,6 +495,14 @@ class HopfRecombinationKernel:
             slot_best_donors: List[Tuple[Path, SyntacticObject, SlotSignature, SyntacticObject, List[Tuple[DonorConstituent, SyntacticObject, float, int, float]]]] = []
 
             for path, tv, sig in slots:
+                # Zero-Hallucination /factual lock: never overwrite proper names, dates, or numeric facts!
+                if self.cfg.factual_mode:
+                    if sig[0] == "PROPN":
+                        continue
+                    tv_lvs_check = tv.iter_leaves()
+                    if any(lf.upos in ("PROPN", "NUM") or any(ch.isdigit() for ch in lf.lemma) for lf in tv_lvs_check):
+                        continue
+
                 # Check if an ADJ slot already has an adjacent ADV intensifier in its parent
                 parent_has_intensifier = False
                 if sig[0] == "ADJ" and len(path) >= 1:
@@ -632,12 +641,12 @@ class HopfRecombinationKernel:
                         + sel_bonus
                         + phase_bonus
                     )
-                    min_s = 0.40 if sig[0] in ("CP", "vP") else self.cfg.min_slot_resonance
-                    min_h = 0.25 if is_light_vp else (0.15 if sig[0] in ("CP", "vP") else self.cfg.min_head_resonance)
+                    min_s = 0.78 if self.cfg.factual_mode else (0.40 if sig[0] in ("CP", "vP") else self.cfg.min_slot_resonance)
+                    min_h = 0.45 if self.cfg.factual_mode else (0.25 if is_light_vp else (0.15 if sig[0] in ("CP", "vP") else self.cfg.min_head_resonance))
                     entry = (d, d_tree, d_score, n_sim, 0.55 * res_slot + 0.45 * res_head)
                     if res_slot >= min_s and res_head >= min_h:
                         scored_donors.append(entry)
-                    elif not is_light_vp and res_slot >= 0.30 and res_head >= 0.10:
+                    elif not self.cfg.factual_mode and not is_light_vp and res_slot >= 0.30 and res_head >= 0.10:
                         fallback_donors.append(entry)
 
                 chosen_pool = scored_donors if scored_donors else fallback_donors
@@ -646,6 +655,19 @@ class HopfRecombinationKernel:
                     slot_best_donors.append((path, tv, sig, ctx, chosen_pool[:4]))
 
             if not slot_best_donors:
+                # In /factual mode, allow exact citation-backed host retrieval when all slots are locked facts
+                if self.cfg.factual_mode:
+                    candidates.append(
+                        self._score_recombination(
+                            host_sid=sid,
+                            host_text=host.surface_text,
+                            host_tree=host_tree,
+                            new_tree=host_tree,
+                            splices=[],
+                            query_lemmas=query_lemmas,
+                            query_waveform=query_waveform,
+                        )
+                    )
                 continue
 
             # Single-cut Hopf recombinations C[□ := T_w]

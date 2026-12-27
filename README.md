@@ -27,7 +27,8 @@
 Instead of predicting flat left-to-right token streams with transformer attention heads, MLPs, or gradient descent, EXARCH represents language as binary syntactic Merge trees over $L^2(\mathbb{R})$ waveforms and generates novel, grammatical prose through two purely algebraic mechanisms:
 
 1. **Mode A: Constructive Merge Derivation:** Derives a complete syntactic tree from an unordered bag of lexical items using lookahead beam search, Minimalist Phase Spell-Out (Transfer), and corpus-grounded spectral resonance.
-2. **Mode B: Hopf Coproduct Recombination:** Decomposes topically matching Merge trees via the Hopf contraction coproduct $\Delta^c(T) = \sum_v T_v \otimes (T /^c T_v)$, splices slot-compatible donor constituents ($C[\square := T_w]$) across distinct corpus trees under a Gibbs-Boltzmann Hamiltonian, and enforces morphological agreement via post-splice Agree percolation and tense harmonization.
+2. **Mode B: Hopf Coproduct Recombination:** Decomposes topically matching Merge trees via the Hopf contraction coproduct $\Delta^c(T) = \sum_v T_v \otimes (T /^c T_v)$, splices slot-compatible donor constituents ($C[\square := T_w]$) across distinct corpus trees under a Gibbs-Boltzmann Hamiltonian (with optional `/factual` `PROPN`/date/number locking), and enforces morphological agreement via post-splice Agree percolation and tense harmonization.
+3. **Mode C: Phase-Level Constructive Clause Assembly:** Synthesizes brand-new Merge trees from scratch out of 3–5 completely distinct corpus sentences (`Subject DP` + `v*P` predicate with optional internal object splice + adjunct `PP` + subordinate `CP`) scored by directed verb–role selectional prototypes and HRR role-bound coherence.
 
 
 ## Architecture
@@ -55,9 +56,12 @@ python scripts/run_hopf_demo.py \
 python scripts/exarch_hopf_chat.py --index artifacts/wt103_hopf.pkl.zst,artifacts/ts_full_438k_hopf.pkl.zst --trees --provenance
 
 # Chat commands inside the REPL:
+#   /modeB               Hopf Coproduct Recombination (default)
+#   /modeC [prompt]      Phase-Level Constructive Clause Assembly (3-5 trees fused from scratch!)
+#   /factual             Toggle zero-hallucination PROPN/date/number lock for factual QA
+#   /temp [0.65]         Inspect or tune retrieval <-> cross-tree pollination temperature
 #   /entities            Inspect active multi-turn Entity-State Register
 #   /reset               Clear multi-turn discourse memory
-#   /temp 0.65           Tune retrieval <-> cross-tree pollination temperature
 #   /modeA the little fox found a blue stone .
 ```
 
@@ -127,6 +131,7 @@ EXARCH/
 ├── engine/
 │   ├── subtree_index.py      # Two-pass streaming pure-CPU indexer (NP/PP/ADJ + v*P/CP phases, Wh-router)
 │   ├── hopf_markov.py        # Mode A Constructive Merge Derivation + Phase Spell-Out & Mode B HopfRecombinationKernel
+│   ├── clause_assembler.py   # Mode C Phase-Level Constructive Clause Assembly (3-5 distinct trees fused)
 │   ├── orchestrator.py       # AlgebraicDerivationEngine & multi-turn EntityStateRegister
 │   └── federated.py          # Multi-corpus shard router (FederatedHopfEngine)
 ├── interface/

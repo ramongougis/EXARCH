@@ -3,6 +3,7 @@
 
 """EXARCH pure-CPU Hopf-algebraic subtree index, Gibbs-Boltzmann kernels, and derivation orchestrator."""
 
+from .clause_assembler import AssembledSentence, HopfClauseAssembler, PhasePiece
 from .federated import FederatedHopfEngine, ShardEntry
 from .hopf_markov import (
     DerivationConfig,

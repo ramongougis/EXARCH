@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from engine.clause_assembler import AssembledSentence
 from engine.hopf_markov import DerivationConfig
 from engine.orchestrator import AlgebraicDerivationEngine, GeneratedSentence
 from engine.subtree_index import HopfSubtreeIndex, PromptAnalysis
@@ -54,6 +55,12 @@ class FederatedHopfEngine:
         for sh in self.shards:
             sh.engine.cfg.temperature = temp
             sh.engine.recombination_kernel.cfg.temperature = temp
+            sh.engine.clause_assembler.cfg.temperature = temp
+
+    def set_factual_mode(self, enabled: bool) -> None:
+        for sh in self.shards:
+            sh.engine.cfg.factual_mode = bool(enabled)
+            sh.engine.recombination_kernel.cfg.factual_mode = bool(enabled)
 
     def reset(self) -> None:
         for sh in self.shards:
@@ -104,4 +111,24 @@ class FederatedHopfEngine:
         analysis, sents = chosen.engine.generate_continuation(
             prompt, n_sentences=n_sentences, seed=seed, use_memory=use_memory
         )
+        return chosen.name, analysis, sents
+
+    def synthesize_clauses(
+        self,
+        prompt: str,
+        n_sentences: int = 3,
+        seed: Optional[int] = None,
+    ) -> Tuple[str, PromptAnalysis, List[AssembledSentence]]:
+        """Mode C: Route to best phase-equipped shard and synthesize brand-new clauses from scratch."""
+        phase_shards = [sh for sh in self.shards if sh.engine.clause_assembler.has_phase_banks]
+        if not phase_shards:
+            chosen = self.route(prompt)
+        elif len(phase_shards) == 1:
+            chosen = phase_shards[0]
+        else:
+            scored = [(self._score_shard(sh, prompt), sh) for sh in phase_shards]
+            scored.sort(key=lambda x: -x[0])
+            chosen = scored[0][1]
+            self.last_shard_name = chosen.name
+        analysis, sents = chosen.engine.synthesize_clauses(prompt, n_sentences=n_sentences, seed=seed)
         return chosen.name, analysis, sents

@@ -22,6 +22,7 @@ import numpy as np
 
 from algebra.wavelets import RenyiSemiringCombiner
 from algebra.workspace import SyntacticObject, Workspace
+from engine.clause_assembler import AssembledSentence, HopfClauseAssembler, PhasePiece
 from engine.hopf_markov import (
     DerivationConfig,
     HopfRecombinationKernel,
@@ -175,7 +176,22 @@ class AlgebraicDerivationEngine:
             externalizer=self.externalizer,
             residue_bridge=self.residue,
         )
+        self.clause_assembler = HopfClauseAssembler(
+            index=self.index,
+            externalizer=self.externalizer,
+            residue=self.residue,
+            config=self.cfg,
+        )
         self.entity_register = EntityStateRegister(self.index, self.combiner)
+
+    def synthesize_clauses(
+        self,
+        prompt: str,
+        n_sentences: int = 3,
+        seed: Optional[int] = None,
+    ) -> Tuple[PromptAnalysis, List[AssembledSentence]]:
+        """Mode C: Phase-Level Constructive Clause Assembly from 3-5 distinct corpus trees."""
+        return self.clause_assembler.assemble_sentences(prompt, n_sentences=n_sentences, seed=seed)
 
     def make_leaf(self, lemma: str, upos: str = "NOUN", feats: str = "_") -> SyntacticObject:
         lid = self.index.lexicon.lemma_rank(lemma)
