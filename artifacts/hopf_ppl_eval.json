@@ -1,0 +1,68 @@
+[
+  {
+    "corpus": "TinyStories 1%",
+    "n_intrinsic_sents": 600,
+    "intrinsic_hopf_tsg_word_ppl": 302.077,
+    "intrinsic_hopf_tsg_bpc": 2.033,
+    "gpt2_valid_ref_ppl": 56.308,
+    "gpt2_valid_ref_bpc": 1.3434,
+    "n_generation_prompts": 30,
+    "exarch_gpt2_cond_ppl": 13.074,
+    "exarch_gpt2_standalone_ppl": 27.178,
+    "human_gpt2_cond_ppl": 15.737,
+    "human_gpt2_standalone_ppl": 33.016,
+    "exact_novelty_pct": 98.33,
+    "host_4gram_novelty_pct": 41.96,
+    "mean_ms_per_sentence": 1740.4,
+    "samples": [
+      {
+        "prompt": "Once upon a time, in a big forest, there lived a rhinoceros named Roxy.",
+        "exarch": "Once for a little time, in a big green forest, there lived an obedient rhinoceros named Remy. Once for a long time, in a big forest, a little rabbit named Remy lived.",
+        "human": "Roxy loved to climb. She climbed trees, rocks, and hills."
+      },
+      {
+        "prompt": "Once upon a time, in a small yard, there was a small daisy.",
+        "exarch": "Once for a long time, there was a small dog named Daisy. Once for a long time, in a small yard, there was a chubby dog named Spot.",
+        "human": "The daisy had a name. Her name was Daisy."
+      },
+      {
+        "prompt": "Once upon a time, there was a thoughtful girl named Sue.",
+        "exarch": "Once upon a time, there was a so thoughtful little girl named Sue. Sue loved to spend time with your name in the garden.",
+        "human": "Sue loved to help her mom around the house. One day, her mom asked her to wipe the table after they ate their lunch."
+      }
+    ]
+  },
+  {
+    "corpus": "WikiText-103 (~3.7%)",
+    "n_intrinsic_sents": 600,
+    "intrinsic_hopf_tsg_word_ppl": 39678.99,
+    "intrinsic_hopf_tsg_bpc": 2.8802,
+    "gpt2_valid_ref_ppl": 94.708,
+    "gpt2_valid_ref_bpc": 1.4112,
+    "n_generation_prompts": 30,
+    "exarch_gpt2_cond_ppl": 32.961,
+    "exarch_gpt2_standalone_ppl": 42.375,
+    "human_gpt2_cond_ppl": 22.694,
+    "human_gpt2_standalone_ppl": 38.726,
+    "exact_novelty_pct": 100.0,
+    "host_4gram_novelty_pct": 29.8,
+    "mean_ms_per_sentence": 5952.6,
+    "samples": [
+      {
+        "prompt": "M-82 is a state trunkline in the Lower Peninsula in the US state of Michigan that travels between Fremont and Howard City .",
+        "exarch": "Mm-81 is a state trunkline highway in the Lower Peninsula of the US state of Michigan. Up to 8 inches (100 mm) of rain fall in a 12-hour period in the Lower Peninsula of Michigan, mostly between Cheboygan and Grand Rapids.",
+        "human": "The section between Newaygo and Howard City travels through Fremont and along the southern edge of Manistee National Forest . The current version of M-82 is actually the second in the state ; the first usage appeared in the Upper Peninsula by 1919 ."
+      },
+      {
+        "prompt": "Shikamaru Nara ( \u5948\u826f \u30b7\u30ab\u30de\u30eb , Nara Shikamaru ) is a fictional character in the Naruto manga and anime series created by Masashi Kishimoto .",
+        "exarch": "The original series chronicles the exploits and adventures of the character and his various friends in the fictional underwater city of Bikini bottom. The character is intended to both be at odds with the series regulars, as well as to replace Wesley Crusher at the conn officer post on the southeast side of the city.",
+        "human": "In the anime and manga , Shikamaru is a ninja affiliated with the village of Konohagakure . He is a member of Team 10 , a group of ninja consisting of himself , Choji Akimichi , Ino Yamanaka , and team leader Asuma Sarutobi ."
+      },
+      {
+        "prompt": "Meridian is the sixth largest city in the state of Mississippi , in the United States .",
+        "exarch": "By discharge, the Missouri is the sixth largest river of the United States, after the Mississippi, St. Lawrence, Ohio, Columbia, Niagara, Yukon, Detroit, and St. Clair. As one of the continent's river systems, the Missouri's drainage basin borders on many other major watersheds of the United States and Canada.",
+        "human": "It is the county seat of Lauderdale County and the principal city of the Meridian , Mississippi Micropolitan Statistical Area . Along major highways , the city is 93 mi ( 150 km ) east of Jackson , Mississippi ; 154 mi ( 248 km ) west of Birmingham , Alabama ; 202 mi ( 325 km ) northeast of New Orleans , Louisiana ; and 231 mi ( 372 km ) southeast of Memphis , Tennessee ."
+      }
+    ]
+  }
+]
