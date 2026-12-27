@@ -24,15 +24,15 @@
 
 ## Overview
 
-**EXARCH** is an algebraic language engine grounded in Chomsky–Marcolli–Berwick Syntactic Merge, Hopf-algebraic constituent decomposition, and Marcolli–Berwick non-associative Rényi-2 wavelet spaces. It uses zero neurons and runs entirely off the CPU.
+**EXARCH** is an algebraic language engine grounded in Chomsky-Marcolli-Berwick Syntactic Merge, Hopf-algebraic constituent decomposition, and Marcolli-Berwick non-associative Rényi-2 wavelet spaces. It uses zero neurons and runs entirely off the CPU.
 
 Instead of predicting flat left-to-right token streams with transformer attention heads, MLPs, or gradient descent, EXARCH represents language as binary syntactic Merge trees over $L^2(\mathbb{R})$ waveforms and generates novel, grammatical prose through two purely algebraic mechanisms:
 
-1. **Mode A: Closed-Numeration Gibbs–Boltzmann Merge Chain:** Derives a complete syntactic tree from an unordered bag of lexical items using lookahead beam search, Minimalist Phase Spell-Out (Transfer), and corpus-grounded spectral resonance.
-2. **Mode B: Lemma/Tense-Generalized Subtree Retrieval & Hopf Coproduct Recombination:** Decomposes topically matching Merge trees via the Hopf contraction coproduct $\Delta^c(T) = \sum_v T_v \otimes (T /^c T_v)$, splices slot-compatible donor constituents ($C[\square := T_w]$) across distinct corpus trees under a Gibbs–Boltzmann Hamiltonian, and enforces morphological agreement via post-splice Agree percolation and tense harmonization.
+1. **Mode A: Gibbs-Boltzmann Merge Chain:** Derives a complete syntactic tree from an unordered bag of lexical items using lookahead beam search, Minimalist Phase Spell-Out (Transfer), and corpus-grounded spectral resonance.
+2. **Mode B: Lemma/Tense-Generalized Subtree Retrieval & Hopf Coproduct Recombination:** Decomposes topically matching Merge trees via the Hopf contraction coproduct $\Delta^c(T) = \sum_v T_v \otimes (T /^c T_v)$, splices slot-compatible donor constituents ($C[\square := T_w]$) across distinct corpus trees under a Gibbs-Boltzmann Hamiltonian, and enforces morphological agreement via post-splice Agree percolation and tense harmonization.
 
 > [!NOTE]
-> **Zero neural weights, zero GPU required:** Indexing all 406,328 TinyStories Merge trees runs strictly on CPU (18m 12s) into a compact 134.5 MB `.pkl.zst` archive and generates multi-sentence continuations with full Merge trees and splice provenance in ~1–2 seconds on CPU.
+> **Zero neural weights, zero GPU required:** Indexing all 406,328 TinyStories Merge trees runs strictly on CPU (18m 12s) into a compact 134.5 MB `.pkl.zst` archive and generates multi-sentence continuations with full Merge trees and splice provenance in ~1-2 seconds on CPU.
 
 ---
 
@@ -40,9 +40,9 @@ Instead of predicting flat left-to-right token streams with transformer attentio
 
 - **Corpus-Derived Spectral Wavelets (`algebra/wavelets.py`):** Fits smooth Haar waveforms on $L^2(\mathbb{R})$ via pure-NumPy randomized SVD over syntactic Merge-tree PPMI co-occurrences (0 gradient steps). Emergent semantic neighborhoods at 406K trees: `fox → rabbit (0.82), mouse (0.82), squirrel (0.79)`; `princess → king (0.73), prince (0.69), knight (0.68), queen (0.65)`; `forest → garden (0.84), jungle (0.82), meadow (0.82)`.
 - **Centered Rényi-2 Non-Associative Combiner (`algebra/wavelets.py`):** Implements $x \oplus_{\mathrm{Ry}_2,\beta} y + \ln(2)/\beta$ (`centered = True`), preserving exact commutativity (0.00e+00 error) and non-associative bracketing separation (1.0962 vs. associative Shannon control 9.93e-16) while locking depth-10 smooth-chamber occupancy at 100.0% (vs. 43.8% uncentered).
-- **HRR Unitary Role Binding & Verb Selectional Prototypes (`algebra/wavelets.py`, `engine/subtree_index.py`):** Fourier-domain circular convolution binds thematic roles (`nsubj`, `obj`, `obl`) with exact invertibility (`unbind_err = 3.33e-16`) and strong agent/patient asymmetry (2.9323), paired with corpus-derived directed verb–role centroids $\mu_{v, r}$.
+- **HRR Unitary Role Binding & Verb Selectional Prototypes (`algebra/wavelets.py`, `engine/subtree_index.py`):** Fourier-domain circular convolution binds thematic roles (`nsubj`, `obj`, `obl`) with exact invertibility (`unbind_err = 3.33e-16`) and strong agent/patient asymmetry (2.9323), paired with corpus-derived directed verb-role centroids $\mu_{v, r}$.
 - **Lemma/Tense-Generalized Skeleton Hashing & Phase Splicing (`algebra/workspace.py`, `engine/hopf_markov.py`):** Every constituent carries both an exact 128-bit `content_hash` and a tense/number-invariant `lemma_hash` (`"fox ran"` and `"foxes run"` hash identically). Hopf cuts $\Delta^c$ span nominal/adjectival slots (`NP`, `PP`, `PROPN`, `ADJ`) as well as Minimalist phases (`v*P` valency-typed predicates and `CP` subordinate/relative/causal clauses).
-- **Planar Externalization, Post-Splice Agree & Entity-State Register (`interface/externalize.py`, `engine/orchestrator.py`):** Linearizes unordered Merge trees with lower-copy suppression for Internal Merge, propagates subject–verb Number/Gender Agree across spliced boundaries, harmonizes narrative tense via `RealizationTable`, and tracks multi-turn protagonists in a centered Rényi-2 `EntityStateRegister`.
+- **Planar Externalization, Post-Splice Agree & Entity-State Register (`interface/externalize.py`, `engine/orchestrator.py`):** Linearizes unordered Merge trees with lower-copy suppression for Internal Merge, propagates subject-verb Number/Gender Agree across spliced boundaries, harmonizes narrative tense via `RealizationTable`, and tracks multi-turn protagonists in a centered Rényi-2 `EntityStateRegister`.
 
 ---
 
@@ -82,6 +82,7 @@ python scripts/exarch_hopf_chat.py --trees --provenance
 | Hopf $\Delta^c$ + substitution round-trip $C[\square := T_v] = T$ | Exact hash match, `max_wf_err = 0.00e+00` |
 | HRR unitary role binding (`nsubj` vs. `obj`) | `unbind_err = 3.33e-16`, asymmetry 2.9323 |
 | Full TinyStories CPU index (`ts_full_438k_hopf.pkl.zst`) | **406,328** Merge trees · **45,595** donor subtrees · **134.5 MB** (18m 12s CPU) |
+| WikiText-103 Detok CPU index (`wt103_hopf.pkl.zst`) | **107,598** Merge trees · **103,645** donor subtrees · **70,593** lemmas · **7,623** verb-role prototypes · **106.2 MB** (16m 39s CPU) |
 
 ### 2. Live Zero-Parameter Generation Samples (Pure CPU)
 
@@ -97,6 +98,10 @@ python scripts/exarch_hopf_chat.py --trees --provenance
 - Prompt: *"computer"*
   - Output (tense-harmonized across turns): **`He ran to his mom and showed her a computer. Mom looked at the computer and said, "Do not worry, we can repair it."`**
   - Provenance: Host `"Mom looks at the cart and says, 'Don't worry, we can repair it.'"` → Hopf cut `'At the cart'` $\to$ Donor `'At the computer'` (`res = 0.76`) + automatic `Pres → Past` realization.
+
+**Mode B — Encyclopedic Recombination (107K WikiText-103, `v*P`/`CP` + Verb-Role Prototypes):**
+- Prompt: *"The spacecraft launched into orbit to study distant planets."*
+  - Output: **`A spacecraft will be placed in a polar orbit to study the planet's composition, gravity field, magnetic field, and polar magnetosphere. The planet's gravity bent the spacecraft's flightpath downward and away from the ecliptic plane, placing it into a final orbit around the Sun's north and south poles.`**
 
 ---
 
