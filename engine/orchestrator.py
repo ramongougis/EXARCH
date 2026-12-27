@@ -183,15 +183,54 @@ class AlgebraicDerivationEngine:
             config=self.cfg,
         )
         self.entity_register = EntityStateRegister(self.index, self.combiner)
+        self.last_stop_reason: Optional[str] = None
 
     def synthesize_clauses(
         self,
         prompt: str,
         n_sentences: int = 3,
         seed: Optional[int] = None,
+        use_memory: bool = True,
     ) -> Tuple[PromptAnalysis, List[AssembledSentence]]:
-        """Mode C: Phase-Level Constructive Clause Assembly from 3-5 distinct corpus trees."""
-        return self.clause_assembler.assemble_sentences(prompt, n_sentences=n_sentences, seed=seed)
+        """Mode C: Phase-Level Constructive Clause Assembly from 3-5 distinct corpus trees,
+        with persistent multi-turn Entity-State Register bridging and Thermodynamic Auto-Stop."""
+        extra_lemmas: Optional[FrozenSet[int]] = None
+        extra_wf: Optional[np.ndarray] = None
+        excl_hashes: Optional[Set[int]] = None
+
+        if use_memory:
+            self.entity_register.decay_turn()
+            pre_ana = self.index.analyze_prompt(prompt)
+            tok_lows = {t.lower() for t in pre_ana.tokens}
+            is_anaphoric = bool(tok_lows & _ANAPHORIC_TOKENS) or len(pre_ana.content_lemma_ids) == 0
+            carried = (
+                self.entity_register.active_lemma_ids(k=3)
+                if is_anaphoric
+                else (self.entity_register.active_lemma_ids(k=1) if len(pre_ana.content_lemma_ids) <= 1 else set())
+            )
+            self.entity_register.observe_lemmas(list(pre_ana.content_lemma_ids), pre_ana.waveform, boost=1.4)
+            if carried:
+                extra_lemmas = frozenset(carried)
+                extra_wf = self.entity_register.blended_waveform(k=2)
+            excl_hashes = set(self.entity_register.used_output_hashes)
+
+        analysis, sents = self.clause_assembler.assemble_sentences(
+            prompt,
+            n_sentences=n_sentences,
+            seed=seed,
+            extra_query_lemmas=extra_lemmas,
+            extra_query_wf=extra_wf,
+            exclude_hashes=excl_hashes,
+        )
+        self.last_stop_reason = self.clause_assembler.last_stop_reason
+
+        if use_memory and sents:
+            for s in sents:
+                self.entity_register.used_output_hashes.add(s.tree.lemma_hash)
+                new_content = [lid for lid in s.tree.lemma_bag if self.index.is_content_lemma(lid)]
+                self.entity_register.observe_lemmas(new_content, s.tree.waveform, boost=0.5)
+
+        return analysis, sents
 
     def make_leaf(self, lemma: str, upos: str = "NOUN", feats: str = "_") -> SyntacticObject:
         lid = self.index.lexicon.lemma_rank(lemma)
@@ -282,8 +321,11 @@ class AlgebraicDerivationEngine:
             used_hashes = set()
 
         results: List[GeneratedSentence] = []
+        self.last_stop_reason = None
+        max_steps = max(n_sentences, self.cfg.max_auto_sentences) if self.cfg.auto_stop else n_sentences
+        ground_energy: Optional[float] = None
 
-        for _ in range(n_sentences):
+        for step_idx in range(max_steps):
             cands = self.recombination_kernel.propose_recombinations(
                 query_lemmas=frozenset(active_lemmas),
                 query_waveform=discourse_wf,
@@ -294,7 +336,37 @@ class AlgebraicDerivationEngine:
             # Deduplicate repeated generalized sentence skeletons across turns & within continuation
             cands = [c for c in cands if c.result_tree.lemma_hash not in used_hashes]
             if not cands:
+                if self.cfg.auto_stop and results and ground_energy is not None:
+                    self.last_stop_reason = (
+                        f"Thermodynamic stop after {len(results)}/{max_steps} sentences: "
+                        f"high-resonance candidate pool exhausted (E0={ground_energy:.2f})"
+                    )
                 break
+
+            # Thermodynamic Auto-Stop: halt naturally when Gibbs free energy cools / rises above ceiling!
+            best_next = cands[0]
+            if self.cfg.auto_stop and step_idx >= 1 and ground_energy is not None:
+                delta_h = best_next.energy - ground_energy
+                if best_next.energy > self.cfg.stop_energy_ceiling:
+                    self.last_stop_reason = (
+                        f"Thermodynamic stop after {len(results)}/{max_steps} sentences: "
+                        f"next H={best_next.energy:.2f} > H_stop={self.cfg.stop_energy_ceiling:.2f} "
+                        f"(ΔH={delta_h:+.2f} from E0={ground_energy:.2f})"
+                    )
+                    break
+                if delta_h > self.cfg.stop_energy_delta:
+                    self.last_stop_reason = (
+                        f"Thermodynamic stop after {len(results)}/{max_steps} sentences: "
+                        f"energy tension cooled (ΔH=+{delta_h:.2f} > {self.cfg.stop_energy_delta:.2f} "
+                        f"from E0={ground_energy:.2f}, next H={best_next.energy:.2f})"
+                    )
+                    break
+                if best_next.waveform_resonance < self.cfg.min_auto_resonance:
+                    self.last_stop_reason = (
+                        f"Thermodynamic stop after {len(results)}/{max_steps} sentences: "
+                        f"resonance decoupled (res={best_next.waveform_resonance:.2f} < {self.cfg.min_auto_resonance:.2f})"
+                    )
+                    break
 
             energies = np.asarray([c.energy for c in cands], dtype=np.float64)
             temp = max(self.cfg.temperature, 1e-4)
@@ -303,6 +375,8 @@ class AlgebraicDerivationEngine:
             probs = np.exp(logits)
             probs /= np.sum(probs)
             cand = cands[int(self.recombination_kernel.rng.choice(len(cands), p=probs))]
+            if ground_energy is None:
+                ground_energy = cand.energy
 
             used_hosts.add(cand.host_sent_id)
             used_hashes.add(cand.result_tree.lemma_hash)
@@ -345,5 +419,11 @@ class AlgebraicDerivationEngine:
                 discourse_wf = self.combiner.combine(discourse_wf, cand.result_tree.waveform)
             else:
                 discourse_wf = cand.result_tree.waveform.copy()
+
+        if self.cfg.auto_stop and self.last_stop_reason is None and results and ground_energy is not None:
+            self.last_stop_reason = (
+                f"Reached thermodynamic horizon {len(results)}/{max_steps} sentences "
+                f"(E0={ground_energy:.2f}, final H={results[-1].energy:.2f})"
+            )
 
         return analysis, results

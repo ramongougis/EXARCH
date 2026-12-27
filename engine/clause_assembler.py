@@ -39,6 +39,9 @@ _ADJUNCT_PREPS: FrozenSet[str] = frozenset({
 _CLAUSE_CP_MARKERS: FrozenSet[str] = frozenset({
     "because", "when", "while", "although", "after", "before", "since",
 })
+_DANGLING_END_UPOS: FrozenSet[str] = frozenset({
+    "ADP", "DET", "CCONJ", "SCONJ", "PART",
+})
 
 
 @dataclass
@@ -119,6 +122,7 @@ class HopfClauseAssembler:
         self._vp_arr = np.asarray(self._vp_ids, dtype=np.int32)
         self._pp_arr = np.asarray(self._pp_ids, dtype=np.int32)
         self._cp_arr = np.asarray(self._cp_ids, dtype=np.int32)
+        self.last_stop_reason: Optional[str] = None
 
     @property
     def has_phase_banks(self) -> bool:
@@ -174,10 +178,20 @@ class HopfClauseAssembler:
         scored.sort(key=lambda x: -x[1])
         return scored[:top_k]
 
+    def _is_clean_subj(self, tree: SyntacticObject) -> bool:
+        leaves = self.externalizer.tree_to_yield(tree)
+        if not leaves or len(leaves) > 6:
+            return False
+        if leaves[-1].upos in _DANGLING_END_UPOS:
+            return False
+        return True
+
     def _is_clean_finite_vp(self, tree: SyntacticObject) -> bool:
         """Ensure a v*P donor actually begins with a finite verb or finite auxiliary (not a stray participle)."""
         leaves = self.externalizer.tree_to_yield(tree)
         if not leaves or len(leaves) > 9:
+            return False
+        if leaves[-1].upos in _DANGLING_END_UPOS:
             return False
         first = leaves[0]
         # Allow finite verb, finite aux, or leading adverb before finite verb/aux
@@ -192,11 +206,15 @@ class HopfClauseAssembler:
         leaves = self.externalizer.tree_to_yield(tree)
         if len(leaves) < 2 or len(leaves) > 6:
             return False
+        if leaves[-1].upos in _DANGLING_END_UPOS:
+            return False
         return leaves[0].lemma.lower() in _ADJUNCT_PREPS
 
     def _is_clean_cp(self, tree: SyntacticObject) -> bool:
         leaves = self.externalizer.tree_to_yield(tree)
         if len(leaves) < 4 or len(leaves) > 12:
+            return False
+        if leaves[-1].upos in _DANGLING_END_UPOS:
             return False
         return leaves[0].lemma.lower() in _CLAUSE_CP_MARKERS
 
@@ -262,27 +280,53 @@ class HopfClauseAssembler:
         prompt: str,
         n_sentences: int = 3,
         seed: Optional[int] = None,
+        extra_query_lemmas: Optional[FrozenSet[int]] = None,
+        extra_query_wf: Optional[np.ndarray] = None,
+        exclude_hashes: Optional[Set[int]] = None,
     ) -> Tuple[PromptAnalysis, List[AssembledSentence]]:
-        """Synthesize n_sentences brand-new Merge trees via Phase-Level Constructive Clause Assembly."""
+        """Synthesize brand-new Merge trees via Phase-Level Constructive Clause Assembly.
+
+        Supports multi-turn Entity-State Register bridging (`extra_query_lemmas`, `extra_query_wf`),
+        adjunct (`PP`/`CP`) deduplication, and Thermodynamic Auto-Stop (`cfg.auto_stop`).
+        """
         if seed is not None:
             self.rng = np.random.default_rng(seed)
 
+        self.last_stop_reason = None
         analysis = self.index.analyze_prompt(prompt)
         if not self.has_phase_banks:
+            self.last_stop_reason = "no_phase_banks"
             return analysis, []
 
-        query_lemmas = analysis.content_lemma_ids
-        query_wf = analysis.waveform
+        query_lemmas = analysis.content_lemma_ids | (extra_query_lemmas or frozenset())
+        if extra_query_wf is not None and float(np.linalg.norm(extra_query_wf)) > 1e-12:
+            if float(np.linalg.norm(analysis.waveform)) > 1e-12:
+                query_wf = self.combiner.combine(analysis.waveform, extra_query_wf)
+            else:
+                query_wf = extra_query_wf.copy()
+        else:
+            query_wf = analysis.waveform
+
+        if not query_lemmas and float(np.linalg.norm(query_wf)) <= 1e-12:
+            self.last_stop_reason = "no_matching_lemmas"
+            return analysis, []
+
         target_tense = analysis.target_tense
 
         # Retrieve top candidate phases across all 4 Minimalist Phase pools
-        raw_subjs = self._top_pool_candidates(self._subj_arr, query_lemmas, query_wf, top_k=18)
-        raw_vps = self._top_pool_candidates(self._vp_arr, query_lemmas, query_wf, top_k=36)
-        raw_pps = self._top_pool_candidates(self._pp_arr, query_lemmas, query_wf, top_k=24)
-        raw_cps = self._top_pool_candidates(self._cp_arr, query_lemmas, query_wf, top_k=20)
+        raw_subjs = self._top_pool_candidates(self._subj_arr, query_lemmas, query_wf, top_k=22)
+        raw_vps = self._top_pool_candidates(self._vp_arr, query_lemmas, query_wf, top_k=40)
+        raw_pps = self._top_pool_candidates(self._pp_arr, query_lemmas, query_wf, top_k=28)
+        raw_cps = self._top_pool_candidates(self._cp_arr, query_lemmas, query_wf, top_k=24)
 
-        # Hydrate & filter clean grammatical phases
-        subjs = [(d, self.index.get_donor_tree(d.donor_id), sc) for d, sc, _ in raw_subjs[:14]]
+        # Hydrate & filter clean grammatical phases (rejecting dangling prepositions / determiners)
+        subjs = []
+        for d, sc, _ in raw_subjs:
+            tr = self.index.get_donor_tree(d.donor_id)
+            if self._is_clean_subj(tr):
+                subjs.append((d, tr, sc))
+            if len(subjs) >= 14:
+                break
         vps = []
         for d, sc, _ in raw_vps:
             tr = self.index.get_donor_tree(d.donor_id)
@@ -295,17 +339,18 @@ class HopfClauseAssembler:
             tr = self.index.get_donor_tree(d.donor_id)
             if self._is_clean_adjunct_pp(tr):
                 pps.append((d, tr, sc))
-            if len(pps) >= 12:
+            if len(pps) >= 14:
                 break
         cps = []
         for d, sc, _ in raw_cps:
             tr = self.index.get_donor_tree(d.donor_id)
             if self._is_clean_cp(tr):
                 cps.append((d, tr, sc))
-            if len(cps) >= 10:
+            if len(cps) >= 12:
                 break
 
         if not subjs or not vps:
+            self.last_stop_reason = "no_phase_candidates"
             return analysis, []
 
         obj_pool = [(d, tr) for d, tr, _ in subjs]
@@ -320,7 +365,7 @@ class HopfClauseAssembler:
 
         # Beam-assemble candidate clauses from strictly disjoint source sentences!
         candidates: List[AssembledSentence] = []
-        seen_hashes: Set[int] = set()
+        seen_hashes: Set[int] = set(exclude_hashes or ())
 
         for sd, stree, s_sc in subjs[:10]:
             s_content = frozenset(sd.content_lemmas)
@@ -396,7 +441,7 @@ class HopfClauseAssembler:
                     ext_cov = set(cov_lemmas)
                     ext_hrr = hrr_core
 
-                    if best_pp is not None and best_pp[0] > 0.6:
+                    if best_pp is not None and best_pp[0] > 0.85:
                         _, pd, ptree, pp_res = best_pp
                         ext_tree = merge_nodes(ext_tree, ptree, self.combiner, order_bit=DEP_AFTER)
                         ext_pieces.append(PhasePiece("PP", self._render_frag(ptree), pd.source_sent_id, pd.donor_id, pp_res))
@@ -412,7 +457,7 @@ class HopfClauseAssembler:
                         if cd.head_lemma_id in ext_tree.lemma_bag:
                             continue
                         cp_res = self.grid.cosine_similarity(ctree.waveform, ext_tree.waveform)
-                        if cp_res < 0.30:
+                        if cp_res < 0.42:
                             continue
                         new_q = len((frozenset(cd.content_lemmas) & query_lemmas) - ext_cov)
                         cp_fit = 1.4 * new_q + 1.0 * cp_res + 0.4 * c_sc
@@ -420,7 +465,7 @@ class HopfClauseAssembler:
                             best_cp = (cp_fit, cd, ctree, cp_res)
 
                     final_options = [(ext_tree, ext_pieces, ext_cov, ext_hrr)]
-                    if best_cp is not None and best_cp[0] > 0.85:
+                    if best_cp is not None and best_cp[0] > 1.15:
                         _, cd, ctree, cp_res = best_cp
                         cp_tree = merge_nodes(ext_tree, ctree, self.combiner, order_bit=DEP_AFTER)
                         cp_pieces = ext_pieces + [PhasePiece("CP", self._render_frag(ctree, target_tense), cd.source_sent_id, cd.donor_id, cp_res)]
@@ -464,24 +509,70 @@ class HopfClauseAssembler:
                         )
 
         if not candidates:
+            self.last_stop_reason = "no_valid_clauses"
             return analysis, []
 
         candidates.sort(key=lambda c: c.energy)
-        pool = candidates[:40]
+        pool = candidates[:60]
 
-        # Sample n_sentences diverse constructive syntheses without repeating subject or v*P donor
+        max_steps = max(n_sentences, self.cfg.max_auto_sentences) if self.cfg.auto_stop else n_sentences
         selected: List[AssembledSentence] = []
         used_subjs: Set[int] = set()
         used_vps: Set[int] = set()
-        for _ in range(n_sentences):
+        used_adjuncts: Set[int] = set()
+        used_texts: Set[str] = set()
+        ground_energy: Optional[float] = None
+
+        for step_idx in range(max_steps):
+            # Strict diversity: never repeat subject, v*P, adjunct (PP/CP), or exact surface text
             avail = [
                 c for c in pool
-                if c.pieces[0].donor_id not in used_subjs and c.pieces[1].donor_id not in used_vps
+                if c.text not in used_texts
+                and c.pieces[0].donor_id not in used_subjs
+                and c.pieces[1].donor_id not in used_vps
+                and all(pc.donor_id not in used_adjuncts for pc in c.pieces[2:])
             ]
+            # Relax adjunct dedup only if no fully-disjoint adjunct candidate remains (and not auto-stopping)
+            if not avail and not self.cfg.auto_stop:
+                avail = [
+                    c for c in pool
+                    if c.text not in used_texts
+                    and c.pieces[0].donor_id not in used_subjs
+                    and c.pieces[1].donor_id not in used_vps
+                ]
             if not avail:
-                avail = [c for c in pool if c not in selected]
-            if not avail:
+                if self.cfg.auto_stop and selected:
+                    self.last_stop_reason = (
+                        f"Thermodynamic stop after {len(selected)}/{max_steps} sentences: "
+                        f"distinct phase pool exhausted (E0={ground_energy:.2f})"
+                    )
                 break
+
+            # Thermodynamic Auto-Stop: halt naturally when Gibbs free energy cools / rises above ceiling!
+            best_next = min(avail, key=lambda c: c.energy)
+            if self.cfg.auto_stop and step_idx >= 1 and ground_energy is not None:
+                delta_h = best_next.energy - ground_energy
+                if best_next.energy > self.cfg.stop_energy_ceiling:
+                    self.last_stop_reason = (
+                        f"Thermodynamic stop after {len(selected)}/{max_steps} sentences: "
+                        f"next H={best_next.energy:.2f} > H_stop={self.cfg.stop_energy_ceiling:.2f} "
+                        f"(ΔH={delta_h:+.2f} from E0={ground_energy:.2f})"
+                    )
+                    break
+                if delta_h > self.cfg.stop_energy_delta:
+                    self.last_stop_reason = (
+                        f"Thermodynamic stop after {len(selected)}/{max_steps} sentences: "
+                        f"energy tension cooled (ΔH=+{delta_h:.2f} > {self.cfg.stop_energy_delta:.2f} "
+                        f"from E0={ground_energy:.2f}, next H={best_next.energy:.2f})"
+                    )
+                    break
+                if best_next.waveform_resonance < self.cfg.min_auto_resonance:
+                    self.last_stop_reason = (
+                        f"Thermodynamic stop after {len(selected)}/{max_steps} sentences: "
+                        f"resonance decoupled (res={best_next.waveform_resonance:.2f} < {self.cfg.min_auto_resonance:.2f})"
+                    )
+                    break
+
             energies = np.asarray([c.energy for c in avail], dtype=np.float64)
             temp = max(self.cfg.temperature, 1e-4)
             logits = -energies / temp
@@ -489,8 +580,20 @@ class HopfClauseAssembler:
             probs = np.exp(logits)
             probs /= np.sum(probs)
             chosen = avail[int(self.rng.choice(len(avail), p=probs))]
+
+            if ground_energy is None:
+                ground_energy = chosen.energy
             selected.append(chosen)
+            used_texts.add(chosen.text)
             used_subjs.add(chosen.pieces[0].donor_id)
             used_vps.add(chosen.pieces[1].donor_id)
+            for pc in chosen.pieces[2:]:
+                used_adjuncts.add(pc.donor_id)
+
+        if self.cfg.auto_stop and self.last_stop_reason is None and selected and ground_energy is not None:
+            self.last_stop_reason = (
+                f"Reached thermodynamic horizon {len(selected)}/{max_steps} sentences "
+                f"(E0={ground_energy:.2f}, final H={selected[-1].energy:.2f})"
+            )
 
         return analysis, selected

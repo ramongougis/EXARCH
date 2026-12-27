@@ -48,11 +48,17 @@ def run_mode_b(
     intent_str = f" | intent={analysis.question_intent}" if analysis.question_intent else ""
     shard_str = f" | shard={shard_name}" if len(fed.shards) > 1 else ""
     fact_str = " | FACTUAL" if active_eng.cfg.factual_mode else ""
+    auto_str = f" | AUTO-STOP(H<={active_eng.cfg.stop_energy_ceiling:.1f})" if active_eng.cfg.auto_stop else ""
     print(
-        f"\n[EXARCH Mode B | {dt_ms:.1f} ms{shard_str}{intent_str}{fact_str} | "
+        f"\n[EXARCH Mode B | {dt_ms:.1f} ms{shard_str}{intent_str}{fact_str}{auto_str} | "
         f"tense={analysis.target_tense or 'Auto'} | lemmas={lemmas}{ent_str}]"
     )
+    if not sents:
+        print("  [No matching corpus trees for this prompt.]\n")
+        return
     print("  " + " ".join(s.text for s in sents))
+    if active_eng.cfg.auto_stop and active_eng.last_stop_reason:
+        print(f"  [{active_eng.last_stop_reason}]")
     if show_prov or show_trees:
         for i, s in enumerate(sents, 1):
             tag = "NOVEL" if s.is_novel else "EXACT-FACT"
@@ -76,21 +82,43 @@ def run_mode_c(
     show_trees: bool,
     show_prov: bool,
     seed: int,
+    use_memory: bool = True,
 ) -> None:
+    if fed.shards[0].engine.cfg.factual_mode:
+        print("  [FACTUAL lock active -> routing to grounded Mode B (Mode C is creative synthesis)]")
+        run_mode_b(fed, prompt, n_sentences, show_trees, show_prov, seed, use_memory=use_memory)
+        return
+
     t0 = time.perf_counter()
-    shard_name, analysis, sents = fed.synthesize_clauses(prompt, n_sentences=n_sentences, seed=seed)
+    shard_name, analysis, sents = fed.synthesize_clauses(
+        prompt, n_sentences=n_sentences, seed=seed, use_memory=use_memory
+    )
     dt_ms = (time.perf_counter() - t0) * 1000.0
     active_eng = next(sh.engine for sh in fed.shards if sh.name == shard_name)
     lemmas = sorted(active_eng.index.lexicon.lemma_string(lid) for lid in analysis.content_lemma_ids)
+    ent_str = ""
+    if use_memory:
+        top_e = active_eng.entity_register.top_entities(4)
+        if top_e:
+            ent_str = " | entities=" + ",".join(f"{e.name}({e.salience:.1f})" for e in top_e)
     shard_str = f" | shard={shard_name}" if len(fed.shards) > 1 else ""
+    auto_str = f" | AUTO-STOP(H<={active_eng.cfg.stop_energy_ceiling:.1f})" if active_eng.cfg.auto_stop else ""
     print(
-        f"\n[EXARCH Mode C Constructive Synthesis | {dt_ms:.1f} ms{shard_str} | "
-        f"tense={analysis.target_tense or 'Auto'} | lemmas={lemmas}]"
+        f"\n[EXARCH Mode C Constructive Synthesis | {dt_ms:.1f} ms{shard_str}{auto_str} | "
+        f"tense={analysis.target_tense or 'Auto'} | lemmas={lemmas}{ent_str}]"
     )
     if not sents:
-        print("  [No v*P/CP phase bank in loaded shard(s); index with Extensions 1-2 or use Mode B.]\n")
+        reason = active_eng.last_stop_reason
+        if reason == "no_phase_banks":
+            print("  [No v*P/CP phase bank in loaded shard(s); index with Extensions 1-2 or use Mode B.]\n")
+        elif reason == "no_matching_lemmas":
+            print("  [No indexed corpus lemmas matched your prompt and no active entities in memory yet.]\n")
+        else:
+            print("  [No grammatical multi-tree phase combinations cleared selectional guards for this prompt.]\n")
         return
     print("  " + " ".join(s.text for s in sents))
+    if active_eng.cfg.auto_stop and active_eng.last_stop_reason:
+        print(f"  [{active_eng.last_stop_reason}]")
     if show_prov or show_trees:
         for i, s in enumerate(sents, 1):
             tag = "SYNTH" if s.is_novel else "VERBATIM"
@@ -135,7 +163,9 @@ def main() -> None:
         help="Path (or comma-separated paths for federated multi-corpus routing) to .pkl.zst index(es)",
     )
     parser.add_argument("--mode", choices=["b", "c"], default="b", help="Default generation mode: b (Hopf splice) or c (Phase synthesis)")
-    parser.add_argument("--factual", action="store_true", help="Enable zero-hallucination PROPN/date/number lock in Mode B")
+    parser.add_argument("--factual", action="store_true", help="Enable zero-hallucination PROPN/date/number/verb lock (Mode B)")
+    parser.add_argument("--auto-stop", action="store_true", help="Enable Thermodynamic Auto-Stop (halt naturally when Gibbs energy H cools)")
+    parser.add_argument("--stop-ceiling", type=float, default=-4.80, help="Thermodynamic Auto-Stop Gibbs energy ceiling H_stop (default -4.80)")
     parser.add_argument("--prompt", type=str, default="", help="One-shot prompt (omit for interactive REPL)")
     parser.add_argument("--n-sentences", type=int, default=3, help="Sentences per continuation")
     parser.add_argument("--temperature", type=float, default=0.45, help="Gibbs-Boltzmann temperature")
@@ -158,6 +188,8 @@ def main() -> None:
     fed = FederatedHopfEngine.from_paths(raw_paths, temperature=args.temperature, seed=args.seed)
     if args.factual:
         fed.set_factual_mode(True)
+    if args.auto_stop:
+        fed.set_auto_stop(True, ceiling=args.stop_ceiling)
     tot_trees = sum(len(sh.engine.index.sentences) for sh in fed.shards)
     tot_donors = sum(len(sh.engine.index.donors) for sh in fed.shards)
     phase_ready = [sh.name for sh in fed.shards if sh.engine.clause_assembler.has_phase_banks]
@@ -170,12 +202,12 @@ def main() -> None:
     active_mode = args.mode
     if args.prompt:
         if active_mode == "c":
-            run_mode_c(fed, args.prompt, args.n_sentences, args.trees, args.provenance, args.seed)
+            run_mode_c(fed, args.prompt, args.n_sentences, args.trees, args.provenance, args.seed, use_memory=False)
         else:
             run_mode_b(fed, args.prompt, args.n_sentences, args.trees, args.provenance, args.seed, use_memory=False)
         return
 
-    print("Commands: /modeB, /modeC [prompt], /factual, /temp [T], /entities, /reset, /modeA <words>, /quit")
+    print("Commands: /modeB, /modeC [prompt], /autostop [H_ceil], /factual, /temp [T], /entities, /reset, /modeA <words>, /quit")
     turn = 0
     while True:
         try:
@@ -213,7 +245,22 @@ def main() -> None:
         if prompt == "/factual":
             cur = not fed.shards[0].engine.cfg.factual_mode
             fed.set_factual_mode(cur)
-            print(f"  [Factual PROPN/date/number lock = {'ON' if cur else 'OFF'}]")
+            extra = " (Mode C will auto-route to grounded Mode B while ON)" if (cur and active_mode == "c") else ""
+            print(f"  [Factual PROPN/date/number/verb lock = {'ON' if cur else 'OFF'}{extra}]")
+            continue
+        if prompt == "/autostop":
+            cur = not fed.shards[0].engine.cfg.auto_stop
+            fed.set_auto_stop(cur)
+            h_ceil = fed.shards[0].engine.cfg.stop_energy_ceiling
+            print(f"  [Thermodynamic Auto-Stop = {'ON' if cur else 'OFF'} | H_stop={h_ceil:.2f} | max_horizon={fed.shards[0].engine.cfg.max_auto_sentences}]")
+            continue
+        if prompt.startswith("/autostop "):
+            try:
+                new_h = float(prompt.split(None, 1)[1])
+                fed.set_auto_stop(True, ceiling=new_h)
+                print(f"  [Thermodynamic Auto-Stop = ON | H_stop={new_h:.2f} | max_horizon={fed.shards[0].engine.cfg.max_auto_sentences}]")
+            except ValueError:
+                print("  Usage: /autostop -5.2")
             continue
         if prompt == "/modeB":
             active_mode = "b"
@@ -225,7 +272,7 @@ def main() -> None:
             continue
         if prompt.startswith("/modeC "):
             turn += 1
-            run_mode_c(fed, prompt.split(None, 1)[1], args.n_sentences, args.trees, args.provenance, args.seed + turn)
+            run_mode_c(fed, prompt.split(None, 1)[1], args.n_sentences, args.trees, args.provenance, args.seed + turn, use_memory=use_memory)
             continue
         if prompt.startswith("/modeA "):
             run_mode_a_words(fed, prompt.split(None, 1)[1])
@@ -233,7 +280,7 @@ def main() -> None:
 
         turn += 1
         if active_mode == "c":
-            run_mode_c(fed, prompt, args.n_sentences, args.trees, args.provenance, args.seed + turn)
+            run_mode_c(fed, prompt, args.n_sentences, args.trees, args.provenance, args.seed + turn, use_memory=use_memory)
         else:
             run_mode_b(fed, prompt, args.n_sentences, args.trees, args.provenance, args.seed + turn, use_memory=use_memory)
 

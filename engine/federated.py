@@ -62,6 +62,15 @@ class FederatedHopfEngine:
             sh.engine.cfg.factual_mode = bool(enabled)
             sh.engine.recombination_kernel.cfg.factual_mode = bool(enabled)
 
+    def set_auto_stop(self, enabled: bool, ceiling: Optional[float] = None, delta: Optional[float] = None) -> None:
+        for sh in self.shards:
+            for c in (sh.engine.cfg, sh.engine.recombination_kernel.cfg, sh.engine.clause_assembler.cfg):
+                c.auto_stop = bool(enabled)
+                if ceiling is not None:
+                    c.stop_energy_ceiling = float(ceiling)
+                if delta is not None:
+                    c.stop_energy_delta = float(delta)
+
     def reset(self) -> None:
         for sh in self.shards:
             sh.engine.entity_register.reset()
@@ -118,6 +127,7 @@ class FederatedHopfEngine:
         prompt: str,
         n_sentences: int = 3,
         seed: Optional[int] = None,
+        use_memory: bool = True,
     ) -> Tuple[str, PromptAnalysis, List[AssembledSentence]]:
         """Mode C: Route to best phase-equipped shard and synthesize brand-new clauses from scratch."""
         phase_shards = [sh for sh in self.shards if sh.engine.clause_assembler.has_phase_banks]
@@ -130,5 +140,7 @@ class FederatedHopfEngine:
             scored.sort(key=lambda x: -x[0])
             chosen = scored[0][1]
             self.last_shard_name = chosen.name
-        analysis, sents = chosen.engine.synthesize_clauses(prompt, n_sentences=n_sentences, seed=seed)
+        analysis, sents = chosen.engine.synthesize_clauses(
+            prompt, n_sentences=n_sentences, seed=seed, use_memory=use_memory
+        )
         return chosen.name, analysis, sents
