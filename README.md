@@ -24,11 +24,13 @@
 
 **EXARCH** is an algebraic language engine grounded in Chomsky-Marcolli-Berwick Syntactic Merge, Hopf-algebraic constituent decomposition, and Marcolli-Berwick non-associative Rényi-2 wavelet spaces. It uses zero neurons and runs entirely off the CPU.
 
-Instead of predicting flat left-to-right token streams with transformer attention heads, MLPs, or gradient descent, EXARCH represents language as binary syntactic Merge trees over $L^2(\mathbb{R})$ waveforms and generates novel, grammatical prose through two purely algebraic mechanisms:
+Instead of predicting flat left-to-right token streams with transformer attention heads, MLPs, or gradient descent, EXARCH represents language as binary syntactic Merge trees over $L^2(\mathbb{R})$ waveforms and generates novel, grammatical prose through three purely algebraic mechanisms:
 
 1. **Mode A: Constructive Merge Derivation:** Derives a complete syntactic tree from an unordered bag of lexical items using lookahead beam search, Minimalist Phase Spell-Out (Transfer), and corpus-grounded spectral resonance.
-2. **Mode B: Hopf Coproduct Recombination:** Decomposes topically matching Merge trees via the Hopf contraction coproduct $\Delta^c(T) = \sum_v T_v \otimes (T /^c T_v)$, splices slot-compatible donor constituents ($C[\square := T_w]$) across distinct corpus trees under a Gibbs-Boltzmann Hamiltonian (with optional `/factual` `PROPN`/date/number locking), and enforces morphological agreement via post-splice Agree percolation and tense harmonization.
-3. **Mode C: Phase-Level Constructive Clause Assembly:** Synthesizes brand-new Merge trees from scratch out of 3–5 completely distinct corpus sentences (`Subject DP` + `v*P` predicate with optional internal object splice + adjunct `PP` + subordinate `CP`) scored by directed verb–role selectional prototypes and HRR role-bound coherence.
+2. **Mode B: Hopf Coproduct Recombination:** Decomposes topically matching Merge trees via the Hopf contraction coproduct $\Delta^c(T) = \sum_v T_v \otimes (T /^c T_v)$, splices slot-compatible donor constituents ($C[\square := T_w]$) across distinct corpus trees under a Gibbs-Boltzmann Hamiltonian (with optional `/factual` strict exact-citation retrieval), and enforces morphological agreement via post-splice Agree percolation and tense harmonization.
+3. **Mode C: Phase-Level Constructive Clause Assembly:** Synthesizes brand-new Merge trees from scratch out of 2–5 completely distinct corpus sentences (`Subject DP` + `v*P` predicate with optional internal object splice + adjunct `PP` + subordinate `CP`) scored by directed verb–role selectional prototypes and HRR role-bound coherence.
+
+Across both Mode B and Mode C, optional **Thermodynamic Auto-Stop** (`--auto-stop` / `/autostop`) replaces fixed token budgets with physical halting: generation stops naturally as soon as the Gibbs Hamiltonian $H$ crosses an energy ceiling ($H > H_{\text{stop}}$), semantic tension cools relative to the turn's ground state ($\Delta H > 1.85$), or the distinct phase pool is exhausted.
 
 
 ## Architecture
@@ -53,12 +55,13 @@ python scripts/run_hopf_demo.py \
   --save-index artifacts/wt103_hopf.pkl.zst
 
 # 2. Launch interactive pure-CPU chat (single shard or comma-separated federated multi-corpus shards!)
-python scripts/exarch_hopf_chat.py --index artifacts/wt103_hopf.pkl.zst,artifacts/ts_full_438k_hopf.pkl.zst --trees --provenance
+python scripts/exarch_hopf_chat.py --index artifacts/wt103_hopf.pkl.zst,artifacts/ts_full_438k_hopf.pkl.zst --mode c --auto-stop --trees --provenance
 
 # Chat commands inside the REPL:
 #   /modeB               Hopf Coproduct Recombination (default)
-#   /modeC [prompt]      Phase-Level Constructive Clause Assembly (3-5 trees fused from scratch!)
-#   /factual             Toggle zero-hallucination PROPN/date/number lock for factual QA
+#   /modeC [prompt]      Phase-Level Constructive Clause Assembly (2-5 trees fused from scratch!)
+#   /autostop [H_ceil]   Toggle Thermodynamic Auto-Stop or tune Gibbs energy ceiling (default -4.8)
+#   /factual             Toggle strict zero-hallucination exact-citation mode (auto-routes Mode C -> Mode B)
 #   /temp [0.65]         Inspect or tune retrieval <-> cross-tree pollination temperature
 #   /entities            Inspect active multi-turn Entity-State Register
 #   /reset               Clear multi-turn discourse memory
@@ -116,6 +119,15 @@ Evaluated strictly offline on CPU (`CUDA_VISIBLE_DEVICES = ""`) across held-out 
 **Mode B: Encyclopedic Recombination (107K WikiText-103, `v*P`/`CP` + Verb-Role Prototypes):**
 - Prompt: *"The spacecraft launched into orbit to study distant planets."*
   - Output: **`A spacecraft will be placed in a polar orbit to study the planet's composition, gravity field, magnetic field, and polar magnetosphere. The planet's gravity bent the spacecraft's flightpath downward and away from the ecliptic plane, placing it into a final orbit around the Sun's north and south poles.`**
+
+**Mode C: Phase-Level Constructive Clause Assembly + Thermodynamic Auto-Stop (Federated 515K Trees, Pure CPU):**
+- Prompt: *"Good morning."* (routed to `ts_full_438k`, halted naturally at 2/6 sentences, `E0 = -6.56`)
+  - Output (3 trees fused): **`Her morning stretch had the best adventure ever in the morning light.`**
+  - Provenance: `SUBJ [sent 196321] 'Her morning stretch'` + `v*P [sent 23646] 'Had the best adventure ever'` + `PP [sent 5404] 'In the morning light'`.
+- Prompt: *"AI"* (routed to `wt103`, halted naturally at 5/6 sentences as `next H = -1.14 > H_stop = -4.80`, ~100 ms warm CPU latency)
+  - Output: **`Computer programs greatly improved in AI. AI programs indicate national team. AI projects also aim. AI researchers assured him. AI achieved success.`**
+- Prompt: *"Sun Tzu Rock my World into orbit."* (routed to `wt103`, halted naturally at 1/6 sentences as energy tension cooled `ΔH = +3.38 > 1.85` from `E0 = -10.02`)
+  - Output: **`Sun Rock Sun Tzu's Art of War into orbit.`**
 
 
 ## Layout

@@ -485,6 +485,24 @@ class HopfRecombinationKernel:
         for sid, _host_n_sim, _host_idf, _host_wf in hosts:
             host = self.index.sentences[sid]
             host_tree = self.index.get_sentence_tree(sid)
+
+            # Strict Zero-Hallucination /factual mode: bypass ALL lexical/adjective splicing
+            # (prevents distributional antonym inversions like 'highest'->'low', 'small'->'large')
+            # and return exact citation-backed corpus facts ranked by generalized similarity + Renyi-2 energy.
+            if self.cfg.factual_mode:
+                candidates.append(
+                    self._score_recombination(
+                        host_sid=sid,
+                        host_text=host.surface_text,
+                        host_tree=host_tree,
+                        new_tree=host_tree,
+                        splices=[],
+                        query_lemmas=query_lemmas,
+                        query_waveform=query_waveform,
+                    )
+                )
+                continue
+
             slots = self._find_cuttable_slots(host_tree)
             if not slots:
                 continue
@@ -767,16 +785,17 @@ class HopfRecombinationKernel:
         delta_s2 = abs(
             self.combiner.renyi_entropy(new_tree.waveform) - self.combiner.renyi_entropy(host_tree.waveform)
         )
-        # Reward genuine structural novelty vs. host tree
-        novelty = 1.0 if new_tree.lemma_hash != host_tree.lemma_hash else 0.0
+        # Reward genuine structural novelty vs. host tree (in /factual mode, reward exact match equally)
+        novelty = 1.0 if (self.cfg.factual_mode or new_tree.lemma_hash != host_tree.lemma_hash) else 0.0
         # Slight penalty for excessive search/edit distance (Minimal Search preference for clean 1-2 cuts)
         search_cost = float(len(splices))
+        ctx_term = 0.85 if self.cfg.factual_mode else mean_splice_res
 
         energy = (
             self.cfg.c_search * 0.25 * search_cost
             - self.cfg.c_similarity * (idf_sim + 0.15 * n_sim)
             - self.cfg.c_resonance * wf_res
-            - self.cfg.c_context * mean_splice_res
+            - self.cfg.c_context * ctx_term
             + self.cfg.c_entropy * delta_s2
             - self.cfg.c_novelty * novelty
         )

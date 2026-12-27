@@ -15,6 +15,7 @@ Contains ZERO attention heads, ZERO MLPs, ZERO positional embeddings, and ZERO G
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
@@ -384,15 +385,23 @@ class AlgebraicDerivationEngine:
                 self.entity_register.used_hosts.add(cand.host_sent_id)
                 self.entity_register.used_output_hashes.add(cand.result_tree.lemma_hash)
 
-            # Extension 4: Post-Splice Minimalist Agree Feature Percolation before externalization!
-            overrides = AgreePercolator.percolate(cand.result_tree)
-            leaf_yield = self.externalizer.tree_to_yield(cand.result_tree)
-            text = self.residue.realize_to_text(
-                leaf_yield,
-                target_tense=analysis.target_tense,
-                feats_overrides=overrides,
-            )
-            is_novel = not self.index.is_verbatim_memorized(text)
+            # In strict /factual mode (0 splices), preserve exact corpus wording & tense (zero antonym/inflection drift!)
+            if self.cfg.factual_mode and not cand.splices:
+                text = cand.host_text.strip()
+                text = re.sub(r"\s+([,.;:!?%)\]])", r"\1", text)
+                text = re.sub(r"([(\[])\s+", r"\1", text)
+                text = re.sub(r"\s+('s|n't|'re|'ve|'ll|'d|'m)\b", r"\1", text)
+                is_novel = False
+            else:
+                # Extension 4: Post-Splice Minimalist Agree Feature Percolation before externalization!
+                overrides = AgreePercolator.percolate(cand.result_tree)
+                leaf_yield = self.externalizer.tree_to_yield(cand.result_tree)
+                text = self.residue.realize_to_text(
+                    leaf_yield,
+                    target_tense=analysis.target_tense,
+                    feats_overrides=overrides,
+                )
+                is_novel = (len(cand.splices) > 0) and (not self.index.is_verbatim_memorized(text))
 
             results.append(
                 GeneratedSentence(

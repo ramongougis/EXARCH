@@ -163,7 +163,7 @@ def main() -> None:
         help="Path (or comma-separated paths for federated multi-corpus routing) to .pkl.zst index(es)",
     )
     parser.add_argument("--mode", choices=["b", "c"], default="b", help="Default generation mode: b (Hopf splice) or c (Phase synthesis)")
-    parser.add_argument("--factual", action="store_true", help="Enable zero-hallucination PROPN/date/number/verb lock (Mode B)")
+    parser.add_argument("--factual", action="store_true", help="Enable strict zero-hallucination exact-citation mode (Mode B)")
     parser.add_argument("--auto-stop", action="store_true", help="Enable Thermodynamic Auto-Stop (halt naturally when Gibbs energy H cools)")
     parser.add_argument("--stop-ceiling", type=float, default=-4.80, help="Thermodynamic Auto-Stop Gibbs energy ceiling H_stop (default -4.80)")
     parser.add_argument("--prompt", type=str, default="", help="One-shot prompt (omit for interactive REPL)")
@@ -245,8 +245,8 @@ def main() -> None:
         if prompt == "/factual":
             cur = not fed.shards[0].engine.cfg.factual_mode
             fed.set_factual_mode(cur)
-            extra = " (Mode C will auto-route to grounded Mode B while ON)" if (cur and active_mode == "c") else ""
-            print(f"  [Factual PROPN/date/number/verb lock = {'ON' if cur else 'OFF'}{extra}]")
+            extra = " (Mode C will auto-route to exact-citation Mode B while ON)" if (cur and active_mode == "c") else ""
+            print(f"  [Strict Exact-Citation /factual mode = {'ON' if cur else 'OFF'}{extra}]")
             continue
         if prompt == "/autostop":
             cur = not fed.shards[0].engine.cfg.auto_stop
