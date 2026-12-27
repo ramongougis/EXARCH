@@ -28,8 +28,8 @@
 
 Instead of predicting flat left-to-right token streams with transformer attention heads, MLPs, or gradient descent, EXARCH represents language as binary syntactic Merge trees over $L^2(\mathbb{R})$ waveforms and generates novel, grammatical prose through two purely algebraic mechanisms:
 
-1. **Mode A: Gibbs-Boltzmann Merge Chain:** Derives a complete syntactic tree from an unordered bag of lexical items using lookahead beam search, Minimalist Phase Spell-Out (Transfer), and corpus-grounded spectral resonance.
-2. **Mode B: Lemma/Tense-Generalized Subtree Retrieval & Hopf Coproduct Recombination:** Decomposes topically matching Merge trees via the Hopf contraction coproduct $\Delta^c(T) = \sum_v T_v \otimes (T /^c T_v)$, splices slot-compatible donor constituents ($C[\square := T_w]$) across distinct corpus trees under a Gibbs-Boltzmann Hamiltonian, and enforces morphological agreement via post-splice Agree percolation and tense harmonization.
+1. **Mode A: Constructive Merge Derivation:** Derives a complete syntactic tree from an unordered bag of lexical items using lookahead beam search, Minimalist Phase Spell-Out (Transfer), and corpus-grounded spectral resonance.
+2. **Mode B: Hopf Coproduct Recombination:** Decomposes topically matching Merge trees via the Hopf contraction coproduct $\Delta^c(T) = \sum_v T_v \otimes (T /^c T_v)$, splices slot-compatible donor constituents ($C[\square := T_w]$) across distinct corpus trees under a Gibbs-Boltzmann Hamiltonian, and enforces morphological agreement via post-splice Agree percolation and tense harmonization.
 
 > [!NOTE]
 > **Zero neural weights, zero GPU required:** Indexing all 406,328 TinyStories Merge trees runs strictly on CPU (18m 12s) into a compact 134.5 MB `.pkl.zst` archive and generates multi-sentence continuations with full Merge trees and splice provenance in ~1-2 seconds on CPU.
@@ -86,12 +86,12 @@ python scripts/exarch_hopf_chat.py --trees --provenance
 
 ### 2. Live Zero-Parameter Generation Samples (Pure CPU)
 
-**Mode A: Closed-Numeration Beam Search (`beam_width = 12`):**
+**Mode A: Constructive Merge Derivation (`beam_width = 12`):**
 - Input bag: `['the', 'little', 'fox', 'find', 'a', 'blue', 'stone', '.']`
 - Output: **`A little fox found the blue stone.`**
 - Merge tree: `{{{find* {{stone* blue}* the}}* {{fox* little}* a}}* .}`
 
-**Mode B: Lemma-Generalized Subtree Retrieval & Hopf Coproduct Splicing (406K TinyStories):**
+**Mode B: Hopf Coproduct Recombination (406K TinyStories):**
 - Prompt: *"Once upon a time, a curious little fox found a glowing blue stone in the woods."*
   - Output (3-tree recombination, strictly novel): **`A curious fox lived in a wood.`**
   - Provenance: Host `"The fox lived in a big forest."` → Hopf cut `'The fox'` $\to$ Donor `'A curious fox'` (`res = 0.85`) + Hopf cut `'In a big forest'` $\to$ Donor `'In a wood'` (`res = 0.88`).
@@ -99,9 +99,10 @@ python scripts/exarch_hopf_chat.py --trees --provenance
   - Output (tense-harmonized across turns): **`He ran to his mom and showed her a computer. Mom looked at the computer and said, "Do not worry, we can repair it."`**
   - Provenance: Host `"Mom looks at the cart and says, 'Don't worry, we can repair it.'"` → Hopf cut `'At the cart'` $\to$ Donor `'At the computer'` (`res = 0.76`) + automatic `Pres → Past` realization.
 
-**Mode B — Encyclopedic Recombination (107K WikiText-103, `v*P`/`CP` + Verb-Role Prototypes):**
+**Mode B: Encyclopedic Recombination (107K WikiText-103, `v*P`/`CP` + Verb-Role Prototypes):**
 - Prompt: *"The spacecraft launched into orbit to study distant planets."*
   - Output: **`A spacecraft will be placed in a polar orbit to study the planet's composition, gravity field, magnetic field, and polar magnetosphere. The planet's gravity bent the spacecraft's flightpath downward and away from the ecliptic plane, placing it into a final orbit around the Sun's north and south poles.`**
+
 
 ---
 
@@ -114,7 +115,7 @@ EXARCH/
 │   └── workspace.py          # SyntacticObject, lemma_hash, MinimalSearchNavigator, Workspace, CompactTree
 ├── engine/
 │   ├── subtree_index.py      # Two-pass streaming pure-CPU indexer (NP/PP/ADJ + v*P/CP phases, .pkl.zst)
-│   ├── hopf_markov.py        # Mode A Beam Search + Phase Spell-Out & Mode B HopfRecombinationKernel
+│   ├── hopf_markov.py        # Mode A Constructive Merge Derivation + Phase Spell-Out & Mode B HopfRecombinationKernel
 │   └── orchestrator.py       # AlgebraicDerivationEngine & multi-turn EntityStateRegister
 ├── interface/
 │   └── externalize.py        # PhaseExternalizer (fixed copy deletion), AgreePercolator, ResidueBridge
