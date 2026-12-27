@@ -31,8 +31,6 @@ Instead of predicting flat left-to-right token streams with transformer attentio
 1. **Mode A: Constructive Merge Derivation:** Derives a complete syntactic tree from an unordered bag of lexical items using lookahead beam search, Minimalist Phase Spell-Out (Transfer), and corpus-grounded spectral resonance.
 2. **Mode B: Hopf Coproduct Recombination:** Decomposes topically matching Merge trees via the Hopf contraction coproduct $\Delta^c(T) = \sum_v T_v \otimes (T /^c T_v)$, splices slot-compatible donor constituents ($C[\square := T_w]$) across distinct corpus trees under a Gibbs-Boltzmann Hamiltonian, and enforces morphological agreement via post-splice Agree percolation and tense harmonization.
 
-> [!NOTE]
-> **Zero neural weights, zero GPU required:** Indexing all 406,328 TinyStories Merge trees runs strictly on CPU (18m 12s) into a compact 134.5 MB `.pkl.zst` archive and generates multi-sentence continuations with full Merge trees and splice provenance in ~1-2 seconds on CPU.
 
 ---
 
@@ -81,8 +79,8 @@ python scripts/exarch_hopf_chat.py --trees --provenance
 | Internal Merge copy deletion (`PhaseExternalizer`) | Lower copy silenced (`['what', 'fox', 'see']`) |
 | Hopf $\Delta^c$ + substitution round-trip $C[\square := T_v] = T$ | Exact hash match, `max_wf_err = 0.00e+00` |
 | HRR unitary role binding (`nsubj` vs. `obj`) | `unbind_err = 3.33e-16`, asymmetry 2.9323 |
-| Full TinyStories CPU index (`ts_full_438k_hopf.pkl.zst`) | **406,328** Merge trees · **45,595** donor subtrees · **134.5 MB** (18m 12s CPU) |
-| WikiText-103 Detok CPU index (`wt103_hopf.pkl.zst`) | **107,598** Merge trees · **103,645** donor subtrees · **70,593** lemmas · **7,623** verb-role prototypes · **106.2 MB** (16m 39s CPU) |
+| TinyStories 1% CPU index (`ts_full_438k_hopf.pkl.zst`) | **406,328** Merge trees (20.7 MB raw / 24.0 MB parsed) · **45,595** donors · **134.5 MB** (18m 12s CPU) |
+| WikiText-103 ~3.7% CPU index (`wt103_hopf.pkl.zst`) | **107,598** Merge trees (19.2 MB raw / 27.3 MB parsed) · **103,645** donors · **70,593** lemmas · **7,623** verb-role prototypes · **106.2 MB** (16m 39s CPU) |
 
 ### 2. Live Zero-Parameter Generation Samples (Pure CPU)
 
