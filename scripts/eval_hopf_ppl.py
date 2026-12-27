@@ -398,6 +398,11 @@ def run_exarch_stage(
 def run_gpt2_stage(stage_files: List[Path], final_out: Path) -> None:
     import torch
     import torch.nn.functional as F
+    import torch.utils._triton as _triton_mod
+
+    # Prevent torchao import hooks from probing CUDA when CUDA_VISIBLE_DEVICES=""
+    torch.cuda.is_available = lambda: False
+    _triton_mod.has_triton = lambda: False
     from transformers import GPT2LMHeadModel, GPT2Tokenizer
 
     print("\n" + "=" * 76)
