@@ -38,6 +38,10 @@ from engine.subtree_index import (
     _is_clean_nonclausal_constituent,
     constituent_slot_signature,
 )
+from interface.externalize import DEP_AFTER, DEP_BEFORE, infer_gender_hint
+
+_INTENSIFIER_ADVS: FrozenSet[str] = frozenset({"so", "very", "too", "really", "quite", "how", "more", "most", "super"})
+_POSSESSIVE_LEMMAS: FrozenSet[str] = frozenset({"my", "your", "his", "her", "our", "their", "its"})
 
 # Syntactic head-priority hierarchy for English closed-numeration Merge (higher = projects as head)
 _HEAD_PRIORITY: Dict[str, int] = {
@@ -149,8 +153,55 @@ class HopfTransitionKernel:
         shared = p_atoms & g_atoms
         return any(a.startswith(("Number=", "Person=", "PronType=")) for a in shared)
 
-    def _syntax_compatibility(self, head: SyntacticObject, dep: SyntacticObject) -> float:
-        """Corpus-grounded head-dependent Merge compatibility (0 neural parameters)."""
+    @staticmethod
+    def _is_transferred_phase(node: SyntacticObject) -> bool:
+        """Minimalist Phase Spell-Out (Transfer): a complete DP (DET + NOUN) or PP (ADP + DP)
+        locks its interior so stray modifiers/determiners cannot illegally attach inside it."""
+        if node.is_leaf:
+            return False
+        if node.head_upos in ("NOUN", "PROPN"):
+            return any(lf.upos == "DET" for lf in node.iter_leaves())
+        return False
+
+    def _syntax_compatibility(self, head: SyntacticObject, dep: SyntacticObject, workspace: Optional[Workspace] = None) -> float:
+        """Corpus-grounded head-dependent Merge compatibility + Phase Spell-Out constraints (0 neural params)."""
+        # Strictly forbid ungrammatical closed-numeration attachments (e.g. DET on ADV/VERB, PUNCT early)
+        if dep.head_upos == "DET" and head.head_upos not in ("NOUN", "PROPN"):
+            return -6.0
+        if dep.head_upos == "ADJ" and head.head_upos not in ("NOUN", "PROPN", "AUX"):
+            # If there is still a NOUN in the workspace, attach ADJ to NOUN first!
+            if workspace is not None and any(t.head_upos in ("NOUN", "PROPN") for t in workspace.trees):
+                return -4.5
+        if dep.head_upos == "PUNCT":
+            if workspace is not None and workspace.b0 > 2:
+                return -6.0
+            return 2.0
+
+        # Minimalist Phase Transfer: build complete DPs (ADJ -> NOUN -> DET) before merging DP with VERB!
+        if head.head_upos in ("NOUN", "PROPN") and dep.head_upos in ("DET", "ADJ", "ADP"):
+            has_det = any(lf.upos == "DET" for lf in head.iter_leaves())
+            if dep.head_upos == "DET" and has_det:
+                return -6.0
+            if dep.head_upos == "ADJ" and has_det:
+                # Phase Spell-Out: DET already closed the DP phase; attach ADJ before DET!
+                return -4.0
+            if dep.head_upos == "ADJ":
+                return 2.4
+            if dep.head_upos == "DET":
+                # Prefer closing DP with DET after bare ADJs have merged
+                return 2.0
+            return 1.5
+
+        if head.head_upos == "VERB":
+            if dep.head_upos == "ADV":
+                return 1.6
+            if dep.head_upos in ("NOUN", "PROPN", "PRON"):
+                # Prefer merging transferred complete DPs with the verb over bare nouns when DETs remain
+                if workspace is not None and dep.head_upos == "NOUN" and not self._is_transferred_phase(dep):
+                    if any(t.head_upos == "DET" for t in workspace.trees):
+                        return -2.5
+                return 1.5
+
         p_before = self.wavelet_bank.preferred_dep_before(
             head.head_upos,
             dep.head_upos,
@@ -158,19 +209,8 @@ class HopfTransitionKernel:
             dep_lemma=dep.head_lemma_id,
         )
         if p_before is None:
-            return 0.0
-        # Strong directional preference in corpus indicates a frequent grammatical dependency
-        confidence = abs(p_before - 0.5) * 2.0  # in [0, 1]
-        # Prefer attaching modifiers/determiners to nouns BEFORE attaching clauses to punctuation
-        if dep.head_upos == "PUNCT":
-            return -1.5 if head.n_leaves < 3 else 0.6
-        if head.head_upos in ("NOUN", "PROPN") and dep.head_upos in ("DET", "ADJ", "ADP"):
-            # Prevent stacking two determiners onto the same NP in closed-numeration Merge
-            if dep.head_upos == "DET" and any(lf.upos == "DET" for lf in head.iter_leaves()):
-                return -3.0
-            return 1.2 + 0.5 * confidence
-        if head.head_upos == "VERB" and dep.head_upos in ("NOUN", "PROPN", "PRON", "ADV"):
-            return 0.9 + 0.4 * confidence
+            return -0.5
+        confidence = abs(p_before - 0.5) * 2.0
         return 0.4 * confidence
 
     def enumerate_candidates(
@@ -217,7 +257,7 @@ class HopfTransitionKernel:
             delta_s2 = self.combiner.renyi_entropy(combined) - 0.5 * (
                 self.combiner.renyi_entropy(head_t.waveform) + self.combiner.renyi_entropy(dep_t.waveform)
             )
-            syn = self._syntax_compatibility(head_t, dep_t)
+            syn = self._syntax_compatibility(head_t, dep_t, workspace=W)
         elif cand.action_type == "IM":
             tree = W.trees[cand.idx_1]
             assert cand.path is not None and cand.subconstituent is not None
@@ -278,6 +318,57 @@ class HopfTransitionKernel:
 
         return W_next, chosen
 
+    def derive_beam_search(
+        self,
+        W_0: Workspace,
+        beam_width: int = 12,
+        max_steps: int = 64,
+    ) -> Tuple[SyntacticObject, List[TransitionCandidate], float]:
+        """Extension 3: Lookahead Beam Search over the Merge graph with exact transposition-table caching.
+
+        Explores multiple derivation trajectories simultaneously, pruning duplicate workspaces by
+        canonical sorted content_hash tuples and enforcing Minimalist Phase Spell-Out constraints.
+        """
+        beam: List[Tuple[float, Workspace, List[TransitionCandidate]]] = [(0.0, W_0, [])]
+        completed: List[Tuple[float, SyntacticObject, List[TransitionCandidate]]] = []
+
+        for _step in range(max_steps):
+            next_states: Dict[Tuple[int, ...], Tuple[float, Workspace, List[TransitionCandidate]]] = {}
+            for cum_e, W, hist in beam:
+                if W.b0 == 1:
+                    completed.append((cum_e, W.trees[0], hist))
+                    continue
+                cands = self.enumerate_candidates(W)
+                for c in cands:
+                    e = self.hamiltonian(W, c)
+                    new_e = cum_e + e
+                    if c.action_type == "EM":
+                        W_next = W.apply_external_merge(c.idx_1, c.idx_2, self.combiner)
+                    elif c.action_type == "IM":
+                        assert c.path is not None
+                        W_next = W.apply_internal_merge(c.idx_1, c.path, self.combiner, keep_trace_copy=False)
+                    else:
+                        continue
+                    key = tuple(sorted(t.content_hash for t in W_next.trees))
+                    prev = next_states.get(key)
+                    if prev is None or new_e < prev[0]:
+                        next_states[key] = (new_e, W_next, hist + [c])
+
+            if not next_states:
+                break
+            ranked = sorted(next_states.values(), key=lambda x: x[0])[:beam_width]
+            beam = ranked
+            if all(W.b0 == 1 for _, W, _ in beam):
+                for cum_e, W, hist in beam:
+                    completed.append((cum_e, W.trees[0], hist))
+                break
+
+        if not completed:
+            raise RuntimeError("Beam search did not converge to a single root tree.")
+        completed.sort(key=lambda x: x[0])
+        best_e, best_root, best_hist = completed[0]
+        return best_root, best_hist, best_e
+
 
 class HopfRecombinationKernel:
     """Mode B: Lemma/Tense-Generalized Subtree Similarity Retrieval & Hopf Coproduct Splicing.
@@ -307,7 +398,7 @@ class HopfRecombinationKernel:
         self.rng = np.random.default_rng(config.seed)
 
     def _find_cuttable_slots(self, root: SyntacticObject) -> List[Tuple[Path, SyntacticObject, SlotSignature]]:
-        """Identify maximal clean content constituents suitable for Hopf coproduct cutting Delta^c."""
+        """Identify clean content & Minimalist Phase (CP / vP / NP / PP / PROPN / ADJ) constituents for Delta^c."""
         slots: List[Tuple[Path, SyntacticObject, SlotSignature]] = []
 
         def walk(node: SyntacticObject, path: Path) -> None:
@@ -317,14 +408,20 @@ class HopfRecombinationKernel:
                     slots.append((path, node, sig))
                 return
 
-            # Check if this non-root subtree is a clean non-clausal maximal NP / PP / PROPN phrase
+            # Extension 1: Phase-Bounded CP (causal/temporal/relative/infinitival clause) & vP (event predicate)
+            if path and node.head_upos == "VERB" and 2 <= node.n_leaves <= 11:
+                if not any(lf.upos == "PUNCT" for lf in node.iter_leaves()):
+                    sig = constituent_slot_signature(node)
+                    if sig[0] in ("CP", "vP"):
+                        slots.append((path, node, sig))
+                        # Continue walking inside CP/vP so nominal slots inside are also cuttable
+
+            # Maximal non-clausal NP / PP / PROPN phrases
             if path and 1 <= node.n_leaves <= 6 and node.head_upos in ("NOUN", "PROPN"):
                 if _is_clean_nonclausal_constituent(node):
                     sig = constituent_slot_signature(node)
-                    # Accept full PPs (has_case), full DPs (has_det), plural NPs, or proper nouns
                     if sig[0] == "PROPN" or sig[1] or sig[2] or sig[3] == "Number=Plur":
                         slots.append((path, node, sig))
-                        # Maximal cut: don't also cut nested sub-parts of the same phrase
                         return
 
             walk(node.left, path + (0,))  # type: ignore[arg-type]
@@ -363,11 +460,29 @@ class HopfRecombinationKernel:
             if not slots:
                 continue
 
+            host_leaves = host_tree.iter_leaves()
+            host_gender = infer_gender_hint([lf.lemma for lf in host_leaves])
+            prompt_gender = infer_gender_hint(
+                [self.index.lexicon.lemma_string(lid) for lid in query_lemmas if 0 < lid < len(self.index.lexicon)]
+            )
+
             # For each cuttable slot, compute Hopf contraction quotient C = T_host /^c T_v
-            # and score slot-compatible donors T_w with dual semantic resonance (phrase + head-lemma)
+            # and score slot-compatible donors T_w with dual semantic resonance + Agree/intensifier guards
             slot_best_donors: List[Tuple[Path, SyntacticObject, SlotSignature, SyntacticObject, List[Tuple[DonorConstituent, SyntacticObject, float, int, float]]]] = []
 
             for path, tv, sig in slots:
+                # Check if an ADJ slot already has an adjacent ADV intensifier in its parent
+                parent_has_intensifier = False
+                if sig[0] == "ADJ" and len(path) >= 1:
+                    parent_node = MinimalSearchNavigator.subtree_at(host_tree, path[:-1])
+                    sib_node = parent_node.child(1 - path[-1])
+                    if any(lf.lemma.lower() in _INTENSIFIER_ADVS for lf in sib_node.iter_leaves()):
+                        parent_has_intensifier = True
+
+                tv_leaves = tv.iter_leaves()
+                tv_gender = infer_gender_hint([lf.lemma for lf in tv_leaves])
+                tv_content = frozenset(lid for lid in tv.lemma_bag if self.index.is_content_lemma(lid))
+
                 ctx = MinimalSearchNavigator.quotient_contraction(host_tree, path, self.combiner)
                 donors = self.index.retrieve_donors_for_slot(
                     slot_sig=sig,
@@ -379,6 +494,24 @@ class HopfRecombinationKernel:
                 )
                 if not donors:
                     continue
+
+                # Extension 2: Identify governing predicate/subject for selectional preference resonance
+                parent_verb_id: Optional[int] = None
+                parent_role: Optional[str] = None
+                host_subj_id: Optional[int] = None
+                if len(path) >= 1:
+                    p_node = MinimalSearchNavigator.subtree_at(host_tree, path[:-1])
+                    sib_node = p_node.child(1 - path[-1])
+                    if sig[0] in ("NOUN", "PROPN") and p_node.head_upos == "VERB":
+                        parent_verb_id = p_node.head_lemma_id
+                        if sig[1]:
+                            parent_role = "obl"
+                        elif p_node.order_bit == DEP_BEFORE and path[-1] == (1 - p_node.head_idx):
+                            parent_role = "nsubj"
+                        else:
+                            parent_role = "obj"
+                    elif sig[0] == "vP" and sib_node.head_upos in ("NOUN", "PROPN", "PRON"):
+                        host_subj_id = sib_node.head_lemma_id
 
                 tv_head_wf = self.index.wavelet_bank.get_lemma_waveform(tv.head_lemma_id)
                 scored_donors: List[Tuple[DonorConstituent, SyntacticObject, float, int, float]] = []
@@ -394,14 +527,57 @@ class HopfRecombinationKernel:
                     if d_tree.lemma_bag and d_tree.lemma_bag.issubset(ctx.lemma_bag):
                         continue
 
+                    d_leaves = d_tree.iter_leaves()
+                    # Guard 1: Prevent double intensifiers ('so so impressed', 'very so intelligent', 'so how excited')
+                    if sig[0] == "ADJ":
+                        d_lows = [lf.lemma.lower() for lf in d_leaves]
+                        if "how" in d_lows:
+                            continue
+                        if parent_has_intensifier and any(w in _INTENSIFIER_ADVS for w in d_lows):
+                            continue
+                        if len(path) >= 1:
+                            p_node = MinimalSearchNavigator.subtree_at(host_tree, path[:-1])
+                            sib = p_node.child(1 - path[-1])
+                            if d_tree.head_lemma_id in sib.lemma_bag:
+                                continue
+
+                    # Guard 2: Gender / Possessive Agree consistency (blocks 'Lily ... his mom', 'Her dream -> His dream')
+                    d_gender = infer_gender_hint([lf.lemma for lf in d_leaves])
+                    if d_gender is not None:
+                        target_gender = prompt_gender if prompt_gender is not None else (tv_gender or host_gender)
+                        if target_gender is not None and d_gender != target_gender:
+                            continue
+
+                    # Guard 3: Substantive content change bonus (prefer real conceptual pollination over pure det/poss swaps)
+                    d_content = frozenset(d.content_lemmas)
+                    substantive_change = 1.0 if d_content != tv_content else 0.0
+                    if substantive_change == 0.0 and any(lf.lemma.lower() in _POSSESSIVE_LEMMAS for lf in d_leaves):
+                        continue
+
+                    # Extension 2: Verb-Argument Selectional Preference Resonance cos(mu_{verb, role}, psi_arg)
+                    sel_bonus = 0.0
+                    if parent_verb_id is not None and parent_role is not None:
+                        res_sel = self.index.wavelet_bank.selectional_resonance(parent_verb_id, parent_role, d.head_lemma_id)
+                        if res_sel is not None:
+                            if res_sel < 0.05:
+                                continue
+                            sel_bonus = 1.3 * res_sel
+                    elif sig[0] == "vP" and host_subj_id is not None:
+                        res_sel = self.index.wavelet_bank.selectional_resonance(d.head_lemma_id, "nsubj", host_subj_id)
+                        if res_sel is not None:
+                            if res_sel < 0.05:
+                                continue
+                            sel_bonus = 1.3 * res_sel
+
                     n_sim, idf_sim = self.index.generalized_similarity(query_lemmas, d.content_lemmas)
                     res_slot = self.grid.cosine_similarity(d_tree.waveform, tv.waveform)
                     d_head_wf = self.index.wavelet_bank.get_lemma_waveform(d.head_lemma_id)
                     res_head = self.grid.cosine_similarity(d_head_wf, tv_head_wf)
                     res_ctx = self.grid.cosine_similarity(d_tree.waveform, ctx.waveform)
                     res_q = self.grid.cosine_similarity(d_tree.waveform, query_waveform)
+                    # Extension 1: Phase-Recursion Bonus encourages full CP / vP event recombination
+                    phase_bonus = 0.55 if sig[0] in ("CP", "vP") else 0.0
 
-                    # Combined semantic substitutability score (prevents e.g. 'ate the river' for 'ate the melon'!)
                     d_score = (
                         1.7 * idf_sim
                         + 0.40 * n_sim
@@ -409,11 +585,16 @@ class HopfRecombinationKernel:
                         + 1.4 * res_head
                         + 0.6 * res_ctx
                         + 0.7 * res_q
+                        + 0.65 * substantive_change
+                        + sel_bonus
+                        + phase_bonus
                     )
+                    min_s = 0.40 if sig[0] in ("CP", "vP") else self.cfg.min_slot_resonance
+                    min_h = 0.15 if sig[0] in ("CP", "vP") else self.cfg.min_head_resonance
                     entry = (d, d_tree, d_score, n_sim, 0.55 * res_slot + 0.45 * res_head)
-                    if res_slot >= self.cfg.min_slot_resonance and res_head >= self.cfg.min_head_resonance:
+                    if res_slot >= min_s and res_head >= min_h:
                         scored_donors.append(entry)
-                    elif res_slot >= 0.35 and res_head >= 0.15:
+                    elif res_slot >= 0.30 and res_head >= 0.10:
                         fallback_donors.append(entry)
 
                 chosen_pool = scored_donors if scored_donors else fallback_donors

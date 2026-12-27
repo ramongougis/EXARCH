@@ -5,10 +5,10 @@
 
 Unifies:
   - Mode A (`derive_from_numeration`): Closed-numeration Gibbs-Boltzmann Hopf Markov chain
-    from a bag of lexical leaves to a single root Merge tree + planar externalization.
+    with Lookahead Beam Search + Minimalist Phase Spell-Out (Extension 3).
   - Mode B (`generate_continuation`): Multi-sentence prompt-conditioned generation via
     Lemma/Tense-Generalized Subtree Similarity Retrieval + Hopf Coproduct Recombination
-    (C[□ := T_w]) with full constituent provenance and exact novelty verification.
+    (C[□ := T_w]) + Post-Splice Agree Percolation + Algebraic Entity-State Register (Extension 4).
 
 Contains ZERO attention heads, ZERO MLPs, ZERO positional embeddings, and ZERO GPU tensors.
 """
@@ -16,10 +16,11 @@ Contains ZERO attention heads, ZERO MLPs, ZERO positional embeddings, and ZERO G
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List, Optional, Sequence, Set, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
+from algebra.wavelets import RenyiSemiringCombiner
 from algebra.workspace import SyntacticObject, Workspace
 from engine.hopf_markov import (
     DerivationConfig,
@@ -29,7 +30,106 @@ from engine.hopf_markov import (
     TransitionCandidate,
 )
 from engine.subtree_index import HopfSubtreeIndex, PromptAnalysis
-from interface.externalize import PhaseExternalizer, ResidueBridge
+from interface.externalize import AgreePercolator, PhaseExternalizer, ResidueBridge, infer_gender_hint
+
+
+@dataclass
+class EntityState:
+    lemma_id: int
+    name: str
+    gender: Optional[str]
+    state_waveform: np.ndarray
+    salience: float = 1.0
+    turns_seen: int = 1
+
+
+_ANAPHORIC_TOKENS = frozenset({"he", "him", "his", "she", "her", "it", "its", "they", "them", "their", "this", "that", "there"})
+_NON_ENTITY_LEMMAS = frozenset({"hi", "hello", "name", "like", "want", "tell", "say", "know", "think", "feel", "more", "lot", "kind", "good", "bad", "big", "little", "new", "old", "now", "then", "how", "why", "whose"})
+
+
+class EntityStateRegister:
+    """Extension 4: Algebraic Discourse Graph mapping active entities -> centered Renyi-2 state waveforms.
+
+    Maintains persistent multi-turn memory with ZERO neural parameters:
+      - Tracks salient entities (PROPN and high-IDF concrete NOUNs) across prompts & responses.
+      - Accumulates each entity's narrative predicate history into its `state_waveform` via centered
+        Renyi-2 composition `state_wf = state_wf (+)_(Ry2, beta) sentence_wf`.
+      - Decays unmentioned entities gracefully each turn (`decay = 0.65`) while boosting re-mentioned ones.
+    """
+
+    def __init__(self, index: HopfSubtreeIndex, combiner: RenyiSemiringCombiner, max_entities: int = 8, decay: float = 0.65):
+        self.index = index
+        self.combiner = combiner
+        self.max_entities = int(max_entities)
+        self.decay = float(decay)
+        self.entities: Dict[int, EntityState] = {}
+        self.used_hosts: Set[int] = set()
+        self.used_output_hashes: Set[int] = set()
+
+    def reset(self) -> None:
+        self.entities.clear()
+        self.used_hosts.clear()
+        self.used_output_hashes.clear()
+
+    def decay_turn(self) -> None:
+        to_drop: List[int] = []
+        for lid, ent in self.entities.items():
+            ent.salience *= self.decay
+            if ent.salience < 0.20:
+                to_drop.append(lid)
+        for lid in to_drop:
+            del self.entities[lid]
+
+    def observe_lemmas(self, lemma_ids: Sequence[int], context_wf: np.ndarray, boost: float = 1.0) -> None:
+        """Register or update active entities from a prompt or generated sentence."""
+        has_wf = float(np.linalg.norm(context_wf)) > 1e-12
+        for lid in lemma_ids:
+            if not self.index.is_content_lemma(lid):
+                continue
+            name = self.index.lexicon.lemma_string(lid)
+            if name.lower() in _NON_ENTITY_LEMMAS or not any(ch.isalpha() for ch in name):
+                continue
+            idf = self.index.lemma_idf.get(lid, 1.0)
+            is_propn = bool(name and name[0].isupper())
+            if not is_propn and idf < 4.0:
+                continue
+            weight = boost * (1.5 if is_propn else min(1.1, idf / 5.5))
+            base_wf = self.index.wavelet_bank.get_lemma_waveform(lid)
+            upd_wf = self.combiner.combine(base_wf, context_wf) if has_wf else base_wf.copy()
+
+            if lid in self.entities:
+                ent = self.entities[lid]
+                ent.salience = min(3.5, ent.salience + weight)
+                ent.turns_seen += 1
+                ent.state_waveform = self.combiner.combine(ent.state_waveform, upd_wf)
+            else:
+                self.entities[lid] = EntityState(
+                    lemma_id=lid,
+                    name=name,
+                    gender=infer_gender_hint([name]),
+                    state_waveform=upd_wf,
+                    salience=weight,
+                    turns_seen=1,
+                )
+
+        if len(self.entities) > self.max_entities:
+            keep = sorted(self.entities.values(), key=lambda e: -e.salience)[: self.max_entities]
+            self.entities = {e.lemma_id: e for e in keep}
+
+    def top_entities(self, k: int = 4) -> List[EntityState]:
+        return sorted(self.entities.values(), key=lambda e: -e.salience)[:k]
+
+    def active_lemma_ids(self, k: int = 4) -> Set[int]:
+        return {e.lemma_id for e in self.top_entities(k)}
+
+    def blended_waveform(self, k: int = 3) -> Optional[np.ndarray]:
+        ents = self.top_entities(k)
+        if not ents:
+            return None
+        wf = ents[0].state_waveform.copy()
+        for ent in ents[1:]:
+            wf = self.combiner.combine(wf, ent.state_waveform)
+        return wf
 
 
 @dataclass
@@ -75,9 +175,9 @@ class AlgebraicDerivationEngine:
             externalizer=self.externalizer,
             residue_bridge=self.residue,
         )
+        self.entity_register = EntityStateRegister(self.index, self.combiner)
 
     def make_leaf(self, lemma: str, upos: str = "NOUN", feats: str = "_") -> SyntacticObject:
-        """Create a SyntacticObject leaf grounded in the corpus spectral wavelet bank."""
         lid = self.index.lexicon.lemma_rank(lemma)
         fid = self.index.lexicon.feats_rank(feats)
         psi = self.wavelet_bank.get_lexical_waveform(lid, fid, include_feats=True)
@@ -94,28 +194,31 @@ class AlgebraicDerivationEngine:
         self,
         items: Sequence[Tuple[str, str, str]],
         max_steps: int = 64,
+        use_beam: bool = True,
+        beam_width: int = 12,
     ) -> Tuple[str, SyntacticObject, List[TransitionCandidate]]:
-        """Mode A: Closed-numeration Gibbs-Boltzmann Hopf Markov chain derivation.
-
-        items: sequence of (lemma, upos, feats) tuples forming the initial workspace W_0.
-        Returns (surface_text, root_tree, transition_history).
-        """
+        """Mode A: Closed-numeration Gibbs-Boltzmann Hopf derivation (Beam Search + Phase Spell-Out)."""
         leaves = [self.make_leaf(lemma, upos, feats) for lemma, upos, feats in items]
         W = Workspace.from_iterable(leaves)
-        history: List[TransitionCandidate] = []
 
-        for _step in range(max_steps):
-            if W.b0 <= 1:
-                break
-            W, chosen = self.transition_kernel.step(W)
-            history.append(chosen)
+        if use_beam:
+            root, history, _best_e = self.transition_kernel.derive_beam_search(
+                W, beam_width=beam_width, max_steps=max_steps
+            )
+        else:
+            history = []
+            for _step in range(max_steps):
+                if W.b0 <= 1:
+                    break
+                W, chosen = self.transition_kernel.step(W)
+                history.append(chosen)
+            if W.b0 != 1:
+                raise RuntimeError(f"Derivation did not converge to a single root; {W.b0} trees remain.")
+            root = W.trees[0]
 
-        if W.b0 != 1:
-            raise RuntimeError(f"Derivation did not converge to a single root; {W.b0} trees remain.")
-
-        root = W.trees[0]
+        overrides = AgreePercolator.percolate(root)
         leaf_yield = self.externalizer.tree_to_yield(root)
-        text = self.residue.realize_to_text(leaf_yield)
+        text = self.residue.realize_to_text(leaf_yield, feats_overrides=overrides)
         return text, root, history
 
     def generate_continuation(
@@ -123,35 +226,81 @@ class AlgebraicDerivationEngine:
         prompt: str,
         n_sentences: int = 3,
         seed: Optional[int] = None,
+        use_memory: bool = False,
     ) -> Tuple[PromptAnalysis, List[GeneratedSentence]]:
-        """Mode B: Multi-sentence continuation via Lemma-Generalized Subtree Retrieval & Hopf Splicing.
-
-        Maintains a rolling discourse state (generalized content lemmas + centered Renyi-2
-        discourse waveform) so each generated sentence stays topically and syntactically tethered
-        to the prompt while recombining constituents across distinct corpus trees.
+        """Mode B: Multi-sentence continuation via Lemma-Generalized Subtree Retrieval, Hopf Splicing,
+        Post-Splice Agree Percolation, and optional persistent Multi-Turn Entity-State Register.
         """
         if seed is not None:
             self.recombination_kernel.rng = np.random.default_rng(seed)
 
         analysis = self.index.analyze_prompt(prompt)
-        active_lemmas: Set[int] = set(analysis.content_lemma_ids)
-        discourse_wf = analysis.waveform.copy()
-        used_hosts: Set[int] = set()
+
+        if use_memory:
+            self.entity_register.decay_turn()
+            # Check if the prompt is anaphoric / follow-up vs. a brand-new high-IDF topic pivot
+            tok_lows = {t.lower() for t in analysis.tokens}
+            is_anaphoric = bool(tok_lows & _ANAPHORIC_TOKENS) or len(analysis.content_lemma_ids) == 0
+            # Bridge from Entity-State Register only when anaphoric or gently (top-1) on short follow-ups
+            carried = (
+                self.entity_register.active_lemma_ids(k=3)
+                if is_anaphoric
+                else (self.entity_register.active_lemma_ids(k=1) if len(analysis.content_lemma_ids) <= 2 else set())
+            )
+            self.entity_register.observe_lemmas(list(analysis.content_lemma_ids), analysis.waveform, boost=1.4)
+            active_lemmas: Set[int] = set(analysis.content_lemma_ids) | carried
+
+            reg_wf = self.entity_register.blended_waveform(k=2) if carried else None
+            if float(np.linalg.norm(analysis.waveform)) > 1e-12 and reg_wf is not None:
+                discourse_wf = self.combiner.combine(analysis.waveform, reg_wf)
+            elif reg_wf is not None:
+                discourse_wf = reg_wf.copy()
+            else:
+                discourse_wf = analysis.waveform.copy()
+            used_hosts: Set[int] = set(self.entity_register.used_hosts)
+            used_hashes: Set[int] = set(self.entity_register.used_output_hashes)
+        else:
+            active_lemmas = set(analysis.content_lemma_ids)
+            discourse_wf = analysis.waveform.copy()
+            used_hosts = set()
+            used_hashes = set()
+
         results: List[GeneratedSentence] = []
 
         for _ in range(n_sentences):
-            cand = self.recombination_kernel.sample_recombination(
+            cands = self.recombination_kernel.propose_recombinations(
                 query_lemmas=frozenset(active_lemmas),
                 query_waveform=discourse_wf,
                 target_tense=analysis.target_tense,
                 exclude_sent_ids=used_hosts,
             )
-            if cand is None:
+            # Deduplicate repeated generalized sentence skeletons across turns & within continuation
+            cands = [c for c in cands if c.result_tree.lemma_hash not in used_hashes]
+            if not cands:
                 break
 
+            energies = np.asarray([c.energy for c in cands], dtype=np.float64)
+            temp = max(self.cfg.temperature, 1e-4)
+            logits = -energies / temp
+            logits -= np.max(logits)
+            probs = np.exp(logits)
+            probs /= np.sum(probs)
+            cand = cands[int(self.recombination_kernel.rng.choice(len(cands), p=probs))]
+
             used_hosts.add(cand.host_sent_id)
+            used_hashes.add(cand.result_tree.lemma_hash)
+            if use_memory:
+                self.entity_register.used_hosts.add(cand.host_sent_id)
+                self.entity_register.used_output_hashes.add(cand.result_tree.lemma_hash)
+
+            # Extension 4: Post-Splice Minimalist Agree Feature Percolation before externalization!
+            overrides = AgreePercolator.percolate(cand.result_tree)
             leaf_yield = self.externalizer.tree_to_yield(cand.result_tree)
-            text = self.residue.realize_to_text(leaf_yield, target_tense=analysis.target_tense)
+            text = self.residue.realize_to_text(
+                leaf_yield,
+                target_tense=analysis.target_tense,
+                feats_overrides=overrides,
+            )
             is_novel = not self.index.is_verbatim_memorized(text)
 
             results.append(
@@ -168,11 +317,14 @@ class AlgebraicDerivationEngine:
                 )
             )
 
-            # Update discourse state: retain original prompt concepts + blend new sentence concepts
-            new_content = {lid for lid in cand.result_tree.lemma_bag if self.index.is_content_lemma(lid)}
-            # Keep original prompt lemmas anchored + latest generated content lemmas
-            active_lemmas = set(analysis.content_lemma_ids) | set(list(new_content)[:6])
-            if np.linalg.norm(discourse_wf) > 1e-12:
+            new_content = [lid for lid in cand.result_tree.lemma_bag if self.index.is_content_lemma(lid)]
+            if use_memory:
+                self.entity_register.observe_lemmas(new_content, cand.result_tree.waveform, boost=0.6)
+                active_lemmas = set(analysis.content_lemma_ids) | self.entity_register.active_lemma_ids(k=3) | set(new_content[:4])
+            else:
+                active_lemmas = set(analysis.content_lemma_ids) | set(new_content[:6])
+
+            if float(np.linalg.norm(discourse_wf)) > 1e-12:
                 discourse_wf = self.combiner.combine(discourse_wf, cand.result_tree.waveform)
             else:
                 discourse_wf = cand.result_tree.waveform.copy()

@@ -20,7 +20,7 @@ Also grounds planar ordering in three priority layers (zero neural parameters):
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from algebra.wavelets import CorpusWaveletBank, WaveformGrid
 from algebra.workspace import SyntacticObject
@@ -30,6 +30,91 @@ DEP_AFTER = 1
 
 _NO_SPACE_BEFORE = {".", ",", "!", "?", ";", ":", ")", "]", "}", "'s", "n't", "'re", "'ve", "'ll", "'d", "'m", "%"}
 _NO_SPACE_AFTER = {"(", "[", "{", "$"}
+
+_FEM_LEMMAS = frozenset({
+    "she", "her", "hers", "herself", "girl", "mom", "mommy", "mother", "mama", "princess",
+    "queen", "woman", "lady", "sister", "aunt", "grandma", "grandmother", "daughter", "witch",
+    "fairy", "mermaid", "lily", "mary", "mia", "grace", "lucy", "daisy", "emma", "anna",
+    "bella", "chloe", "sara", "sarah", "amy", "ella", "sophie", "olivia", "emily", "zoe",
+})
+_MASC_LEMMAS = frozenset({
+    "he", "him", "his", "himself", "boy", "dad", "daddy", "father", "papa", "prince",
+    "king", "man", "gentleman", "brother", "uncle", "grandpa", "grandfather", "son", "wizard",
+    "knight", "tim", "bob", "max", "jack", "tom", "sam", "ben", "billy", "jimmy", "john",
+    "peter", "paul", "leo", "luke", "noah", "charlie", "oliver", "harry", "george",
+})
+
+
+def infer_gender_hint(lemmas: Sequence[str]) -> Optional[str]:
+    """Infer dominant grammatical gender ('fem' | 'masc' | None) from a sequence of lemmas."""
+    fem = 0
+    masc = 0
+    for lem in lemmas:
+        low = lem.lower()
+        if low in _FEM_LEMMAS:
+            fem += 1
+        elif low in _MASC_LEMMAS:
+            masc += 1
+    if fem > 0 and masc == 0:
+        return "fem"
+    if masc > 0 and fem == 0:
+        return "masc"
+    return None
+
+
+def _swap_number_feat(feats: str, target_num: str) -> str:
+    if not feats or feats == "_":
+        return f"Number={target_num}"
+    parts = [p for p in feats.split("|") if p and not p.startswith("Number=")]
+    parts.append(f"Number={target_num}")
+    parts.sort()
+    return "|".join(parts)
+
+
+class AgreePercolator:
+    """Zero-neural-parameter post-splice Minimalist Agree percolation pass.
+
+    Walks a newly spliced Merge tree C[□ := T_w] to propagate:
+      1. Subject Number (Sing/Plur/coordinated) -> finite VERB/AUX agreement
+         (e.g. 'Mia and Tim was' -> 'Mia and Tim were', 'the dogs runs' -> 'the dogs run').
+      2. Clause-level possessive/pronoun consistency check.
+    """
+
+    @staticmethod
+    def _is_plural_np(node: SyntacticObject) -> bool:
+        if "Number=Plur" in node.head_feats:
+            return True
+        # Coordinated NP ('Tim and Mia') is syntactically plural
+        if not node.is_leaf:
+            if any(lf.upos == "CCONJ" and lf.lemma.lower() == "and" for lf in node.iter_leaves()):
+                return True
+        return False
+
+    @classmethod
+    def percolate(cls, root: SyntacticObject) -> Dict[int, str]:
+        """Return a map {id(leaf): overridden_feats} enforcing subject-verb Number Agree."""
+        overrides: Dict[int, str] = {}
+
+        def walk(node: SyntacticObject) -> None:
+            if node.is_leaf:
+                return
+            head = node.head
+            dep = node.dep
+            # Detect subject DP merging with a finite verbal/copular projection
+            if head.head_upos in ("VERB", "AUX") and dep.head_upos in ("NOUN", "PROPN", "PRON"):
+                head_lf = head.head_leaf()
+                if head_lf.upos in ("VERB", "AUX") and "VerbForm=Fin" in head_lf.feats:
+                    # Check if this dependent precedes the head (subject position)
+                    if node.order_bit == DEP_BEFORE:
+                        if cls._is_plural_np(dep) and "Number=Sing" in head_lf.feats:
+                            overrides[id(head_lf)] = _swap_number_feat(head_lf.feats, "Plur")
+                        elif not cls._is_plural_np(dep) and dep.head_lemma.lower() not in ("i", "you", "we", "they") and "Number=Plur" in head_lf.feats:
+                            overrides[id(head_lf)] = _swap_number_feat(head_lf.feats, "Sing")
+            walk(node.left)  # type: ignore[arg-type]
+            walk(node.right)  # type: ignore[arg-type]
+
+        walk(root)
+        return overrides
 
 
 class PhaseExternalizer:
@@ -147,23 +232,61 @@ class ResidueBridge:
 
     def __init__(self, realization_table=None):
         self.realization_table = realization_table
+        self._lemma_tense_cache: Dict[Tuple[str, str], Optional[str]] = {}
+
+    def _lookup_tense_fallback(self, lemma: str, feats: str) -> Optional[str]:
+        """Fallback lookup when exact UD feature bundle wasn't seen (e.g. Mode A 'find' + Tense=Past -> 'found')."""
+        if self.realization_table is None:
+            return None
+        tense = None
+        for p in feats.split("|"):
+            if p.startswith("Tense="):
+                tense = p
+                break
+        if not tense:
+            return None
+        key = (lemma, tense)
+        if key in self._lemma_tense_cache:
+            return self._lemma_tense_cache[key]
+        best_form: Optional[str] = None
+        best_count = -1
+        for (lem, fts), counter in self.realization_table.counts.items():
+            if lem == lemma and tense in fts and "VerbForm=Fin" in fts:
+                form, cnt = counter.most_common(1)[0]
+                if cnt > best_count:
+                    best_count = cnt
+                    best_form = form
+        self._lemma_tense_cache[key] = best_form
+        return best_form
 
     def realize_leaf(
         self,
         leaf: SyntacticObject,
         sentence_initial: bool = False,
         target_tense: Optional[str] = None,
+        feats_override: Optional[str] = None,
     ) -> str:
-        feats = MorphologyHarmonizer.harmonize_feats(leaf.upos, leaf.feats, target_tense)
+        raw_feats = feats_override if feats_override is not None else leaf.feats
+        feats = MorphologyHarmonizer.harmonize_feats(leaf.upos, raw_feats, target_tense)
         form: Optional[str] = None
-        if self.realization_table is not None:
+
+        # Fix rare UD contraction glitch ('we' + Case=Acc realizing as "'s" -> "taught's")
+        if leaf.upos == "PRON" and leaf.lemma.lower() == "we" and "Case=Acc" in raw_feats:
+            form = "Us" if sentence_initial else "us"
+        elif self.realization_table is not None:
             form = self.realization_table.realize(leaf.lemma, feats, sentence_initial=sentence_initial)
-            if form is None and feats != leaf.feats:
-                # Fallback to original feats if harmonized combo wasn't observed
-                form = self.realization_table.realize(leaf.lemma, leaf.feats, sentence_initial=sentence_initial)
+            if form is None and feats != raw_feats:
+                form = self.realization_table.realize(leaf.lemma, raw_feats, sentence_initial=sentence_initial)
+            if form is None and leaf.upos in ("VERB", "AUX"):
+                fb = self._lookup_tense_fallback(leaf.lemma, feats)
+                if fb is not None:
+                    form = (fb[:1].upper() + fb[1:]) if (sentence_initial and fb[:1].islower()) else fb
             if form is None:
-                # Fallback to any observed form for this lemma
                 form = self.realization_table.realize(leaf.lemma, "_", sentence_initial=sentence_initial)
+            # Guard against stray "'s" realization on non-possessive pronouns
+            if form == "'s" and leaf.upos == "PRON":
+                form = "Us" if (sentence_initial and leaf.lemma.lower() == "we") else ("us" if leaf.lemma.lower() == "we" else leaf.lemma)
+
         if form is None:
             form = leaf.lemma
             if sentence_initial and form[:1].islower():
@@ -175,13 +298,22 @@ class ResidueBridge:
         leaf_yield: List[SyntacticObject],
         target_tense: Optional[str] = None,
         ensure_terminal_punct: bool = True,
+        feats_overrides: Optional[Dict[int, str]] = None,
     ) -> str:
         """Convert ordered leaf yield into cleanly formatted English sentence text."""
         if not leaf_yield:
             return ""
+        ov = feats_overrides or {}
         forms: List[str] = []
         for idx, leaf in enumerate(leaf_yield):
-            forms.append(self.realize_leaf(leaf, sentence_initial=(idx == 0), target_tense=target_tense))
+            forms.append(
+                self.realize_leaf(
+                    leaf,
+                    sentence_initial=(idx == 0),
+                    target_tense=target_tense,
+                    feats_override=ov.get(id(leaf)),
+                )
+            )
 
         # English phonological a/an agreement across spliced boundaries
         for i in range(len(forms) - 1):
@@ -229,8 +361,11 @@ class ResidueBridge:
             .replace("\u2014", " - ")
             .replace("\u2013", "-")
         )
-        # Clean stray double spaces
+        # Clean stray double spaces and join compound hyphens (WASP - 44 -> WASP-44, G - type -> G-type)
         text = re.sub(r"\s+", " ", text)
+        text = re.sub(r"(?<=[A-Za-z0-9])\s+-\s+(?=[A-Za-z0-9])", "-", text)
+        text = re.sub(r"\(\s+", "(", text)
+        text = re.sub(r"\s+\)", ")", text)
         if ensure_terminal_punct and text and text[-1] not in ".!?\"":
             text += "."
         return text

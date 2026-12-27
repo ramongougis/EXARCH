@@ -110,6 +110,37 @@ class WaveformGrid:
         cross = np.vdot(z2, z1)  # sum(conj(z2) * z1) -> angle(z1) - angle(z2)
         return float(np.angle(cross))
 
+    def role_operator_fft(self, role_name: str) -> np.ndarray:
+        """Deterministic unitary Fourier-domain phase operator for Holographic Reduced Representation (HRR) binding.
+
+        |R_role(f)| == 1 for all frequencies -> circular convolution is strictly norm-preserving
+        and invertible, breaking bag-of-concepts symmetry ('dog chased cat' != 'cat chased dog').
+        """
+        digest = hashlib.blake2b(f"hrr_role:{role_name}".encode("utf-8"), digest_size=16).digest()
+        seed = int.from_bytes(digest[:8], "little") % (2**32)
+        rng = np.random.default_rng(seed)
+        n_freq = self.num_points // 2 + 1
+        phases = rng.uniform(-math.pi, math.pi, size=n_freq)
+        # Keep DC and Nyquist strictly real (+/-1) so inverse rfft stays real-valued
+        phases[0] = 0.0
+        if self.num_points % 2 == 0:
+            phases[-1] = 0.0
+        return np.exp(1j * phases)
+
+    def bind_role(self, psi: np.ndarray, role_name: str) -> np.ndarray:
+        """Unitary circular-convolution role binding psi (*) R_role on L^2(R)."""
+        x = np.asarray(psi, dtype=np.float64)
+        xf = np.fft.rfft(x)
+        rf = self.role_operator_fft(role_name)
+        return np.fft.irfft(xf * rf, n=self.num_points)
+
+    def unbind_role(self, psi_bound: np.ndarray, role_name: str) -> np.ndarray:
+        """Exact inverse unbinding psi_bound (*) R_role^{-1} via complex-conjugate phase shift."""
+        x = np.asarray(psi_bound, dtype=np.float64)
+        xf = np.fft.rfft(x)
+        rf = np.conj(self.role_operator_fft(role_name))
+        return np.fft.irfft(xf * rf, n=self.num_points)
+
 
 class RenyiSemiringCombiner:
     """Non-associative thermodynamic semiring combiner x (+)_(Ry2, beta) y.
@@ -220,6 +251,7 @@ class CorpusWaveletBank:
         target_std: float = 0.45,
         dep_before_prob: Optional[Dict[Tuple[str, str], Tuple[int, int]]] = None,
         lemma_dep_before: Optional[Dict[Tuple[int, int], Tuple[int, int]]] = None,
+        verb_role_profiles: Optional[Dict[Tuple[int, str], np.ndarray]] = None,
     ):
         self.grid = grid
         self.dim = grid.num_points
@@ -228,7 +260,51 @@ class CorpusWaveletBank:
         self.target_std = float(target_std)
         self.dep_before_prob: Dict[Tuple[str, str], Tuple[int, int]] = dep_before_prob or {}
         self.lemma_dep_before: Dict[Tuple[int, int], Tuple[int, int]] = lemma_dep_before or {}
+        # Extension 2: Directed verb-argument selectional preference centroids mu_{(verb_id, role)} in float32
+        self.verb_role_profiles: Dict[Tuple[int, str], np.ndarray] = verb_role_profiles or {}
         self._feat_cache: Dict[int, np.ndarray] = {}
+
+    def selectional_resonance(self, verb_lemma_id: int, role: str, arg_lemma_id: int) -> Optional[float]:
+        """Compute verb-argument selectional preference resonance cos(mu_{verb, role}, psi_arg).
+
+        Distinguishes valid thematic role fillers (e.g. 'eat' + obj='apple' vs obj='river',
+        or 'hug' + obj='friend' vs obj='walk') with 0 neural parameters.
+        """
+        proto = self.verb_role_profiles.get((verb_lemma_id, role))
+        if proto is None:
+            return None
+        arg_wf = self.get_lemma_waveform(arg_lemma_id)
+        an = float(np.linalg.norm(arg_wf))
+        if an < 1e-12:
+            return None
+        return float(np.dot(proto.astype(np.float64), arg_wf / an))
+
+    def build_verb_role_profiles(
+        self,
+        role_edges: Sequence[Tuple[int, str, int, float]],
+        min_role_weight: float = 2.0,
+    ) -> None:
+        """Compute unit-normalized float32 selectional prototypes mu_{(verb_id, role)} from directed edges."""
+        accum: Dict[Tuple[int, str], np.ndarray] = {}
+        weights: Dict[Tuple[int, str], float] = defaultdict(float)
+        n_vocab = self.lemma_waveforms.shape[0]
+        for v_id, role, arg_id, w in role_edges:
+            if not (0 < v_id < n_vocab and 0 < arg_id < n_vocab) or w <= 0.0:
+                continue
+            key = (v_id, role)
+            if key not in accum:
+                accum[key] = np.zeros(self.dim, dtype=np.float64)
+            accum[key] += w * self.lemma_waveforms[arg_id]
+            weights[key] += w
+
+        profiles: Dict[Tuple[int, str], np.ndarray] = {}
+        for key, vec in accum.items():
+            if weights[key] < min_role_weight:
+                continue
+            norm = float(np.linalg.norm(vec))
+            if norm > 1e-12:
+                profiles[key] = (vec / norm).astype(np.float32)
+        self.verb_role_profiles = profiles
 
     @staticmethod
     def _deterministic_wavelet(seed_bytes: bytes, dim: int, std: float) -> np.ndarray:

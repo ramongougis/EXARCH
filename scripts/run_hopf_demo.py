@@ -107,6 +107,20 @@ def run_unit_tests() -> None:
     wf_err = float(np.max(np.abs(restored.waveform - tp.waveform)))
     assert wf_err < 1e-12, f"Substitution waveform mismatch: {wf_err}"
     print(f"  [PASS] Hopf Delta^c + substitution round-trip: exact hash match, max_wf_err={wf_err:.2e}")
+
+    # Test 5: Extension 2 HRR Role-Binding invertibility & agent/patient asymmetry
+    dog_subj = grid.bind_role(a, "nsubj")
+    cat_obj = grid.bind_role(b, "obj")
+    cat_subj = grid.bind_role(b, "nsubj")
+    dog_obj = grid.bind_role(a, "obj")
+    unbind_err = float(np.max(np.abs(grid.unbind_role(dog_subj, "nsubj") - a)))
+    norm_err = abs(float(np.linalg.norm(dog_subj)) - float(np.linalg.norm(a)))
+    asym = float(np.linalg.norm(c_cent.combine(dog_subj, cat_obj) - c_cent.combine(cat_subj, dog_obj)))
+    assert unbind_err < 1e-12 and norm_err < 1e-12 and asym > 0.5
+    print(
+        f"  [PASS] HRR unitary role binding: unbind_err={unbind_err:.2e}, norm_err={norm_err:.2e}, "
+        f"agent/patient asymmetry={asym:.4f}"
+    )
     print()
 
 

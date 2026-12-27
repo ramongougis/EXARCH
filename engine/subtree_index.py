@@ -59,14 +59,26 @@ _CONTENT_STOPWORDS: FrozenSet[str] = frozenset({
     "who", "what", "which", "would", "could", "should", "will", "can", "may", "might", "must",
     "very", "just", "too", "also", "all", "one", "two", "some", "any", "into", "out", "up",
     "down", "about", "over", "after", "before", "because", "while", "until", "once", "upon",
+    "'s", "'re", "'m", "'ve", "'ll", "'d", "n't", "whose", "now", "here", "hi", "hello",
     ".", ",", "!", "?", ";", ":", '"', "'", "-", "--", "(", ")", "...", "``", "''", "`",
 })
 
 _SLOT_ELIGIBLE_UPOS: FrozenSet[str] = frozenset({"NOUN", "PROPN", "ADJ"})
 _FORBIDDEN_NONCLAUSAL_UPOS: FrozenSet[str] = frozenset({"PUNCT", "VERB", "AUX", "SCONJ", "INTJ"})
-_TOKEN_RE = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?|\d+|[.,!?;:\"]")
+_CP_MARKERS: FrozenSet[str] = frozenset({
+    "because", "when", "while", "if", "although", "though", "after", "before", "until",
+    "since", "that", "who", "which", "where", "to", "as",
+})
+_SENT_END_PUNCT: FrozenSet[str] = frozenset({".", "!", "?", ";", ":"})
+_TOKEN_RE = re.compile(r"[A-Za-z]+|'[A-Za-z]+|\d+|[.,!?;:\"]")
+_PRES_CUES: FrozenSet[str] = frozenset({"is", "are", "am", "'s", "'re", "'m", "'ve", "do", "does", "have", "has"})
+_PAST_CUES: FrozenSet[str] = frozenset({"was", "were", "did", "had"})
 
-SlotSignature = Tuple[str, bool, bool, str, bool]  # (head_upos, has_case, has_det, number_feat, is_coord)
+# Unified 5-tuple SlotSignature:
+#   Nominal/Adj : (head_upos, has_case, has_det, number_feat, is_coord)
+#   CP Phase    : ("CP", marker_lemma, is_finite, "_", False)
+#   vP Phase    : ("vP", valency_str, is_past_bool, tense_tag, is_coord)
+SlotSignature = Tuple[str, object, bool, str, bool]
 
 _MASK64 = 0xFFFFFFFFFFFFFFFF
 
@@ -115,8 +127,55 @@ def _is_clean_nonclausal_constituent(node: SyntacticObject) -> bool:
 
 
 def constituent_slot_signature(node: SyntacticObject) -> SlotSignature:
-    """Compute fine-grained syntactic slot signature (head_upos, has_case, has_det, number_feat, is_coord)."""
+    """Compute fine-grained syntactic / Minimalist Phase slot signature.
+
+    Supports BOTH nominal/adjectival slots AND Phase-bounded clausal/verbal slots (Extension 1):
+      - Nominal/Adj: (head_upos, has_case, has_det, number_feat, is_coord)
+      - CP Phase   : ("CP", marker_lemma, is_finite, "_", False)
+      - vP Phase   : ("vP", valency, is_past, tense_tag, is_coord)
+    """
     head_upos = node.head_upos or "UNK"
+
+    # Extension 1: Phase-Bounded CP & v*P detection for verbal projections
+    if head_upos == "VERB" and not node.is_leaf:
+        marker: Optional[str] = None
+        has_before_subj = False
+        has_after_obj = False
+        is_coord = False
+        cur = node
+        while not cur.is_leaf:
+            d = cur.dep
+            d_upos = d.head_upos
+            d_lem = d.head_lemma.lower()
+            if d.is_leaf and d_lem in _CP_MARKERS and (
+                d_upos in ("SCONJ", "PART")
+                or (d_upos == "PRON" and "PronType=Rel" in d.feats)
+                or (d_upos == "ADV" and d_lem == "where")
+            ):
+                marker = d_lem
+            elif d_upos == "CCONJ" or any(lf.upos == "CCONJ" for lf in d.iter_leaves()):
+                is_coord = True
+            elif d_upos in ("NOUN", "PROPN", "PRON"):
+                if cur.order_bit == DEP_BEFORE:
+                    has_before_subj = True
+                else:
+                    has_after_obj = True
+            cur = cur.head
+
+        is_finite = "VerbForm=Fin" in node.head_feats
+        if marker is not None:
+            return ("CP", marker, is_finite, "_", False)
+        if not has_before_subj and not is_coord:
+            valency = "trans" if has_after_obj else "intrans"
+            tense = _extract_tense_feat(node.head_feats) or "NonFin"
+            # Preserve auxiliary Number (e.g. 'is located' vs 'are located') to enforce vP agreement
+            aux_num = "_"
+            for lf in node.iter_leaves():
+                if lf.upos == "AUX" and "Number=" in lf.feats:
+                    aux_num = _extract_number_feat(lf.feats)
+                    break
+            return ("vP", valency, tense == "Past", f"{tense}:{aux_num}", False)
+
     has_case = False
     has_det = False
     is_coord = False
@@ -326,7 +385,7 @@ class HopfSubtreeIndex:
         tense_counts: Counter = Counter()
         content_wfs: List[np.ndarray] = []
 
-        for tok in tokens:
+        for idx_t, tok in enumerate(tokens):
             t_low = tok.lower()
             lemma, upos, feats = self._fallback_lemmatize(t_low)
             lemmas.append(lemma)
@@ -338,12 +397,21 @@ class HopfSubtreeIndex:
                 if self.is_content_lemma(lid):
                     content_ids.add(lid)
                     content_wfs.append(self.wavelet_bank.get_lemma_waveform(lid))
-            if upos in ("VERB", "AUX"):
+            # Accurate finite tense detection (handles contractions like what's, I'm, do you like)
+            if t_low in _PAST_CUES:
+                tense_counts["Past"] += 2
+            elif t_low in _PRES_CUES:
+                # Distinguish possessive "'s" (princess's) from copula "'s" (what's, he's, that's)
+                prev_low = tokens[idx_t - 1].lower() if idx_t > 0 else ""
+                if t_low != "'s" or prev_low in ("what", "who", "where", "how", "it", "he", "she", "that", "there", "here"):
+                    tense_counts["Pres"] += 2
+            elif upos in ("VERB", "AUX"):
                 tense = _extract_tense_feat(feats)
-                if tense in ("Past", "Pres"):
+                if tense in ("Past", "Pres") and "VerbForm=Part" not in feats and "VerbForm=Inf" not in feats:
                     tense_counts[tense] += 1
 
-        target_tense: Optional[str] = tense_counts.most_common(1)[0][0] if tense_counts else "Past"
+        # Preserve host's natural tense when the prompt has no explicit finite verb (e.g. 'spaceship', 'Tell me a story.')
+        target_tense: Optional[str] = tense_counts.most_common(1)[0][0] if tense_counts else None
 
         if not content_wfs:
             prompt_wf = np.zeros(self.grid.num_points, dtype=np.float64)
@@ -418,7 +486,7 @@ class HopfSubtreeIndex:
             wf_cos = float(self._sent_wf_unit[sid] @ q_unit) if q_unit is not None else 0.0
             score = 2.4 * idf_sim + 0.35 * n_shared + 1.0 * wf_cos
 
-            if sid not in excl and 4 <= s.n_leaves <= 22:
+            if sid not in excl and 4 <= s.n_leaves <= 36:
                 prev = scored.get(sid)
                 if prev is None or score > prev[3]:
                     scored[sid] = (n_shared, idf_sim, wf_cos, score)
@@ -427,7 +495,7 @@ class HopfSubtreeIndex:
                 nxt = self.next_sent_map[sid]
                 if nxt not in excl:
                     s_nxt = self.sentences[nxt]
-                    if 4 <= s_nxt.n_leaves <= 22:
+                    if 4 <= s_nxt.n_leaves <= 36:
                         nxt_n = int(cnt_acc[nxt])
                         nxt_idf = float(idf_acc[nxt])
                         nxt_cos = float(self._sent_wf_unit[nxt] @ q_unit) if q_unit is not None else 0.0
@@ -548,15 +616,16 @@ class HopfSubtreeIndex:
         beta: float = 1.0,
         centered: bool = True,
         min_donor_leaves: int = 1,
-        max_donor_leaves: int = 7,
+        max_donor_leaves: int = 11,
+        max_sentence_tokens: int = 36,
         min_donor_count: Optional[int] = None,
         seed: int = 42,
         verbose: bool = True,
     ) -> "HopfSubtreeIndex":
-        """Two-pass streaming pure-CPU builder scaling smoothly to 438,001+ TinyStories Merge trees."""
+        """Two-pass streaming pure-CPU builder with Role-Typed Verb Prototypes (Ext 2) & vP/CP Phase Donors (Ext 1)."""
         t_start = time.perf_counter()
 
-        # ---- PASS 1: Streaming vocabulary, realization, IDF, and syntactic edges (minimal RAM!) ----
+        # ---- PASS 1: Streaming vocabulary, realization, IDF, syntactic edges, & directed verb-role edges ----
         lemma_counts: Counter = Counter()
         feats_counts: Counter = Counter()
         lemma_df: Counter = Counter()
@@ -565,13 +634,17 @@ class HopfSubtreeIndex:
         upos_set: Set[str] = set()
         dep_before_upos: Dict[Tuple[str, str], List[int]] = defaultdict(lambda: [0, 0])
 
-        # Accumulate syntactic parent-child & sibling co-occurrences directly over lemma strings first
         raw_edge_counts: Dict[Tuple[str, str], float] = defaultdict(float)
+        # Extension 2: Directed (verb_lemma, role, arg_lemma) counts for selectional preference prototypes
+        raw_role_counts: Dict[Tuple[str, str, str], float] = defaultdict(float)
         n_pass1 = 0
 
         for s in read_conllu(conllu_path):
             ntok = len(s.tokens)
-            if not (2 <= ntok <= 28):
+            if not (2 <= ntok <= max_sentence_tokens):
+                continue
+            # Skip WikiText section header lines like "= = History = ="
+            if s.tokens[0].form == "=" and s.tokens[-1].form == "=":
                 continue
             n_pass1 += 1
             seen_lemmas: Set[str] = set()
@@ -586,7 +659,6 @@ class HopfSubtreeIndex:
                 seen_lemmas.add(lem)
                 form_counts[tok.form.lower()][(lem, tok.upos, fts)] += 1
 
-                # RealizationTable update
                 form = tok.form
                 if i == 0 and form[:1].isupper() and not lem[:1].isupper():
                     form = form[:1].lower() + form[1:]
@@ -595,14 +667,17 @@ class HopfSubtreeIndex:
                 h = tok.head
                 if 0 <= h < ntok:
                     h_tok = s.tokens[h]
-                    # Syntactic parent-child co-occurrence
                     a_l, b_l = (h_tok.lemma, lem) if h_tok.lemma <= lem else (lem, h_tok.lemma)
                     raw_edge_counts[(a_l, b_l)] += 1.5
                     children_by_head[h].append(i)
-                    # Empirical head-dependent order direction
                     rec_u = dep_before_upos[(h_tok.upos, tok.upos)]
                     rec_u[0] += 1 if i < h else 0
                     rec_u[1] += 1
+                    # Directed verb-argument role collection (nsubj, obj, obl)
+                    if h_tok.upos == "VERB" and tok.upos in ("NOUN", "PROPN", "PRON"):
+                        base_rel = tok.deprel.split(":", 1)[0]
+                        if base_rel in ("nsubj", "obj", "obl"):
+                            raw_role_counts[(h_tok.lemma, base_rel, lem)] += 1.0
 
             for ch_list in children_by_head.values():
                 if 2 <= len(ch_list) <= 6:
@@ -673,9 +748,21 @@ class HopfSubtreeIndex:
         )
         del id_edges
 
+        # Extension 2: Build directed verb-argument selectional prototypes mu_{(verb_id, role)}
+        id_role_edges: List[Tuple[int, str, int, float]] = []
+        for (vl, role, al), w in raw_role_counts.items():
+            vid = lexicon.lemma_rank(vl)
+            aid = lexicon.lemma_rank(al)
+            if vid > 0 and aid > 0:
+                id_role_edges.append((vid, role, aid, w))
+        del raw_role_counts
+        wavelet_bank.build_verb_role_profiles(id_role_edges, min_role_weight=2.0)
+        del id_role_edges
+
         if verbose:
             print(
                 f"  [Pass 1 done] {n_pass1:,} sentences | {len(lexicon):,} lemmas | "
+                f"{len(wavelet_bank.verb_role_profiles):,} verb-role prototypes | "
                 f"spectral wavelets fit in {time.perf_counter() - t_start:.1f}s",
                 flush=True,
             )
@@ -709,7 +796,9 @@ class HopfSubtreeIndex:
 
         for sent in read_conllu(conllu_path):
             ntok = len(sent.tokens)
-            if not (2 <= ntok <= 28):
+            if not (2 <= ntok <= max_sentence_tokens):
+                continue
+            if sent.tokens[0].form == "=" and sent.tokens[-1].form == "=":
                 continue
             n_seen_p2 += 1
             if max_sentences is not None and n_seen_p2 > max_sentences:
@@ -728,9 +817,10 @@ class HopfSubtreeIndex:
             spans = leaf_spans(old_root)
             sid = len(sentences)
 
-            # Single-pass bottom-up walk returning:
-            # (compact, wf_f32, lhash, head_lid, head_upos, head_feats, n_leaves,
-            #  nonclausal, adj_pure, has_case, has_det, is_coord, has_cconj, content_set)
+            # Single-pass bottom-up walk tracking both Nominal/Adj AND vP/CP Phase signatures in O(1):
+            # (0:comp, 1:wf, 2:lh, 3:head_lid, 4:head_upos, 5:head_feats, 6:n_leaves,
+            #  7:nonclausal, 8:adj_pure, 9:has_case, 10:has_det, 11:is_coord, 12:has_cconj,
+            #  13:content_set, 14:has_end_punct, 15:cp_marker, 16:has_before_subj, 17:has_after_obj, 18:aux_num)
             def walk(node: SO, is_root: bool):
                 if node.is_leaf:
                     tok = tokens[node.inst]
@@ -742,11 +832,14 @@ class HopfSubtreeIndex:
                     nonclausal = tok.upos not in _FORBIDDEN_NONCLAUSAL_UPOS
                     adj_pure = tok.upos in ("ADJ", "ADV")
                     has_cc = tok.upos == "CCONJ"
+                    has_ep = tok.form in _SENT_END_PUNCT or tok.upos == "PUNCT"
+                    aux_num = _extract_number_feat(tok.feats) if tok.upos == "AUX" else "_"
                     cset = {lid} if is_content_mask[lid] else set()
                     comp = (lid, fid, uid)
                     res = (
                         comp, wf, lh, lid, tok.upos, tok.feats, 1,
                         nonclausal, adj_pure, False, False, False, has_cc, cset,
+                        has_ep, None, False, False, aux_num,
                     )
                     if not is_root and min_donor_leaves <= 1 <= max_donor_leaves:
                         _maybe_add_donor(res, sid)
@@ -765,8 +858,9 @@ class HopfSubtreeIndex:
                 n_lf = h_res[6] + d_res[6]
                 nonclausal = h_res[7] and d_res[7]
                 adj_pure = h_res[8] and d_res[8]
+                has_ep = h_res[14] or d_res[14]
+                aux_num = h_res[18] if h_res[18] != "_" else d_res[18]
 
-                # Track head-spine slot flags (case, det, coord) in O(1)
                 dep_upos = d_res[4]
                 has_case = h_res[9] or (dep_upos in ("ADP", "PART"))
                 dep_is_poss = d_res[6] == 1 and dep_upos == "PRON" and ("Poss=Yes" in d_res[5])
@@ -775,23 +869,64 @@ class HopfSubtreeIndex:
                 is_coord = h_res[11] or (dep_upos == "CCONJ") or d_res[12]
                 cset = h_res[13] | d_res[13]
 
+                # Track CP marker & vP argument structure along VERB head spine
+                cp_marker = h_res[15]
+                has_before_subj = h_res[16]
+                has_after_obj = h_res[17]
+                if head_upos == "VERB":
+                    if d_res[6] == 1:
+                        d_lem = lexicon.lemma_string(d_res[3]).lower()
+                        if d_lem in _CP_MARKERS and (
+                            dep_upos in ("SCONJ", "PART")
+                            or (dep_upos == "PRON" and "PronType=Rel" in d_res[5])
+                            or (dep_upos == "ADV" and d_lem == "where")
+                        ):
+                            cp_marker = d_lem
+                    if dep_upos in ("NOUN", "PROPN", "PRON"):
+                        if ob_opt == DEP_BEFORE:
+                            has_before_subj = True
+                        elif ob_opt == DEP_AFTER:
+                            has_after_obj = True
+
                 res = (
                     comp, wf, lh, head_lid, head_upos, head_feats, n_lf,
                     nonclausal, adj_pure, has_case, has_det, is_coord, has_cconj, cset,
+                    has_ep, cp_marker, has_before_subj, has_after_obj, aux_num,
                 )
                 if not is_root and min_donor_leaves <= n_lf <= max_donor_leaves:
                     _maybe_add_donor(res, sid)
                 return res
 
             def _maybe_add_donor(res, cur_sid: int) -> None:
-                comp, wf, lh, head_lid, head_upos, head_feats, n_lf, nonclausal, adj_pure, has_case, has_det, is_coord, _hcc, cset = res
-                if not nonclausal or not cset or head_upos not in _SLOT_ELIGIBLE_UPOS:
+                (
+                    comp, wf, lh, head_lid, head_upos, head_feats, n_lf,
+                    nonclausal, adj_pure, has_case, has_det, is_coord, _hcc, cset,
+                    has_ep, cp_marker, has_before_subj, has_after_obj, aux_num,
+                ) = res
+                if not cset:
                     return
-                if head_upos == "ADJ" and (n_lf > 2 or not adj_pure):
-                    return
-                num_f = _extract_number_feat(head_feats) if head_upos in ("NOUN", "PROPN") else "_"
-                sig: SlotSignature = (head_upos, has_case, has_det, num_f, is_coord)
-                if head_upos == "NOUN" and not has_case and not has_det and num_f == "Number=Sing":
+
+                sig: Optional[SlotSignature] = None
+                # Branch A: Nominal / Proper Noun / Adjectival donors (1-7 leaves, non-clausal)
+                if head_upos in _SLOT_ELIGIBLE_UPOS and nonclausal and n_lf <= 7:
+                    if head_upos == "ADJ" and (n_lf > 2 or not adj_pure):
+                        return
+                    num_f = _extract_number_feat(head_feats) if head_upos in ("NOUN", "PROPN") else "_"
+                    if head_upos == "NOUN" and not has_case and not has_det and num_f == "Number=Sing":
+                        return
+                    sig = (head_upos, has_case, has_det, num_f, is_coord)
+
+                # Branch B (Extension 1): Phase-Bounded CP & v*P verbal donors (2-11 leaves, no inner punct)
+                elif head_upos == "VERB" and not has_ep and n_lf >= 2:
+                    if cp_marker is not None and 3 <= n_lf <= max_donor_leaves:
+                        is_fin = "VerbForm=Fin" in head_feats
+                        sig = ("CP", cp_marker, is_fin, "_", False)
+                    elif cp_marker is None and not has_before_subj and not is_coord and 2 <= n_lf <= 8:
+                        valency = "trans" if has_after_obj else "intrans"
+                        tense = _extract_tense_feat(head_feats) or "NonFin"
+                        sig = ("vP", valency, tense == "Past", f"{tense}:{aux_num}", False)
+
+                if sig is None:
                     return
 
                 key = (lh, sig)

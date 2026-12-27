@@ -3,10 +3,12 @@
 
 """EXARCH planar externalization, fixed copy deletion, and morphological realization."""
 
-from .externalize import MorphologyHarmonizer, PhaseExternalizer, ResidueBridge
+from .externalize import AgreePercolator, MorphologyHarmonizer, PhaseExternalizer, ResidueBridge, infer_gender_hint
 
 __all__ = [
+    "AgreePercolator",
     "PhaseExternalizer",
     "MorphologyHarmonizer",
     "ResidueBridge",
+    "infer_gender_hint",
 ]
