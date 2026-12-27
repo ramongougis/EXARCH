@@ -129,7 +129,7 @@ def main() -> None:
     parser.add_argument(
         "--data",
         type=str,
-        default=str(EXARCH_ROOT / "OLD" / "data" / "tinystories" / "train.conllu.zst"),
+        default=str(EXARCH_ROOT / "data" / "tinystories" / "train.conllu.zst"),
         help="Path to parsed .conllu or .conllu.zst file",
     )
     parser.add_argument("--max-sentences", type=int, default=0, help="Max sentences to index (0 = ALL sentences)")
@@ -155,7 +155,7 @@ def main() -> None:
     else:
         data_path = Path(args.data)
         if not data_path.exists():
-            data_path = EXARCH_ROOT / "OLD" / "data" / "tinystories" / "train_pilot.conllu.zst"
+            data_path = EXARCH_ROOT / "data" / "tinystories" / "train_pilot.conllu.zst"
         max_s = args.max_sentences if args.max_sentences > 0 else None
         min_dc = args.min_donor_count if args.min_donor_count > 0 else None
         print(

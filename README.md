@@ -16,8 +16,7 @@
   <a href="#architecture">Architecture</a><br>
   <a href="#quickstart">Quickstart</a><br>
   <a href="#verified-results">Verified Results</a><br>
-  <a href="#layout">Layout</a><br>
-  <a href="#legacy-neuro-symbolic-model-e-old">Legacy Model E</a>
+  <a href="#layout">Layout</a>
 </p>
 
 
@@ -46,14 +45,14 @@ Instead of predicting flat left-to-right token streams with transformer attentio
 # 1. Run mathematical unit tests + build a pure-CPU Hopf index (TinyStories or WikiText-103)
 python scripts/run_hopf_demo.py --max-sentences 0 --save-index artifacts/ts_full_438k_hopf.pkl.zst
 
-# Optional: index detokenized WikiText-103 (143K encyclopedic sentences, ~10 min on CPU)
+# Optional: index detokenized WikiText-103 (~3.7% slice, 107K trees, ~17 min on CPU)
 python scripts/run_hopf_demo.py \
-  --data OLD/data/wikitext103_detok/train.conllu.zst \
+  --data data/wikitext103_detok/train.conllu.zst \
   --max-sentences 0 \
   --save-index artifacts/wt103_hopf.pkl.zst
 
-# 2. Launch interactive pure-CPU chat (with live Merge trees, splice provenance, and multi-turn memory)
-python scripts/exarch_hopf_chat.py --trees --provenance
+# 2. Launch interactive pure-CPU chat (single shard or comma-separated federated multi-corpus shards!)
+python scripts/exarch_hopf_chat.py --index artifacts/wt103_hopf.pkl.zst,artifacts/ts_full_438k_hopf.pkl.zst --trees --provenance
 
 # Chat commands inside the REPL:
 #   /entities            Inspect active multi-turn Entity-State Register
@@ -86,11 +85,11 @@ Evaluated strictly offline on CPU (`CUDA_VISIBLE_DEVICES = ""`) across held-out 
 | **TinyStories 1%** | Generation Cond. GPT-2 PPL *(↓ better)* | **13.07** | 15.74 *(Human valid ref)* |
 | **TinyStories 1%** | Generation Standalone GPT-2 PPL *(↓ better)* | **27.18** | 33.02 *(Human valid ref)* |
 | **TinyStories 1%** | Exact Novelty / 4-gram Novelty vs. Host | **98.3% / 42.0%** | — |
-| **TinyStories 1%** | Intrinsic Held-Out Density (`bpc` / Word PPL) | 2.0330 / 302.08 | 1.3434 / 56.31 *(GPT-2 124M, 40 GB)* |
+| **TinyStories 1%** | Intrinsic Held-Out Density (`bpc` / Word PPL, v2) | 1.8056 / 159.45 | 1.3434 / 56.31 *(GPT-2 124M, 40 GB)* |
 | **WikiText-103 (~3.7%)** | Generation Cond. GPT-2 PPL *(↓ better)* | **32.96** | 22.69 *(Human valid ref)* |
 | **WikiText-103 (~3.7%)** | Generation Standalone GPT-2 PPL *(↓ better)* | **42.38** | 38.73 *(Human valid ref)* |
 | **WikiText-103 (~3.7%)** | Exact Novelty / 4-gram Novelty vs. Host | **100.0% / 29.8%** | — |
-| **WikiText-103 (~3.7%)** | Intrinsic Held-Out Density (`bpc` / Word PPL) | 2.8802 / 39,679 | 1.4112 / 94.71 *(GPT-2 124M sent-level)* |
+| **WikiText-103 (~3.7%)** | Intrinsic Held-Out Density (`bpc` / Word PPL, v2) | 2.6501 / 17,025 | 1.4112 / 94.71 *(GPT-2 124M sent-level)* |
 
 > [!NOTE]
 > **Interpreting both numbers candidly:** On **intrinsic held-out predictive density**, a 0-parameter bilexical Hopf-TSG trained on 19–21 MB with character-level OOV backoff naturally trails 124M-parameter GPT-2 trained on 40 GB WebText (published full-document sliding-window GPT-2 124M WikiText-103 PPL is 29.41; standalone sentence-level above is 94.71). On **external generation fluency**, however, EXARCH Track 1 produces **98.3%–100.0% strictly novel sentences** (changing 29.8%–42.0% of all 4-grams vs. each host sentence) whose GPT-2 fluency matches or beats human validation prose—with **0 neural weights** and full Merge-tree provenance.
@@ -122,32 +121,21 @@ EXARCH/
 ├── algebra/
 │   ├── wavelets.py           # WaveformGrid, Centered Renyi-2, HRR role binding, CorpusWaveletBank
 │   └── workspace.py          # SyntacticObject, lemma_hash, MinimalSearchNavigator, Workspace, CompactTree
+├── core/
+│   ├── corpus.py             # Pure-Python CoNLL-U streaming, Lexicon, RealizationTable
+│   └── merge.py              # Deterministic dependency -> binary Merge tree & planar order bit extraction
 ├── engine/
-│   ├── subtree_index.py      # Two-pass streaming pure-CPU indexer (NP/PP/ADJ + v*P/CP phases, .pkl.zst)
+│   ├── subtree_index.py      # Two-pass streaming pure-CPU indexer (NP/PP/ADJ + v*P/CP phases, Wh-router)
 │   ├── hopf_markov.py        # Mode A Constructive Merge Derivation + Phase Spell-Out & Mode B HopfRecombinationKernel
-│   └── orchestrator.py       # AlgebraicDerivationEngine & multi-turn EntityStateRegister
+│   ├── orchestrator.py       # AlgebraicDerivationEngine & multi-turn EntityStateRegister
+│   └── federated.py          # Multi-corpus shard router (FederatedHopfEngine)
 ├── interface/
 │   └── externalize.py        # PhaseExternalizer (fixed copy deletion), AgreePercolator, ResidueBridge
 ├── scripts/
 │   ├── run_hopf_demo.py      # Unit verification suite, pure-CPU corpus indexer, and batch demo
-│   └── exarch_hopf_chat.py   # Interactive multi-turn pure-CPU REPL (--trees, --provenance)
+│   ├── exarch_hopf_chat.py   # Interactive multi-turn federated pure-CPU REPL (--trees, --provenance)
+│   └── eval_hopf_ppl.py      # Dual CPU perplexity benchmark (intrinsic Hopf-TSG v2 + GPT-2 fluency)
 ├── plans/
 │   └── hopf_markov_blueprint.md
-├── FUTURE_PLANS.md
-└── OLD/                      # Archived neuro-symbolic Model E (PyTorch) + parsed corpus utilities
+└── FUTURE_PLANS.md
 ```
-
-
-## Legacy Neuro-Symbolic Model E (`OLD/`)
-
-The `OLD/` directory preserves EXARCH's earlier hybrid PyTorch phase, where a 9.47M-parameter Merge-tree Transformer paired with lossless residue coding outperformed parameter-matched nanoGPT baselines on TinyStories 1% and verified **100.0% byte-for-byte exact round-trip reconstruction** across all 438,001 statements (20,572,681 bytes; 99.23% exact word order from 1 planar bit per internal vertex):
-
-| Model (`6L × 256`, 3 epochs, TinyStories 1%) | Total / Non-Emb Params | Model E | Residue | **Complete bits/char** *(↓ better)* |
-| :--- | :---: | :---: | :---: | :---: |
-| **EXARCH Model E: no fragments + $\phi$ `learned`** | 9.47M / 7.00M | 0.9379 | 0.0532 | **0.9912** |
-| EXARCH Model E: no fragments + $\phi$ `renyi2` *(pre-centering)* | 9.40M / 6.93M | 0.9561 | 0.0532 | 1.0093 |
-| EXARCH Model E: no fragments + $\phi$ `shannon` *(associative)* | 9.40M / 6.93M | 0.9602 | 0.0532 | 1.0135 |
-| Byte-level nanoGPT baseline | 8.17M / 7.75M | - | - | 1.0262 |
-| GPT-2 BPE nanoGPT baseline | 17.85M / 4.72M | - | - | 1.0760 |
-
-See [`OLD/README.md`](OLD/README.md), [`OLD/reports/2026-10-04_preliminary/report.md`](OLD/reports/2026-10-04_preliminary/report.md), and [`FUTURE_PLANS.md`](FUTURE_PLANS.md) for full details on the legacy experiments.

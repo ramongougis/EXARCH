@@ -40,8 +40,29 @@ from engine.subtree_index import (
 )
 from interface.externalize import DEP_AFTER, DEP_BEFORE, infer_gender_hint
 
-_INTENSIFIER_ADVS: FrozenSet[str] = frozenset({"so", "very", "too", "really", "quite", "how", "more", "most", "super"})
+_INTENSIFIER_ADVS: FrozenSet[str] = frozenset({
+    "so", "very", "too", "really", "quite", "how", "more", "most", "super",
+    "still", "always", "again", "now", "even", "ever",
+})
 _POSSESSIVE_LEMMAS: FrozenSet[str] = frozenset({"my", "your", "his", "her", "our", "their", "its"})
+_LIGHT_VERBS: FrozenSet[str] = frozenset({
+    "be", "have", "do", "make", "take", "get", "give", "go", "come", "put", "keep", "let", "seem", "become",
+})
+
+
+def _vp_object_head_lemma_id(node: SyntacticObject) -> Optional[int]:
+    """For a light-verb v*P ('has the potential...', 'has Whitefriars crystal chandeliers'),
+    locate its primary nominal/adjectival complement head lemma_id so semantic matching
+    compares the actual content object rather than trivial 'have' == 'have'."""
+    if node.is_leaf:
+        return None
+    cur = node
+    while not cur.is_leaf:
+        dep = cur.dep
+        if dep.head_upos in ("NOUN", "PROPN", "ADJ") and dep.head_lemma_id > 0:
+            return dep.head_lemma_id
+        cur = cur.head
+    return None
 
 # Syntactic head-priority hierarchy for English closed-numeration Merge (higher = projects as head)
 _HEAD_PRIORITY: Dict[str, int] = {
@@ -442,6 +463,7 @@ class HopfRecombinationKernel:
         exclude_sent_ids: Optional[Set[int]] = None,
         top_hosts: int = 16,
         max_candidates: int = 40,
+        question_intent: Optional[str] = None,
     ) -> List[SpliceCandidate]:
         """Generate & score Hopf-recombined Merge trees via Delta^c splicing."""
         hosts = self.index.retrieve_similar_sentences(
@@ -450,6 +472,7 @@ class HopfRecombinationKernel:
             top_k=top_hosts,
             prefer_followups=True,
             exclude_sent_ids=exclude_sent_ids,
+            question_intent=question_intent,
         )
         candidates: List[SpliceCandidate] = []
 
@@ -514,6 +537,11 @@ class HopfRecombinationKernel:
                         host_subj_id = sib_node.head_lemma_id
 
                 tv_head_wf = self.index.wavelet_bank.get_lemma_waveform(tv.head_lemma_id)
+                # Upgrade #1: Light-verb object resonance target (prevents 'has potential' -> 'has chandeliers'!)
+                is_light_vp = sig[0] == "vP" and tv.head_lemma.lower() in _LIGHT_VERBS
+                tv_obj_lid = _vp_object_head_lemma_id(tv) if is_light_vp else None
+                tv_obj_wf = self.index.wavelet_bank.get_lemma_waveform(tv_obj_lid) if tv_obj_lid is not None else None
+
                 scored_donors: List[Tuple[DonorConstituent, SyntacticObject, float, int, float]] = []
                 fallback_donors: List[Tuple[DonorConstituent, SyntacticObject, float, int, float]] = []
 
@@ -528,7 +556,7 @@ class HopfRecombinationKernel:
                         continue
 
                     d_leaves = d_tree.iter_leaves()
-                    # Guard 1: Prevent double intensifiers ('so so impressed', 'very so intelligent', 'so how excited')
+                    # Guard 1: Prevent double intensifiers & repeated sibling adjectives ('kind kind old', 'very still sleepy')
                     if sig[0] == "ADJ":
                         d_lows = [lf.lemma.lower() for lf in d_leaves]
                         if "how" in d_lows:
@@ -538,7 +566,7 @@ class HopfRecombinationKernel:
                         if len(path) >= 1:
                             p_node = MinimalSearchNavigator.subtree_at(host_tree, path[:-1])
                             sib = p_node.child(1 - path[-1])
-                            if d_tree.head_lemma_id in sib.lemma_bag:
+                            if any(lf.lemma_id in sib.lemma_bag for lf in d_leaves if lf.lemma_id is not None):
                                 continue
 
                     # Guard 2: Gender / Possessive Agree consistency (blocks 'Lily ... his mom', 'Her dream -> His dream')
@@ -573,10 +601,25 @@ class HopfRecombinationKernel:
                     res_slot = self.grid.cosine_similarity(d_tree.waveform, tv.waveform)
                     d_head_wf = self.index.wavelet_bank.get_lemma_waveform(d.head_lemma_id)
                     res_head = self.grid.cosine_similarity(d_head_wf, tv_head_wf)
+
+                    # Upgrade #1: For light-verb v*P ('have', 'make', 'be', ...), override res_head with object resonance!
+                    if is_light_vp and tv_obj_wf is not None:
+                        d_obj_lid = _vp_object_head_lemma_id(d_tree)
+                        if d_obj_lid is not None:
+                            d_obj_wf = self.index.wavelet_bank.get_lemma_waveform(d_obj_lid)
+                            res_obj = self.grid.cosine_similarity(d_obj_wf, tv_obj_wf)
+                            if res_obj < 0.30:
+                                continue
+                            res_head = res_obj
+                        else:
+                            continue
+
                     res_ctx = self.grid.cosine_similarity(d_tree.waveform, ctx.waveform)
                     res_q = self.grid.cosine_similarity(d_tree.waveform, query_waveform)
                     # Extension 1: Phase-Recursion Bonus encourages full CP / vP event recombination
                     phase_bonus = 0.55 if sig[0] in ("CP", "vP") else 0.0
+                    if question_intent == "WHY" and sig[0] == "CP" and sig[1] in ("because", "since"):
+                        phase_bonus += 0.65
 
                     d_score = (
                         1.7 * idf_sim
@@ -590,11 +633,11 @@ class HopfRecombinationKernel:
                         + phase_bonus
                     )
                     min_s = 0.40 if sig[0] in ("CP", "vP") else self.cfg.min_slot_resonance
-                    min_h = 0.15 if sig[0] in ("CP", "vP") else self.cfg.min_head_resonance
+                    min_h = 0.25 if is_light_vp else (0.15 if sig[0] in ("CP", "vP") else self.cfg.min_head_resonance)
                     entry = (d, d_tree, d_score, n_sim, 0.55 * res_slot + 0.45 * res_head)
                     if res_slot >= min_s and res_head >= min_h:
                         scored_donors.append(entry)
-                    elif res_slot >= 0.30 and res_head >= 0.10:
+                    elif not is_light_vp and res_slot >= 0.30 and res_head >= 0.10:
                         fallback_donors.append(entry)
 
                 chosen_pool = scored_donors if scored_donors else fallback_donors
@@ -629,30 +672,46 @@ class HopfRecombinationKernel:
                     )
                     candidates.append(cand)
 
-            # Optional 2-cut disjoint Hopf recombination (weaves two independent constituents!)
+            # Optional 2-cut & 3-cut disjoint Hopf synthesis (weaves 2-3 independent constituents!)
             if self.cfg.max_splices_per_sentence >= 2 and len(slot_best_donors) >= 2:
                 slot_best_donors.sort(key=lambda item: -item[4][0][2])
-                p1, tv1, sig1, _c1, dlist1 = slot_best_donors[0]
-                p2, tv2, sig2, _c2, dlist2 = slot_best_donors[1]
-                if not (p1[: len(p2)] == p2 or p2[: len(p1)] == p1):
-                    d1, dt1, _, n1, r1 = dlist1[0]
-                    d2, dt2, _, n2, r2 = dlist2[0]
-                    if dt1.lemma_hash != dt2.lemma_hash:
-                        step1 = MinimalSearchNavigator.replace_at(host_tree, p1, dt1, self.combiner)
-                        new_tree = MinimalSearchNavigator.replace_at(step1, p2, dt2, self.combiner)
-                        cand = self._score_recombination(
+                chosen_disjoint: List[Tuple] = []
+                used_hashes_local: Set[int] = set()
+                for entry_s in slot_best_donors:
+                    p_cand = entry_s[0]
+                    d_top = entry_s[4][0]
+                    if d_top[1].lemma_hash in used_hashes_local:
+                        continue
+                    if any(
+                        p_cand[: len(prev[0])] == prev[0] or prev[0][: len(p_cand)] == p_cand
+                        for prev in chosen_disjoint
+                    ):
+                        continue
+                    chosen_disjoint.append(entry_s)
+                    used_hashes_local.add(d_top[1].lemma_hash)
+                    if len(chosen_disjoint) >= min(3, self.cfg.max_splices_per_sentence):
+                        break
+
+                if len(chosen_disjoint) >= 2:
+                    cur_tree = host_tree
+                    rec_list: List[SpliceRecord] = []
+                    for p_i, tv_i, sig_i, _c_i, dlist_i in chosen_disjoint:
+                        d_i, dt_i, _, n_i, r_i = dlist_i[0]
+                        cur_tree = MinimalSearchNavigator.replace_at(cur_tree, p_i, dt_i, self.combiner)
+                        rec_list.append(
+                            SpliceRecord(sig_i, self._render_fragment(tv_i), self._render_fragment(dt_i), d_i.source_sent_id, n_i, r_i)
+                        )
+                    candidates.append(
+                        self._score_recombination(
                             host_sid=sid,
                             host_text=host.surface_text,
                             host_tree=host_tree,
-                            new_tree=new_tree,
-                            splices=[
-                                SpliceRecord(sig1, self._render_fragment(tv1), self._render_fragment(dt1), d1.source_sent_id, n1, r1),
-                                SpliceRecord(sig2, self._render_fragment(tv2), self._render_fragment(dt2), d2.source_sent_id, n2, r2),
-                            ],
+                            new_tree=cur_tree,
+                            splices=rec_list,
                             query_lemmas=query_lemmas,
                             query_waveform=query_waveform,
                         )
-                        candidates.append(cand)
+                    )
 
         candidates.sort(key=lambda c: c.energy)
         return candidates[:max_candidates]

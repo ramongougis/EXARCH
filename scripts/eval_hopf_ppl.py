@@ -31,20 +31,26 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 EXARCH_ROOT = Path(__file__).resolve().parent.parent
-OLD_DIR = EXARCH_ROOT / "OLD"
-for p in (str(EXARCH_ROOT), str(OLD_DIR)):
-    if p not in sys.path:
-        sys.path.insert(0, p)
+DATA_DIR = EXARCH_ROOT / "data"
+if str(EXARCH_ROOT) not in sys.path:
+    sys.path.insert(0, str(EXARCH_ROOT))
 
 
 # ==============================================================================
-# 1. STRICTLY NORMALIZED 0-PARAMETER HOPF-TSG / BILEXICAL MERGE DENSITY
+# 1. STRICTLY NORMALIZED 0-PARAMETER HOPF-TSG v2 (SIBLING + CHAR-BIGRAM BACKOFF)
 # ==============================================================================
 
 class HopfTreeSubstitutionLM:
-    """Zero-neural-parameter, strictly normalized probabilistic Merge + Hopf-TSG density P(T, text)."""
+    """Zero-neural-parameter, strictly normalized Hopf-TSG v2 density P(T, text).
 
-    CHAR_ALPHABET = 96.0
+    Upgrades over v1:
+      - Empirical corpus character-bigram OOV backoff (strictly normalized over ASCII + <eos>)
+        instead of flat 1/96 uniform characters -> dramatically sharper on unseen proper nouns!
+      - Sibling-conditioned bilexical Merge probability P(dep | head_lemma, prev_dep_upos)
+        backing off smoothly via Witten-Bell -> (head_lemma) -> (head_upos, prev_dep_upos) -> (head_upos) -> unigram -> char-bigram!
+    """
+
+    CHAR_ALPHABET = 97.0  # 96 printable ASCII + <eos>
 
     def __init__(self, index):
         self.index = index
@@ -57,12 +63,23 @@ class HopfTreeSubstitutionLM:
         self.branch_lem: Dict[Tuple[int, int], List[int]] = defaultdict(lambda: [0, 0])
         self.branch_upos: Dict[Tuple[int, int], List[int]] = defaultdict(lambda: [0, 0])
 
+        # Sibling-conditioned + bilexical Merge tables
+        self.dep_by_lem_sib: Dict[Tuple[int, int], Counter] = defaultdict(Counter)
+        self.dep_by_lem_sib_tot: Counter = Counter()
         self.dep_by_lem: Dict[int, Counter] = defaultdict(Counter)
         self.dep_by_lem_tot: Counter = Counter()
+        self.dep_by_upos_sib: Dict[Tuple[int, int], Counter] = defaultdict(Counter)
+        self.dep_by_upos_sib_tot: Counter = Counter()
         self.dep_by_upos: Dict[int, Counter] = defaultdict(Counter)
         self.dep_by_upos_tot: Counter = Counter()
         self.dep_unigram: Counter = Counter()
         self.dep_unigram_tot = 0
+
+        # Empirical character-bigram OOV model (fitted strictly on training lexicon lemmas)
+        self.char_bg: Dict[str, Counter] = defaultdict(Counter)
+        self.char_bg_tot: Counter = Counter()
+        self.char_uni: Counter = Counter()
+        self.char_uni_tot = 0
 
         self.feats_by_lu: Dict[Tuple[int, int], Counter] = defaultdict(Counter)
         self.feats_by_lu_tot: Counter = Counter()
@@ -75,7 +92,22 @@ class HopfTreeSubstitutionLM:
         self._fit_from_index()
 
     def _fit_from_index(self) -> None:
-        from core.merge import DEP_BEFORE  # type: ignore
+        from core.merge import DEP_BEFORE
+
+        # Fit empirical character-bigram backoff from training lexicon
+        for lid in range(1, len(self.lexicon)):
+            w = self.lexicon.lemma_string(lid)
+            prev = "^"
+            for ch in w:
+                self.char_bg[prev][ch] += 1
+                self.char_bg_tot[prev] += 1
+                self.char_uni[ch] += 1
+                self.char_uni_tot += 1
+                prev = ch
+            self.char_bg[prev]["$"] += 1
+            self.char_bg_tot[prev] += 1
+            self.char_uni["$"] += 1
+            self.char_uni_tot += 1
 
         for d in self.index.donors:
             cur = d.compact_tree
@@ -85,7 +117,8 @@ class HopfTreeSubstitutionLM:
             self.tsg_by_upos[h_uid][d.compact_tree] += d.count
             self.tsg_by_upos_tot[h_uid] += d.count
 
-        def walk_tree(comp: Tuple, is_root: bool) -> Tuple[int, int, int]:
+        def walk_tree(comp: Tuple, is_root: bool) -> Tuple[int, int, int, int]:
+            """Returns (head_lid, head_uid, n_deps, last_dep_uid)."""
             if isinstance(comp[0], int):
                 lid, fid, uid = comp
                 if is_root:
@@ -97,18 +130,22 @@ class HopfTreeSubstitutionLM:
                 self.feats_by_lu_tot[(lid, uid)] += 1
                 self.feats_by_u[uid][fid] += 1
                 self.feats_by_u_tot[uid] += 1
-                return lid, uid, 0
+                return lid, uid, 0, -1
 
             head_c, dep_c, ob = comp
-            h_lid, h_uid, k_prev = walk_tree(head_c, False)
-            d_lid, d_uid, _ = walk_tree(dep_c, False)
+            h_lid, h_uid, k_prev, prev_duid = walk_tree(head_c, False)
+            d_lid, d_uid, _, _ = walk_tree(dep_c, False)
             k_bin = min(k_prev, 4)
             self.branch_lem[(h_lid, k_bin)][0] += 1
             self.branch_upos[(h_uid, k_bin)][0] += 1
             ob_i = 0 if ob == DEP_BEFORE else 1
             sym = (d_lid, d_uid, ob_i)
+            self.dep_by_lem_sib[(h_lid, prev_duid)][sym] += 1
+            self.dep_by_lem_sib_tot[(h_lid, prev_duid)] += 1
             self.dep_by_lem[h_lid][sym] += 1
             self.dep_by_lem_tot[h_lid] += 1
+            self.dep_by_upos_sib[(h_uid, prev_duid)][sym] += 1
+            self.dep_by_upos_sib_tot[(h_uid, prev_duid)] += 1
             self.dep_by_upos[h_uid][sym] += 1
             self.dep_by_upos_tot[h_uid] += 1
             self.dep_unigram[sym] += 1
@@ -120,14 +157,26 @@ class HopfTreeSubstitutionLM:
                 k_end = min(k_prev + 1, 4)
                 self.branch_lem[(h_lid, k_end)][1] += 1
                 self.branch_upos[(h_uid, k_end)][1] += 1
-            return h_lid, h_uid, k_prev + 1
+            return h_lid, h_uid, k_prev + 1, d_uid
 
         for s in self.index.sentences:
             walk_tree(s.compact_tree, True)
 
     def _char_backoff_prob(self, text: str) -> float:
-        L = max(1, len(text))
-        return (0.15 * (0.85 ** (L - 1))) * ((1.0 / self.CHAR_ALPHABET) ** L)
+        """Strictly normalized empirical character-bigram probability with <eos> stop symbol."""
+        p_unif = 1.0 / self.CHAR_ALPHABET
+        log_p = 0.0
+        prev = "^"
+        for ch in list(text) + ["$"]:
+            p_u = self._wb_prob(self.char_uni.get(ch, 0), self.char_uni_tot, len(self.char_uni), p_unif)
+            bg_ctr = self.char_bg.get(prev)
+            if bg_ctr is not None:
+                p_c = self._wb_prob(bg_ctr.get(ch, 0), self.char_bg_tot[prev], len(bg_ctr), p_u)
+            else:
+                p_c = p_u
+            log_p += math.log(max(p_c, 1e-12))
+            prev = ch
+        return math.exp(max(log_p, -65.0))
 
     def _wb_prob(self, count: int, total: int, n_types: int, backoff_p: float) -> float:
         if total <= 0:
@@ -145,16 +194,20 @@ class HopfTreeSubstitutionLM:
         tot = l_pair[0] + l_pair[1]
         return self._wb_prob(l_pair[idx], tot, 2, p_u)
 
-    def _prob_dep(self, h_lid: int, h_uid: int, d_lid: int, d_uid: int, ob_i: int, dep_lemma_str: str) -> float:
+    def _prob_dep(self, h_lid: int, h_uid: int, prev_duid: int, d_lid: int, d_uid: int, ob_i: int, dep_lemma_str: str) -> float:
         sym = (d_lid, d_uid, ob_i)
         p_char = 0.5 * (1.0 / max(1, len(self.upos_table))) * self._char_backoff_prob(dep_lemma_str)
         p_uni = self._wb_prob(self.dep_unigram.get(sym, 0), self.dep_unigram_tot, len(self.dep_unigram), p_char)
         u_ctr = self.dep_by_upos.get(h_uid)
         p_u = self._wb_prob(u_ctr.get(sym, 0), self.dep_by_upos_tot[h_uid], len(u_ctr), p_uni) if u_ctr else p_uni
+        us_ctr = self.dep_by_upos_sib.get((h_uid, prev_duid))
+        p_us = self._wb_prob(us_ctr.get(sym, 0), self.dep_by_upos_sib_tot[(h_uid, prev_duid)], len(us_ctr), p_u) if us_ctr else p_u
         l_ctr = self.dep_by_lem.get(h_lid)
-        if l_ctr is not None:
-            return self._wb_prob(l_ctr.get(sym, 0), self.dep_by_lem_tot[h_lid], len(l_ctr), p_u)
-        return p_u
+        p_l = self._wb_prob(l_ctr.get(sym, 0), self.dep_by_lem_tot[h_lid], len(l_ctr), p_us) if l_ctr else p_us
+        ls_ctr = self.dep_by_lem_sib.get((h_lid, prev_duid))
+        if ls_ctr is not None:
+            return self._wb_prob(ls_ctr.get(sym, 0), self.dep_by_lem_sib_tot[(h_lid, prev_duid)], len(ls_ctr), p_l)
+        return p_l
 
     def _prob_surface(self, lid: int, uid: int, fid: int, lemma_str: str, feats_str: str, form_str: str, sent_init: bool) -> float:
         p_f_base = 1.0 / max(1, len(self.lexicon.feats))
@@ -197,7 +250,7 @@ class HopfTreeSubstitutionLM:
         spans = leaf_spans(root)
         tsg_mix = 0.25
 
-        def eval_node(node, is_root: bool) -> Tuple[float, Tuple, int, int, int]:
+        def eval_node(node, is_root: bool) -> Tuple[float, Tuple, int, int, int, int]:
             if node.is_leaf:
                 tok = tokens[node.inst]
                 lid = node.lemma
@@ -210,10 +263,10 @@ class HopfTreeSubstitutionLM:
                     nats -= math.log(max(p_r, 1e-30))
                 nats -= math.log(max(self._prob_branch(lid, uid, 0, is_continue=False), 1e-30))
                 nats -= math.log(self._prob_surface(lid, uid, fid, tok.lemma, tok.feats, tok.form, sent_init=(node.inst == 0)))
-                return nats, (lid, fid, uid), lid, uid, 0
+                return nats, (lid, fid, uid), lid, uid, 0, -1
 
-            h_nats, h_comp, h_lid, h_uid, k_prev = eval_node(node.head, False)
-            d_nats, d_comp, d_lid, d_uid, _ = eval_node(node.dep, False)
+            h_nats, h_comp, h_lid, h_uid, k_prev, prev_duid = eval_node(node.head, False)
+            d_nats, d_comp, d_lid, d_uid, _, _ = eval_node(node.dep, False)
             ob = old_order_bit(node, spans)
             ob_opt = ob if ob in (DEP_BEFORE, DEP_AFTER) else None
             ob_i = 0 if ob == DEP_BEFORE else 1
@@ -226,7 +279,7 @@ class HopfTreeSubstitutionLM:
 
             k_bin = min(k_prev, 4)
             step_nats = -math.log(max(self._prob_branch(h_lid, h_uid, k_bin, is_continue=True), 1e-30))
-            step_nats -= math.log(max(self._prob_dep(h_lid, h_uid, d_lid, d_uid, ob_i, dep_lem_str), 1e-30))
+            step_nats -= math.log(max(self._prob_dep(h_lid, h_uid, prev_duid, d_lid, d_uid, ob_i, dep_lem_str), 1e-30))
             rec_nats = h_nats + d_nats + step_nats
 
             if not is_root:
@@ -250,9 +303,9 @@ class HopfTreeSubstitutionLM:
                 k_end = min(k_prev + 1, 4)
                 rec_nats -= math.log(max(self._prob_branch(h_lid, h_uid, k_end, is_continue=False), 1e-30))
 
-            return rec_nats, comp, h_lid, h_uid, k_prev + 1
+            return rec_nats, comp, h_lid, h_uid, k_prev + 1, d_uid
 
-        total_nats, _, _, _, _ = eval_node(root, True)
+        total_nats, _, _, _, _, _ = eval_node(root, True)
         text = sent.text.strip() if sent.text else " ".join(t.form for t in tokens)
         return total_nats, len(tokens), max(1, len(text))
 
@@ -530,7 +583,7 @@ def main() -> None:
         run_exarch_stage(
             "TinyStories 1%",
             art_dir / "ts_full_438k_hopf.pkl.zst",
-            OLD_DIR / "data" / "tinystories" / "valid.conllu.zst",
+            DATA_DIR / "tinystories" / "valid.conllu.zst",
             args.n_intrinsic,
             args.n_prompts,
             args.temperature,
@@ -540,7 +593,7 @@ def main() -> None:
         run_exarch_stage(
             "WikiText-103 (~3.7%)",
             art_dir / "wt103_hopf.pkl.zst",
-            OLD_DIR / "data" / "wikitext103_detok" / "valid.conllu.zst",
+            DATA_DIR / "wikitext103_detok" / "valid.conllu.zst",
             args.n_intrinsic,
             args.n_prompts,
             args.temperature,

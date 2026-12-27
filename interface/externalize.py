@@ -361,8 +361,10 @@ class ResidueBridge:
             .replace("\u2014", " - ")
             .replace("\u2013", "-")
         )
-        # Clean stray double spaces and join compound hyphens (WASP - 44 -> WASP-44, G - type -> G-type)
+        # Clean stray double spaces, possessive duplicates, consecutive duplicate words, and compound hyphens
+        text = re.sub(r"('s){2,}", "'s", text)
         text = re.sub(r"\s+", " ", text)
+        text = re.sub(r"\b([A-Za-z]+)\s+\1\b", r"\1", text, flags=re.IGNORECASE)
         text = re.sub(r"(?<=[A-Za-z0-9])\s+-\s+(?=[A-Za-z0-9])", "-", text)
         text = re.sub(r"\(\s+", "(", text)
         text = re.sub(r"\s+\)", ")", text)

@@ -31,14 +31,13 @@ from typing import Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
-# Reuse battle-tested CoNLL-U & dependency->Merge utilities from OLD/core
+# Pure-Python CoNLL-U & dependency->Merge utilities (zero PyTorch dependencies)
 _EXARCH_ROOT = Path(__file__).resolve().parent.parent
-_OLD_DIR = _EXARCH_ROOT / "OLD"
-if str(_OLD_DIR) not in sys.path:
-    sys.path.insert(0, str(_OLD_DIR))
+if str(_EXARCH_ROOT) not in sys.path:
+    sys.path.insert(0, str(_EXARCH_ROOT))
 
-from core.corpus import Lexicon, RealizationTable, Sentence, read_conllu  # type: ignore
-from core.merge import (  # type: ignore
+from core.corpus import Lexicon, RealizationTable, Sentence, read_conllu
+from core.merge import (
     DEP_AFTER,
     DEP_BEFORE,
     SO,
@@ -229,6 +228,41 @@ class PromptAnalysis:
     content_lemma_ids: FrozenSet[int]
     target_tense: Optional[str]
     waveform: np.ndarray
+    question_intent: Optional[str] = None  # "WHAT_IS" | "WHERE" | "WHO" | "WHY" | "WHEN" | "HOW" | None
+
+
+_Q_WHAT_IS_RE = re.compile(r"^\s*what(?:'s|\s+is|\s+are|\s+was|\s+were)\b", re.IGNORECASE)
+_Q_WHERE_RE = re.compile(r"^\s*where(?:'s|\s+is|\s+are|\s+was|\s+were|\s+did|\s+do|\s+does)\b", re.IGNORECASE)
+_Q_WHO_RE = re.compile(r"^\s*who(?:'s|\s+is|\s+are|\s+was|\s+were|\s+did|\s+does)\b", re.IGNORECASE)
+_Q_WHY_RE = re.compile(r"^\s*why\b", re.IGNORECASE)
+_Q_WHEN_RE = re.compile(r"^\s*when\b", re.IGNORECASE)
+_Q_HOW_RE = re.compile(r"^\s*how\b", re.IGNORECASE)
+
+_INTENT_HOST_PATTERNS: Dict[str, re.Pattern] = {
+    "WHAT_IS": re.compile(r"\b(?:is|are|was|were)\s+(?:a|an|the)\b|\brefers?\s+to\b|\bdefined\s+as\b|\bmeans?\b", re.IGNORECASE),
+    "WHERE": re.compile(r"\b(?:located|situated|lies?|found|in\s+the|in\s+[A-Z]|near\s+|north|south|east|west|city|country|state|borough|river|island|county|capital)\b"),
+    "WHO": re.compile(r"\b(?:was|is)\s+(?:a|an|the)\s+(?:[A-Za-z-]+\s+){0,2}(?:author|writer|king|queen|president|leader|researcher|scientist|musician|actor|player|priest|general|emperor|politician|philosopher|historian|artist|inventor|born)\b|\bborn\s+in\b", re.IGNORECASE),
+    "WHY": re.compile(r"\b(?:because|due\s+to|since|reason|in\s+order\s+to|as\s+a\s+result|led\s+to|caused)\b", re.IGNORECASE),
+    "WHEN": re.compile(r"\b(?:in\s+\d{3,4}|during\s+the|century|on\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)|after\s+|before\s+)\b"),
+    "HOW": re.compile(r"\b(?:by\s+[a-z]+ing|using\s+|through\s+|via\s+|works?\s+by|operated\s+by|process\s+of|method)\b", re.IGNORECASE),
+}
+
+
+def detect_question_intent(text: str) -> Optional[str]:
+    """Zero-parameter deterministic Wh-Question Intent Router."""
+    if _Q_WHAT_IS_RE.search(text):
+        return "WHAT_IS"
+    if _Q_WHERE_RE.search(text):
+        return "WHERE"
+    if _Q_WHO_RE.search(text):
+        return "WHO"
+    if _Q_WHY_RE.search(text):
+        return "WHY"
+    if _Q_WHEN_RE.search(text):
+        return "WHEN"
+    if _Q_HOW_RE.search(text):
+        return "HOW"
+    return None
 
 
 class HopfSubtreeIndex:
@@ -428,6 +462,7 @@ class HopfSubtreeIndex:
             content_lemma_ids=frozenset(content_ids),
             target_tense=target_tense,
             waveform=prompt_wf,
+            question_intent=detect_question_intent(text),
         )
 
     def retrieve_similar_sentences(
@@ -437,12 +472,18 @@ class HopfSubtreeIndex:
         top_k: int = 24,
         prefer_followups: bool = True,
         exclude_sent_ids: Optional[Set[int]] = None,
+        question_intent: Optional[str] = None,
     ) -> List[Tuple[int, int, float, float]]:
-        """Fast generalized-lemma + float32 BLAS waveform sentence retrieval (scales to 438K+ trees!)."""
+        """Fast generalized-lemma + float32 BLAS waveform sentence retrieval with Wh-Question Intent Routing."""
         excl = exclude_sent_ids or set()
         n_sents = len(self.sentences)
         if n_sents == 0:
             return []
+
+        intent_pat = _INTENT_HOST_PATTERNS.get(question_intent) if question_intent else None
+        # For direct factual questions (WHAT_IS / WHERE / WHO / WHY / WHEN), match answering sentences directly
+        # rather than jumping immediately to next_sent_map follow-up sentences.
+        use_followups = prefer_followups and (question_intent not in ("WHAT_IS", "WHERE", "WHO", "WHY", "WHEN"))
 
         # Fast vectorized IDF accumulation across inverted postings (handles 438K sentences in ~15 ms!)
         idf_acc = np.zeros(n_sents, dtype=np.float32)
@@ -484,14 +525,15 @@ class HopfSubtreeIndex:
             n_shared = int(cnt_acc[sid])
             idf_sim = float(idf_acc[sid])
             wf_cos = float(self._sent_wf_unit[sid] @ q_unit) if q_unit is not None else 0.0
-            score = 2.4 * idf_sim + 0.35 * n_shared + 1.0 * wf_cos
+            intent_bonus = 1.25 if (intent_pat is not None and intent_pat.search(s.surface_text)) else 0.0
+            score = 2.4 * idf_sim + 0.35 * n_shared + 1.0 * wf_cos + intent_bonus
 
             if sid not in excl and 4 <= s.n_leaves <= 36:
                 prev = scored.get(sid)
                 if prev is None or score > prev[3]:
                     scored[sid] = (n_shared, idf_sim, wf_cos, score)
 
-            if prefer_followups and sid in self.next_sent_map:
+            if use_followups and sid in self.next_sent_map:
                 nxt = self.next_sent_map[sid]
                 if nxt not in excl:
                     s_nxt = self.sentences[nxt]

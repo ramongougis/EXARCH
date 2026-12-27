@@ -273,6 +273,7 @@ class AlgebraicDerivationEngine:
                 query_waveform=discourse_wf,
                 target_tense=analysis.target_tense,
                 exclude_sent_ids=used_hosts,
+                question_intent=analysis.question_intent,
             )
             # Deduplicate repeated generalized sentence skeletons across turns & within continuation
             cands = [c for c in cands if c.result_tree.lemma_hash not in used_hashes]
