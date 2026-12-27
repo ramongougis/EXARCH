@@ -264,13 +264,23 @@ class CorpusWaveletBank:
         self.verb_role_profiles: Dict[Tuple[int, str], np.ndarray] = verb_role_profiles or {}
         self._feat_cache: Dict[int, np.ndarray] = {}
 
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        if not hasattr(self, "verb_role_profiles"):
+            self.verb_role_profiles = {}
+        if not hasattr(self, "_feat_cache"):
+            self._feat_cache = {}
+
     def selectional_resonance(self, verb_lemma_id: int, role: str, arg_lemma_id: int) -> Optional[float]:
         """Compute verb-argument selectional preference resonance cos(mu_{verb, role}, psi_arg).
 
         Distinguishes valid thematic role fillers (e.g. 'eat' + obj='apple' vs obj='river',
         or 'hug' + obj='friend' vs obj='walk') with 0 neural parameters.
         """
-        proto = self.verb_role_profiles.get((verb_lemma_id, role))
+        profiles = getattr(self, "verb_role_profiles", None)
+        if not profiles:
+            return None
+        proto = profiles.get((verb_lemma_id, role))
         if proto is None:
             return None
         arg_wf = self.get_lemma_waveform(arg_lemma_id)
