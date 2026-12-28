@@ -55,7 +55,7 @@ python scripts/run_hopf_demo.py \
   --save-index artifacts/wt103_hopf.pkl.zst
 
 # 2. Launch interactive pure-CPU chat (single shard or comma-separated federated multi-corpus shards!)
-python scripts/exarch_hopf_chat.py --index artifacts/wt103_hopf.pkl.zst,artifacts/ts_full_438k_hopf.pkl.zst --mode c --auto-stop --trees --provenance
+python scripts/exarch_hopf_chat.py --index artifacts/wt103_hopf.pkl.zst,artifacts/ts_full_438k_hopf.pkl.zst --mode hybrid --trees --provenance
 
 # Chat commands inside the REPL:
 #   /modeH               Hybrid Cognitive Loop (Mode A subconscious ear + /factual + Mode B/C router)
