@@ -207,29 +207,11 @@ class HybridCognitiveRouter:
 
         analysis = self.index.analyze_prompt(prompt)
         reg = self.engine.entity_register
-        from engine.orchestrator import _ANAPHORIC_TOKENS
         from interface.externalize import AgreePercolator
 
-        # 1. Multi-turn memory & instant topic-pivot damping
+        # 1. Two-tier Episodic Working Memory (Active Focus + Dormant Episodic Reserve)
         if use_memory:
-            tok_lows = {t.lower() for t in analysis.tokens}
-            is_anaphoric = bool(tok_lows & _ANAPHORIC_TOKENS) or len(analysis.content_lemma_ids) == 0
-            is_topic_pivot = (
-                (not is_anaphoric)
-                and len(analysis.content_lemma_ids) >= 1
-                and not (set(analysis.content_lemma_ids) & set(reg.entities.keys()))
-            )
-            reg.decay_turn(factor=0.20 if is_topic_pivot else None)
-            carried = reg.active_lemma_ids(k=3) if is_anaphoric else set()
-            reg.observe_lemmas(list(analysis.content_lemma_ids), analysis.waveform, boost=1.6)
-            active_lemmas: Set[int] = set(analysis.content_lemma_ids) | carried
-            reg_wf = reg.blended_waveform(k=2) if carried else None
-            if float(np.linalg.norm(analysis.waveform)) > 1e-12 and reg_wf is not None:
-                discourse_wf = self.engine.combiner.combine(analysis.waveform, reg_wf)
-            elif reg_wf is not None:
-                discourse_wf = reg_wf.copy()
-            else:
-                discourse_wf = analysis.waveform.copy()
+            active_lemmas, discourse_wf, _mem_ev = reg.prepare_turn(analysis)
             used_hosts: Set[int] = set(reg.used_hosts)
             used_hashes: Set[int] = set(reg.used_output_hashes)
         else:
@@ -321,6 +303,7 @@ class HybridCognitiveRouter:
                         query_waveform=discourse_wf,
                         target_tense=analysis.target_tense,
                         exclude_sent_ids=used_hosts,
+                        top_hosts=8,
                         question_intent=analysis.question_intent,
                         prefer_opener=(step_idx == 0),
                     )

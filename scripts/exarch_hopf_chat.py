@@ -41,16 +41,19 @@ def run_mode_b(
     active_eng = next(sh.engine for sh in fed.shards if sh.name == shard_name)
     lemmas = sorted(active_eng.index.lexicon.lemma_string(lid) for lid in analysis.content_lemma_ids)
     ent_str = ""
+    mem_str = ""
     if use_memory:
         top_e = active_eng.entity_register.top_entities(4)
         if top_e:
             ent_str = " | entities=" + ",".join(f"{e.name}({e.salience:.1f})" for e in top_e)
+        if active_eng.entity_register.last_memory_event and active_eng.entity_register.last_memory_event != "continued":
+            mem_str = f" | mem={active_eng.entity_register.last_memory_event}"
     intent_str = f" | intent={analysis.question_intent}" if analysis.question_intent else ""
     shard_str = f" | shard={shard_name}" if len(fed.shards) > 1 else ""
     fact_str = " | FACTUAL" if active_eng.cfg.factual_mode else ""
     auto_str = f" | AUTO-STOP(H<={active_eng.cfg.stop_energy_ceiling:.1f})" if active_eng.cfg.auto_stop else ""
     print(
-        f"\n[EXARCH Mode B | {dt_ms:.1f} ms{shard_str}{intent_str}{fact_str}{auto_str} | "
+        f"\n[EXARCH Mode B | {dt_ms:.1f} ms{shard_str}{intent_str}{fact_str}{auto_str}{mem_str} | "
         f"tense={analysis.target_tense or 'Auto'} | lemmas={lemmas}{ent_str}]"
     )
     if not sents:
@@ -151,15 +154,18 @@ def run_mode_hybrid(
     active_eng = next(sh.engine for sh in fed.shards if sh.name == shard_name)
     lemmas = sorted(active_eng.index.lexicon.lemma_string(lid) for lid in analysis.content_lemma_ids)
     ent_str = ""
+    mem_str = ""
     if use_memory:
         top_e = active_eng.entity_register.top_entities(4)
         if top_e:
             ent_str = " | entities=" + ",".join(f"{e.name}({e.salience:.1f})" for e in top_e)
+        if active_eng.entity_register.last_memory_event and active_eng.entity_register.last_memory_event != "continued":
+            mem_str = f" | mem={active_eng.entity_register.last_memory_event}"
     shard_str = f" | shard={shard_name}" if len(fed.shards) > 1 else ""
     auto_str = f" | AUTO-STOP(H<={active_eng.cfg.stop_energy_ceiling:.1f})" if active_eng.cfg.auto_stop else ""
     plan_str = f" | plan={active_eng.hybrid_router.last_plan_note}" if active_eng.hybrid_router.last_plan_note else ""
     print(
-        f"\n[EXARCH HYBRID | {dt_ms:.1f} ms{shard_str}{auto_str}{plan_str} | "
+        f"\n[EXARCH HYBRID | {dt_ms:.1f} ms{shard_str}{auto_str}{mem_str}{plan_str} | "
         f"tense={analysis.target_tense or 'Auto'} | lemmas={lemmas}{ent_str}]"
     )
     if not sents:
@@ -282,11 +288,16 @@ def main() -> None:
             any_e = False
             for sh in fed.shards:
                 ents = sh.engine.entity_register.top_entities(6)
-                if ents:
+                res = sh.engine.entity_register.reserve
+                if ents or res:
                     any_e = True
-                    print(f"  [{sh.name}] " + ", ".join(f"{e.name}({e.salience:.2f})" for e in ents))
+                    act_s = ", ".join(f"{e.name}({e.salience:.2f})" for e in ents) if ents else "(empty)"
+                    print(f"  [{sh.name}] Active Focus : {act_s}")
+                    if res:
+                        res_s = " | ".join(f"[{ep.label}]" for ep in res[-6:])
+                        print(f"  [{sh.name}] Dormant Resv : {res_s}")
             if not any_e:
-                print("  [No active entities yet]")
+                print("  [No active entities or dormant episodes yet]")
             continue
         if prompt == "/temp":
             print(f"  [Current temperature = {fed.shards[0].engine.cfg.temperature:.2f}]")

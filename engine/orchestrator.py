@@ -46,33 +46,180 @@ class EntityState:
     turns_seen: int = 1
 
 
+@dataclass
+class DormantEpisode:
+    label: str
+    entities: Dict[int, EntityState]
+    centroid_wf: np.ndarray
+    last_turn: int = 0
+
+
 _ANAPHORIC_TOKENS = frozenset({"he", "him", "his", "she", "her", "it", "its", "they", "them", "their", "this", "that", "there", "else", "us", "we", "our"})
 _NON_ENTITY_LEMMAS = frozenset({"hi", "hello", "name", "like", "want", "tell", "say", "know", "think", "feel", "more", "lot", "kind", "good", "bad", "big", "little", "new", "old", "now", "then", "how", "why", "whose"})
 
 
 class EntityStateRegister:
-    """Extension 4: Algebraic Discourse Graph mapping active entities -> centered Renyi-2 state waveforms.
+    """Extension 4 + Episodic Reserve: Two-tier algebraic working memory (0 neural parameters).
 
-    Maintains persistent multi-turn memory with ZERO neural parameters:
-      - Tracks salient entities (PROPN and high-IDF concrete NOUNs) across prompts & responses.
-      - Accumulates each entity's narrative predicate history into its `state_waveform` via centered
-        Renyi-2 composition `state_wf = state_wf (+)_(Ry2, beta) sentence_wf`.
-      - Decays unmentioned entities gracefully each turn (`decay = 0.65`) while boosting re-mentioned ones.
+    Maintains:
+      - `entities` (Active Working-Memory Focus): ONLY the active conversational thread.
+      - `reserve` (Dormant Episodic Threads, up to `max_reserve`): Shelved previous topics that
+        contribute 0.0% to unrelated turns, but are instantly recalled back into Active Focus if
+        a later prompt overlaps them lexically or via centered Renyi-2 waveform cohesion!
     """
 
-    def __init__(self, index: HopfSubtreeIndex, combiner: RenyiSemiringCombiner, max_entities: int = 8, decay: float = 0.65):
+    def __init__(
+        self,
+        index: HopfSubtreeIndex,
+        combiner: RenyiSemiringCombiner,
+        max_entities: int = 8,
+        decay: float = 0.65,
+        max_reserve: int = 16,
+    ):
         self.index = index
         self.combiner = combiner
         self.max_entities = int(max_entities)
         self.decay = float(decay)
+        self.max_reserve = int(max_reserve)
         self.entities: Dict[int, EntityState] = {}
+        self.reserve: List[DormantEpisode] = []
         self.used_hosts: Set[int] = set()
         self.used_output_hashes: Set[int] = set()
+        self._turn_counter: int = 0
+        self.last_memory_event: str = ""
 
     def reset(self) -> None:
         self.entities.clear()
+        self.reserve.clear()
         self.used_hosts.clear()
         self.used_output_hashes.clear()
+        self._turn_counter = 0
+        self.last_memory_event = ""
+
+    def _shelve_active_to_reserve(self) -> str:
+        """Move current Active Focus into Dormant Episodic Reserve and clear active slate."""
+        if not self.entities:
+            return ""
+        top3 = self.top_entities(3)
+        label = ",".join(e.name for e in top3)
+        wf = self.blended_waveform(k=3)
+        if wf is None:
+            wf = np.zeros(self.index.grid.num_points, dtype=np.float64)
+        active_lids = set(self.entities.keys())
+        # Replace any existing dormant episode with heavy overlap to avoid duplicate slots
+        self.reserve = [
+            ep for ep in self.reserve
+            if len(active_lids & set(ep.entities.keys())) < max(1, min(2, len(active_lids)))
+        ]
+        self.reserve.append(
+            DormantEpisode(
+                label=label,
+                entities=dict(self.entities),
+                centroid_wf=wf.copy(),
+                last_turn=self._turn_counter,
+            )
+        )
+        if len(self.reserve) > self.max_reserve:
+            self.reserve = self.reserve[-self.max_reserve :]
+        self.entities.clear()
+        return label
+
+    def _try_recall_from_reserve(self, prompt_lids: Set[int], prompt_wf: np.ndarray) -> Optional[str]:
+        """Search dormant episodes for lexical overlap or high Renyi-2 cohesion; recall best match."""
+        if not self.reserve or not prompt_lids:
+            return None
+        has_wf = float(np.linalg.norm(prompt_wf)) > 1e-12
+        best_idx = -1
+        best_score = 0.0
+        for i, ep in enumerate(self.reserve):
+            lex_ov = len(prompt_lids & set(ep.entities.keys()))
+            cos = (
+                self.index.grid.cosine_similarity(prompt_wf, ep.centroid_wf)
+                if (has_wf and float(np.linalg.norm(ep.centroid_wf)) > 1e-12)
+                else 0.0
+            )
+            if lex_ov > 0 or cos >= 0.58:
+                sc = 2.0 * lex_ov + cos
+                if sc > best_score:
+                    best_score = sc
+                    best_idx = i
+        if best_idx < 0:
+            return None
+        ep = self.reserve.pop(best_idx)
+        # Restore shelved entities gently refreshed into Active Focus
+        self.entities = {}
+        for lid, ent in ep.entities.items():
+            self.entities[lid] = EntityState(
+                lemma_id=ent.lemma_id,
+                name=ent.name,
+                gender=ent.gender,
+                state_waveform=ent.state_waveform.copy(),
+                salience=max(0.6, ent.salience * 0.85),
+                turns_seen=ent.turns_seen,
+            )
+        return ep.label
+
+    def prepare_turn(
+        self,
+        analysis: PromptAnalysis,
+        cohesion_thresh: float = 0.45,
+    ) -> Tuple[Set[int], np.ndarray, str]:
+        """Detect topical cohesion vs. topic switch; shelve unrelated threads and recall dormant matches.
+
+        Returns `(active_lemmas, discourse_waveform, memory_event_str)`.
+        """
+        self._turn_counter += 1
+        prompt_lids = set(analysis.content_lemma_ids)
+        tok_lows = {t.lower() for t in analysis.tokens}
+        is_anaphoric = bool(tok_lows & _ANAPHORIC_TOKENS) or len(prompt_lids) == 0
+
+        active_wf = self.blended_waveform(k=3)
+        has_p_wf = float(np.linalg.norm(analysis.waveform)) > 1e-12
+        lex_overlap = bool(prompt_lids & set(self.entities.keys()))
+        wf_cos = (
+            self.index.grid.cosine_similarity(analysis.waveform, active_wf)
+            if (has_p_wf and active_wf is not None and float(np.linalg.norm(active_wf)) > 1e-12)
+            else 0.0
+        )
+
+        # Case 1: Continuation of active focus (anaphora, lexical overlap, or strong semantic cohesion)
+        if not self.entities or is_anaphoric or lex_overlap or wf_cos >= cohesion_thresh:
+            self.decay_turn()
+            carried = self.active_lemma_ids(k=3) if (is_anaphoric or (not lex_overlap and wf_cos >= cohesion_thresh)) else set()
+            self.observe_lemmas(list(prompt_lids), analysis.waveform, boost=1.6)
+            active_lemmas = prompt_lids | carried
+            reg_wf = self.blended_waveform(k=2) if (carried or lex_overlap) else None
+            if has_p_wf and reg_wf is not None:
+                discourse_wf = self.combiner.combine(analysis.waveform, reg_wf)
+            elif reg_wf is not None:
+                discourse_wf = reg_wf.copy()
+            else:
+                discourse_wf = analysis.waveform.copy()
+            self.last_memory_event = "continued" if (self.entities and (is_anaphoric or lex_overlap or wf_cos >= cohesion_thresh)) else ""
+            return active_lemmas, discourse_wf, self.last_memory_event
+
+        # Case 2: Unrelated new topic -> shelve active focus into Dormant Reserve, check for Episodic Recall!
+        shelved_lbl = self._shelve_active_to_reserve()
+        recalled_lbl = self._try_recall_from_reserve(prompt_lids, analysis.waveform)
+
+        if recalled_lbl is not None:
+            carried = self.active_lemma_ids(k=2)
+            self.observe_lemmas(list(prompt_lids), analysis.waveform, boost=1.6)
+            active_lemmas = prompt_lids | carried
+            reg_wf = self.blended_waveform(k=2)
+            if has_p_wf and reg_wf is not None:
+                discourse_wf = self.combiner.combine(analysis.waveform, reg_wf)
+            else:
+                discourse_wf = analysis.waveform.copy()
+            self.last_memory_event = f"shelved({shelved_lbl})->recalled({recalled_lbl})"
+        else:
+            # 100% clean slate! Zero contamination from prior shelved thread!
+            self.observe_lemmas(list(prompt_lids), analysis.waveform, boost=1.6)
+            active_lemmas = set(prompt_lids)
+            discourse_wf = analysis.waveform.copy()
+            self.last_memory_event = f"shelved({shelved_lbl})->clean_slate"
+
+        return active_lemmas, discourse_wf, self.last_memory_event
 
     def decay_turn(self, factor: Optional[float] = None) -> None:
         d_fac = self.decay if factor is None else float(factor)
@@ -218,20 +365,11 @@ class AlgebraicDerivationEngine:
 
         if use_memory:
             pre_ana = self.index.analyze_prompt(prompt)
-            tok_lows = {t.lower() for t in pre_ana.tokens}
-            is_anaphoric = bool(tok_lows & _ANAPHORIC_TOKENS) or len(pre_ana.content_lemma_ids) == 0
-            is_topic_pivot = (
-                (not is_anaphoric)
-                and len(pre_ana.content_lemma_ids) >= 1
-                and not (set(pre_ana.content_lemma_ids) & set(self.entity_register.entities.keys()))
-            )
-            # Topic-pivot damping: aggressively damp unrelated prior entities on fresh topics!
-            self.entity_register.decay_turn(factor=0.20 if is_topic_pivot else None)
-            carried = self.entity_register.active_lemma_ids(k=3) if is_anaphoric else set()
-            self.entity_register.observe_lemmas(list(pre_ana.content_lemma_ids), pre_ana.waveform, boost=1.6)
+            active_lemmas, disc_wf, _ev = self.entity_register.prepare_turn(pre_ana)
+            carried = active_lemmas - set(pre_ana.content_lemma_ids)
             if carried:
                 extra_lemmas = frozenset(carried)
-                extra_wf = self.entity_register.blended_waveform(k=2)
+                extra_wf = disc_wf
             excl_hashes = set(self.entity_register.used_output_hashes)
 
         analysis, sents = self.clause_assembler.assemble_sentences(
@@ -312,27 +450,7 @@ class AlgebraicDerivationEngine:
         analysis = self.index.analyze_prompt(prompt)
 
         if use_memory:
-            # Check if the prompt is anaphoric / follow-up vs. a brand-new topic pivot
-            tok_lows = {t.lower() for t in analysis.tokens}
-            is_anaphoric = bool(tok_lows & _ANAPHORIC_TOKENS) or len(analysis.content_lemma_ids) == 0
-            is_topic_pivot = (
-                (not is_anaphoric)
-                and len(analysis.content_lemma_ids) >= 1
-                and not (set(analysis.content_lemma_ids) & set(self.entity_register.entities.keys()))
-            )
-            # Topic-pivot damping: fresh disjoint topics pivot immediately on Turn 1!
-            self.entity_register.decay_turn(factor=0.20 if is_topic_pivot else None)
-            carried = self.entity_register.active_lemma_ids(k=3) if is_anaphoric else set()
-            self.entity_register.observe_lemmas(list(analysis.content_lemma_ids), analysis.waveform, boost=1.6)
-            active_lemmas: Set[int] = set(analysis.content_lemma_ids) | carried
-
-            reg_wf = self.entity_register.blended_waveform(k=2) if carried else None
-            if float(np.linalg.norm(analysis.waveform)) > 1e-12 and reg_wf is not None:
-                discourse_wf = self.combiner.combine(analysis.waveform, reg_wf)
-            elif reg_wf is not None:
-                discourse_wf = reg_wf.copy()
-            else:
-                discourse_wf = analysis.waveform.copy()
+            active_lemmas, discourse_wf, _ev = self.entity_register.prepare_turn(analysis)
             used_hosts: Set[int] = set(self.entity_register.used_hosts)
             used_hashes: Set[int] = set(self.entity_register.used_output_hashes)
         else:

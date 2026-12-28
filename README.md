@@ -39,7 +39,7 @@ Across both Mode B and Mode C, optional **Thermodynamic Auto-Stop** (`--auto-sto
 - **Centered Rényi-2 Non-Associative Combiner (`algebra/wavelets.py`):** Implements $x \oplus_{\mathrm{Ry}_2,\beta} y + \ln(2)/\beta$ (`centered = True`), preserving exact commutativity (0.00e+00 error) and non-associative bracketing separation (1.0962 vs. associative Shannon control 9.93e-16) while locking depth-10 smooth-chamber occupancy at 100.0% (vs. 43.8% uncentered).
 - **HRR Unitary Role Binding & Verb Selectional Prototypes (`algebra/wavelets.py`, `engine/subtree_index.py`):** Fourier-domain circular convolution binds thematic roles (`nsubj`, `obj`, `obl`) with exact invertibility (`unbind_err = 3.33e-16`) and strong agent/patient asymmetry (2.9323), paired with corpus-derived directed verb-role centroids $\mu_{v, r}$.
 - **Lemma/Tense-Generalized Skeleton Hashing & Phase Splicing (`algebra/workspace.py`, `engine/hopf_markov.py`):** Every constituent carries both an exact 128-bit `content_hash` and a tense/number-invariant `lemma_hash` (`"fox ran"` and `"foxes run"` hash identically). Hopf cuts $\Delta^c$ span nominal/adjectival slots (`NP`, `PP`, `PROPN`, `ADJ`) as well as Minimalist phases (`v*P` valency-typed predicates and `CP` subordinate/relative/causal clauses).
-- **Planar Externalization, Post-Splice Agree & Entity-State Register (`interface/externalize.py`, `engine/orchestrator.py`):** Linearizes unordered Merge trees with lower-copy suppression for Internal Merge, propagates subject-verb Number/Gender Agree across spliced boundaries, harmonizes narrative tense via `RealizationTable`, and tracks multi-turn protagonists in a centered Rényi-2 `EntityStateRegister`.
+- **Planar Externalization, Post-Splice Agree & Two-Tier Episodic Working Memory (`interface/externalize.py`, `engine/orchestrator.py`, `engine/hybrid.py`):** Linearizes unordered Merge trees with lower-copy suppression for Internal Merge, propagates subject-verb Number/Gender Agree across spliced boundaries, harmonizes narrative tense via `RealizationTable`, and maintains an **Active Focus + Dormant Episodic Reserve** `EntityStateRegister` (shelving disjoint threads cleanly on topic switches and recalling them automatically if a later prompt overlaps). Optional **Hybrid Mode** (`--mode hybrid` / `/modeH`) unites all four subsystems—using Mode A's bilexical Merge scorer as a subconscious syntactic critic over `/factual` grounding, Mode B Hopf splicing, and Mode C cross-domain phase assembly.
 
 
 ## Quickstart
@@ -58,6 +58,7 @@ python scripts/run_hopf_demo.py \
 python scripts/exarch_hopf_chat.py --index artifacts/wt103_hopf.pkl.zst,artifacts/ts_full_438k_hopf.pkl.zst --mode c --auto-stop --trees --provenance
 
 # Chat commands inside the REPL:
+#   /modeH               Hybrid Cognitive Loop (Mode A subconscious ear + /factual + Mode B/C router)
 #   /modeB               Hopf Coproduct Recombination (default)
 #   /modeC [prompt]      Phase-Level Constructive Clause Assembly (2-5 trees fused from scratch!)
 #   /autostop [H_ceil]   Toggle Thermodynamic Auto-Stop or tune Gibbs energy ceiling (default -4.8)
