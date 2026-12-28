@@ -334,6 +334,8 @@ class AlgebraicDerivationEngine:
         )
         self.entity_register = EntityStateRegister(self.index, self.combiner)
         self.hybrid_router = HybridCognitiveRouter(self)
+        # Share the lazy Mode A bilexical ear with Mode A's closed-numeration beam search!
+        self.transition_kernel.edge_scorer = self.hybrid_router.critic
         self.last_stop_reason: Optional[str] = None
 
     def generate_hybrid(

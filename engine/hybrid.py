@@ -82,6 +82,33 @@ class ModeASyntacticCritic:
         lam = tot / (tot + max(1, n_types))
         return lam * (cnt / tot) + (1.0 - lam) * backoff
 
+    def score_edge_nll(
+        self,
+        h_lid: int,
+        h_upos: str,
+        d_lid: int,
+        d_upos: str,
+        order_bit: int = DEP_BEFORE,
+    ) -> float:
+        """Fast single-edge Mode A bilexical Merge NLL (<0.01 ms) for Mode A beam search."""
+        if d_upos == "PUNCT":
+            return 2.5
+        n_upos = max(1, len(self.upos_to_id))
+        h_uid = self.upos_to_id.get(h_upos, 0)
+        d_uid = self.upos_to_id.get(d_upos, 0)
+        ob_i = 0 if order_bit == DEP_BEFORE else 1
+        sym = (d_lid, d_uid, ob_i)
+        u_sym = (d_uid, ob_i)
+        p_uni = self._wb(self.uni_dep.get(sym, 0), self.uni_tot, len(self.uni_dep), 1e-6)
+        uu_c = self.edge_uu.get(h_uid)
+        p_uu = self._wb(uu_c.get(u_sym, 0), self.edge_uu_tot[h_uid], len(uu_c), 0.5 / n_upos) if uu_c else (0.5 / n_upos)
+        lu_c = self.edge_lu.get(h_lid)
+        p_lu = self._wb(lu_c.get(u_sym, 0), self.edge_lu_tot[h_lid], len(lu_c), p_uu) if lu_c else p_uu
+        lem_c = self.edge_lem.get(h_lid)
+        p_lem = self._wb(lem_c.get(sym, 0), self.edge_lem_tot[h_lid], len(lem_c), p_uni) if lem_c else p_uni
+        p_edge = max(0.35 * p_lu * p_uni + 0.65 * p_lem, 1e-12)
+        return float(-math.log(p_edge))
+
     def score_tree_nll(self, root: SyntacticObject) -> float:
         """Return mean Mode A bilexical Merge NLL per internal edge (lower = more grammatical/natural)."""
         n_edges = 0

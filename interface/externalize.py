@@ -130,7 +130,15 @@ class PhaseExternalizer:
         self.wavelet_bank = wavelet_bank
         self.use_empirical_phase = bool(use_empirical_phase)
 
-    def determine_order_bit(self, node: SyntacticObject) -> int:
+    @staticmethod
+    def _is_pp_constituent(node: SyntacticObject) -> bool:
+        if node.is_leaf:
+            return node.upos == "ADP"
+        return node.head_upos in ("NOUN", "PROPN", "PRON", "ADP") and any(
+            lf.upos == "ADP" for lf in node.iter_leaves()
+        )
+
+    def determine_order_bit(self, node: SyntacticObject, *, verb_has_outer_subj: bool = False) -> int:
         """Return DEP_BEFORE (0) if dependent precedes head, else DEP_AFTER (1)."""
         if node.order_bit in (DEP_BEFORE, DEP_AFTER):
             return int(node.order_bit)
@@ -139,9 +147,13 @@ class PhaseExternalizer:
         dep = node.dep
 
         # Minimalist Spec-Head-Complement asymmetry for English verbal projections (0 neural params):
-        # First nominal complement merges AFTER the verb (V-O); outer nominal specifier merges BEFORE (S-VP)!
+        # - PP adjuncts attach post-verbally (DEP_AFTER)
+        # - Highest non-PP nominal argument is the pre-verbal Subject specifier (DEP_BEFORE)
+        # - Inner non-PP nominal complement(s) attach post-verbally as Objects (DEP_AFTER)
         if head.head_upos == "VERB" and dep.head_upos in ("NOUN", "PROPN", "PRON"):
-            if head.is_leaf:
+            if self._is_pp_constituent(dep):
+                return DEP_AFTER
+            if verb_has_outer_subj:
                 return DEP_AFTER
             return DEP_BEFORE
 
@@ -174,7 +186,7 @@ class PhaseExternalizer:
         pronounced_chains: Set[int] = set()
         leaves: List[SyntacticObject] = []
 
-        def traverse(node: SyntacticObject) -> None:
+        def traverse(node: SyntacticObject, verb_has_outer_subj: bool = False) -> None:
             if node.is_hole:
                 return
             # Lower copy suppression (works on both subtrees and leaves!)
@@ -189,15 +201,24 @@ class PhaseExternalizer:
 
             # Mark this constituent's orig_hash as pronounced if it heads a copy chain
             pronounced_chains.add(node.orig_hash)
-            bit = self.determine_order_bit(node)
-            if bit == DEP_BEFORE:
-                traverse(node.dep)
-                traverse(node.head)
-            else:
-                traverse(node.head)
-                traverse(node.dep)
+            bit = self.determine_order_bit(node, verb_has_outer_subj=verb_has_outer_subj)
+            child_head_has_subj = verb_has_outer_subj
+            if (
+                node.head.head_upos == "VERB"
+                and node.dep.head_upos in ("NOUN", "PROPN", "PRON")
+                and not self._is_pp_constituent(node.dep)
+                and bit == DEP_BEFORE
+            ):
+                child_head_has_subj = True
 
-        traverse(root)
+            if bit == DEP_BEFORE:
+                traverse(node.dep, verb_has_outer_subj=False)
+                traverse(node.head, verb_has_outer_subj=child_head_has_subj)
+            else:
+                traverse(node.head, verb_has_outer_subj=child_head_has_subj)
+                traverse(node.dep, verb_has_outer_subj=False)
+
+        traverse(root, verb_has_outer_subj=False)
         return leaves
 
 

@@ -1,0 +1,76 @@
+{
+  "TinyStories": [
+    {
+      "n_train_trees": 2000,
+      "mode_a_bpc": 2.352,
+      "mode_b_bpc": 2.3554,
+      "mode_c_bpc": 2.3434,
+      "hybrid_bpc": 2.3542
+    },
+    {
+      "n_train_trees": 10000,
+      "mode_a_bpc": 2.1234,
+      "mode_b_bpc": 2.1193,
+      "mode_c_bpc": 2.1053,
+      "hybrid_bpc": 2.1152
+    },
+    {
+      "n_train_trees": 50000,
+      "mode_a_bpc": 1.8786,
+      "mode_b_bpc": 1.8578,
+      "mode_c_bpc": 1.8444,
+      "hybrid_bpc": 1.8523
+    },
+    {
+      "n_train_trees": 200000,
+      "mode_a_bpc": 1.7466,
+      "mode_b_bpc": 1.696,
+      "mode_c_bpc": 1.6898,
+      "hybrid_bpc": 1.6837
+    },
+    {
+      "n_train_trees": 407326,
+      "mode_a_bpc": 1.7241,
+      "mode_b_bpc": 1.6638,
+      "mode_c_bpc": 1.6595,
+      "hybrid_bpc": 1.65
+    }
+  ],
+  "WikiText-103": [
+    {
+      "n_train_trees": 2000,
+      "mode_a_bpc": 3.5883,
+      "mode_b_bpc": 3.5943,
+      "mode_c_bpc": 3.5891,
+      "hybrid_bpc": 3.5951
+    },
+    {
+      "n_train_trees": 10000,
+      "mode_a_bpc": 3.0411,
+      "mode_b_bpc": 3.0501,
+      "mode_c_bpc": 3.0417,
+      "hybrid_bpc": 3.0514
+    },
+    {
+      "n_train_trees": 30000,
+      "mode_a_bpc": 2.8067,
+      "mode_b_bpc": 2.8168,
+      "mode_c_bpc": 2.8054,
+      "hybrid_bpc": 2.8178
+    },
+    {
+      "n_train_trees": 60000,
+      "mode_a_bpc": 2.6815,
+      "mode_b_bpc": 2.6915,
+      "mode_c_bpc": 2.6785,
+      "hybrid_bpc": 2.6922
+    },
+    {
+      "n_train_trees": 107598,
+      "mode_a_bpc": 2.5816,
+      "mode_b_bpc": 2.5895,
+      "mode_c_bpc": 2.5763,
+      "hybrid_bpc": 2.5897
+    }
+  ]
+}

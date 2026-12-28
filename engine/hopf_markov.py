@@ -65,13 +65,15 @@ def _vp_object_head_lemma_id(node: SyntacticObject) -> Optional[int]:
     return None
 
 # Syntactic head-priority hierarchy for English closed-numeration Merge (higher = projects as head)
+# Matches UD / EXARCH Merge convention: NOUN/PROPN/PRON project over ADP ('case' marker) so
+# DP -> PP phases build cleanly bottom-up: {{{park* tall}* the}* in}!
 _HEAD_PRIORITY: Dict[str, int] = {
     "VERB": 6,
     "AUX": 5,
-    "ADP": 4,
     "NOUN": 3,
     "PROPN": 3,
-    "PRON": 2,
+    "PRON": 3,
+    "ADP": 2,
     "ADJ": 1,
     "ADV": 1,
     "DET": 0,
@@ -150,11 +152,13 @@ class HopfTransitionKernel:
         combiner: RenyiSemiringCombiner,
         grid: WaveformGrid,
         wavelet_bank: CorpusWaveletBank,
+        edge_scorer=None,
     ):
         self.cfg = config
         self.combiner = combiner
         self.grid = grid
         self.wavelet_bank = wavelet_bank
+        self.edge_scorer = edge_scorer
         self.rng = np.random.default_rng(config.seed)
 
     def _choose_head_order(self, a: SyntacticObject, b: SyntacticObject) -> Tuple[SyntacticObject, SyntacticObject, bool]:
@@ -181,53 +185,106 @@ class HopfTransitionKernel:
         return any(a.startswith(("Number=", "Person=", "PronType=")) for a in shared)
 
     @staticmethod
-    def _is_transferred_phase(node: SyntacticObject) -> bool:
-        """Minimalist Phase Spell-Out (Transfer): a complete DP (DET + NOUN) or PP (ADP + DP)
-        locks its interior so stray modifiers/determiners cannot illegally attach inside it."""
+    def _is_transferred_dp(node: SyntacticObject) -> bool:
+        """Minimalist DP Phase Spell-Out (Transfer): a complete DP (DET + NOUN, or PROPN/PRON)."""
+        if node.head_upos in ("PROPN", "PRON"):
+            return True
         if node.is_leaf:
             return False
-        if node.head_upos in ("NOUN", "PROPN"):
+        if node.head_upos == "NOUN":
             return any(lf.upos == "DET" for lf in node.iter_leaves())
         return False
 
+    @staticmethod
+    def _is_transferred_pp(node: SyntacticObject) -> bool:
+        """Minimalist PP Phase Spell-Out (Transfer): a DP/PROPN/PRON already marked by a leading ADP."""
+        if node.is_leaf:
+            return False
+        if node.head_upos in ("NOUN", "PROPN", "PRON"):
+            return any(lf.upos == "ADP" for lf in node.iter_leaves())
+        return False
+
+    @staticmethod
+    def _is_transferred_phase(node: SyntacticObject) -> bool:
+        return HopfTransitionKernel._is_transferred_dp(node) or HopfTransitionKernel._is_transferred_pp(node)
+
     def _syntax_compatibility(self, head: SyntacticObject, dep: SyntacticObject, workspace: Optional[Workspace] = None) -> float:
-        """Corpus-grounded head-dependent Merge compatibility + Phase Spell-Out constraints (0 neural params)."""
-        # Strictly forbid ungrammatical closed-numeration attachments (e.g. DET on ADV/VERB, PUNCT early)
+        """Corpus-grounded head-dependent Merge compatibility + DP/PP Phase Spell-Out constraints (0 neural params)."""
+        has_free_adj = workspace is not None and any(t.is_leaf and t.upos == "ADJ" for t in workspace.trees)
+        has_free_det = workspace is not None and any(t.is_leaf and t.upos == "DET" for t in workspace.trees)
+        has_free_adp = workspace is not None and any(t.is_leaf and t.upos == "ADP" for t in workspace.trees)
+
+        # Strictly forbid ungrammatical closed-numeration attachments
         if dep.head_upos == "DET" and head.head_upos not in ("NOUN", "PROPN"):
-            return -6.0
+            return -6.5
+        if dep.head_upos == "ADP" and head.head_upos not in ("NOUN", "PROPN", "PRON"):
+            # Prepositions MUST first form a PP phase with a nominal DP, never attach bare to VERB/ADJ!
+            return -6.5
         if dep.head_upos == "ADJ" and head.head_upos not in ("NOUN", "PROPN", "AUX"):
-            # If there is still a NOUN in the workspace, attach ADJ to NOUN first!
             if workspace is not None and any(t.head_upos in ("NOUN", "PROPN") for t in workspace.trees):
-                return -4.5
+                return -5.5
+        if head.head_upos == "ADJ" and dep.head_upos == "ADJ":
+            if workspace is not None and any(t.head_upos in ("NOUN", "PROPN") for t in workspace.trees):
+                return -6.0
         if dep.head_upos == "PUNCT":
             if workspace is not None and workspace.b0 > 2:
-                return -6.0
-            return 2.0
+                return -6.5
+            return 2.4
 
-        # Minimalist Phase Transfer: build complete DPs (ADJ -> NOUN -> DET) before merging DP with VERB!
-        if head.head_upos in ("NOUN", "PROPN") and dep.head_upos in ("DET", "ADJ", "ADP"):
+        # Phase 1 -> Phase 2 -> Phase 3 inside Nominal / PP spine: ADJ -> NOUN -> DET -> ADP
+        if head.head_upos in ("NOUN", "PROPN", "PRON"):
             has_det = any(lf.upos == "DET" for lf in head.iter_leaves())
-            if dep.head_upos == "DET" and has_det:
-                return -6.0
-            if dep.head_upos == "ADJ" and has_det:
-                # Phase Spell-Out: DET already closed the DP phase; attach ADJ before DET!
-                return -4.0
-            if dep.head_upos == "ADJ":
-                return 2.4
-            if dep.head_upos == "DET":
-                # Prefer closing DP with DET after bare ADJs have merged
-                return 2.0
-            return 1.5
+            has_adp = any(lf.upos == "ADP" for lf in head.iter_leaves())
 
-        if head.head_upos == "VERB":
+            if dep.head_upos == "ADJ":
+                if has_det or has_adp:
+                    # Phase Spell-Out: DP/PP already closed; attach ADJ inside inner NP first!
+                    return -5.0
+                return 3.1
+
+            if dep.head_upos == "DET":
+                if has_det or has_adp or head.head_upos == "PRON":
+                    return -6.5
+                # Wait until bare ADJs have attached to bare NOUNs so no ADJ is stranded after DP transfer
+                return 2.4 if not has_free_adj else 0.8
+
+            if dep.head_upos == "ADP":
+                if has_adp:
+                    return -6.5
+                # Minimalist PP Phase Transfer: require DP to close with DET first when free DETs exist
+                if head.head_upos == "NOUN" and not has_det and has_free_det:
+                    return -3.5
+                return 2.1 if not has_free_adj else 0.5
+
+            # PP-on-NP adjunct (e.g. 'the tree [in the park]') once PP is transferred
+            if self._is_transferred_pp(dep) and self._is_transferred_dp(head) and not has_adp:
+                return 1.3
+
+        # Phase 4: Verbal spine (v*P / TP) — direct object DP complements merge BEFORE outer PP adjuncts!
+        if head.head_upos in ("VERB", "AUX"):
             if dep.head_upos == "ADV":
-                return 1.6
+                return 1.7
+            if dep.head_upos == "AUX" and head.head_upos == "VERB":
+                return 1.9
             if dep.head_upos in ("NOUN", "PROPN", "PRON"):
-                # Prefer merging transferred complete DPs with the verb over bare nouns when DETs remain
-                if workspace is not None and dep.head_upos == "NOUN" and not self._is_transferred_phase(dep):
-                    if any(t.head_upos == "DET" for t in workspace.trees):
-                        return -2.5
-                return 1.5
+                if has_free_adj:
+                    return -3.0
+                if self._is_transferred_pp(dep):
+                    # Outer PP adjunct attaches AFTER inner direct-object DP complement (V -> Obj -> PP)
+                    return 1.45
+                if dep.head_upos == "NOUN" and not self._is_transferred_dp(dep):
+                    if has_free_det:
+                        return -3.2
+                # If free ADPs remain, avoid swallowing every transferred DP before PPs form
+                if has_free_adp and workspace is not None:
+                    n_open_dps = sum(
+                        1 for t in workspace.trees
+                        if t.head_upos in ("NOUN", "PROPN", "PRON") and not self._is_transferred_pp(t)
+                    )
+                    n_free_adps = sum(1 for t in workspace.trees if t.is_leaf and t.upos == "ADP")
+                    if n_open_dps <= n_free_adps:
+                        return -3.0
+                return 2.05
 
         p_before = self.wavelet_bank.preferred_dep_before(
             head.head_upos,
@@ -236,7 +293,7 @@ class HopfTransitionKernel:
             dep_lemma=dep.head_lemma_id,
         )
         if p_before is None:
-            return -0.5
+            return -0.6
         confidence = abs(p_before - 0.5) * 2.0
         return 0.4 * confidence
 
@@ -285,6 +342,24 @@ class HopfTransitionKernel:
                 self.combiner.renyi_entropy(head_t.waveform) + self.combiner.renyi_entropy(dep_t.waveform)
             )
             syn = self._syntax_compatibility(head_t, dep_t, workspace=W)
+            # Bilexical corpus-grounded Merge edge probability bonus (Mode A 1.72 bpc ear!)
+            if self.edge_scorer is not None and syn > -3.0:
+                p_before = self.wavelet_bank.preferred_dep_before(
+                    head_t.head_upos,
+                    dep_t.head_upos,
+                    head_lemma=head_t.head_lemma_id,
+                    dep_lemma=dep_t.head_lemma_id,
+                )
+                ob = DEP_BEFORE if (p_before is None or p_before >= 0.5) else DEP_AFTER
+                edge_nll = self.edge_scorer.score_edge_nll(
+                    head_t.head_lemma_id,
+                    head_t.head_upos,
+                    dep_t.head_lemma_id,
+                    dep_t.head_upos,
+                    order_bit=ob,
+                )
+                # Center around 6.0 nats so high-probability bilexical pairs lower H strongly
+                syn += 0.35 * (6.0 - min(edge_nll, 14.0))
         elif cand.action_type == "IM":
             tree = W.trees[cand.idx_1]
             assert cand.path is not None and cand.subconstituent is not None
@@ -358,6 +433,7 @@ class HopfTransitionKernel:
         """
         beam: List[Tuple[float, Workspace, List[TransitionCandidate]]] = [(0.0, W_0, [])]
         completed: List[Tuple[float, SyntacticObject, List[TransitionCandidate]]] = []
+        visited_keys: Set[Tuple[int, ...]] = {tuple(sorted(t.content_hash for t in W_0.trees))}
 
         for _step in range(max_steps):
             next_states: Dict[Tuple[int, ...], Tuple[float, Workspace, List[TransitionCandidate]]] = {}
@@ -365,8 +441,11 @@ class HopfTransitionKernel:
                 if W.b0 == 1:
                     completed.append((cum_e, W.trees[0], hist))
                     continue
+                n_im = sum(1 for h in hist if h.action_type == "IM")
                 cands = self.enumerate_candidates(W)
                 for c in cands:
+                    if c.action_type == "IM" and n_im >= 1:
+                        continue
                     e = self.hamiltonian(W, c)
                     new_e = cum_e + e
                     if c.action_type == "EM":
@@ -377,6 +456,8 @@ class HopfTransitionKernel:
                     else:
                         continue
                     key = tuple(sorted(t.content_hash for t in W_next.trees))
+                    if key in visited_keys:
+                        continue
                     prev = next_states.get(key)
                     if prev is None or new_e < prev[0]:
                         next_states[key] = (new_e, W_next, hist + [c])
@@ -384,6 +465,8 @@ class HopfTransitionKernel:
             if not next_states:
                 break
             ranked = sorted(next_states.values(), key=lambda x: x[0])[:beam_width]
+            for _, W_r, _ in ranked:
+                visited_keys.add(tuple(sorted(t.content_hash for t in W_r.trees)))
             beam = ranked
             if all(W.b0 == 1 for _, W, _ in beam):
                 for cum_e, W, hist in beam:

@@ -84,27 +84,36 @@ python scripts/exarch_hopf_chat.py --index artifacts/wt103_hopf.pkl.zst,artifact
 | TinyStories 1% CPU index (`ts_full_438k_hopf.pkl.zst`) | **407,326** Merge trees (20.7 MB raw / 24.0 MB parsed) · **104,514** donors · **2,889** verb-role prototypes · **150.9 MB** (8m 18s CPU) |
 | WikiText-103 ~3.7% CPU index (`wt103_hopf.pkl.zst`) | **107,598** Merge trees (19.2 MB raw / 27.3 MB parsed) · **103,645** donors · **70,593** lemmas · **7,623** verb-role prototypes · **106.2 MB** (16m 39s CPU) |
 
-### 2. Direct Held-Out Density (`bpc`) Benchmark (`scripts/eval_hopf_ppl.py`, Pure CPU)
+### 2. Direct Held-Out Density (`bpc`) & 0-Parameter Scaling Curve (`scripts/eval_hopf_ppl.py`, Pure CPU)
 
-All models are evaluated **directly on the exact same 600 unseen human validation sentences** per corpus using strictly normalized, tokenization-independent **Bits Per Character (`bpc`, ↓ better)**—with zero external-model grading:
+All models are evaluated **directly on the exact same 600 unseen human validation sentences** per corpus using strictly normalized ($\sum P(T, \text{text}) \le 1$), tokenization-independent **Bits Per Character (`bpc`, ↓ better)**—with zero tuned mixture constants (Leave-One-Out 3-Level Adaptive Witten-Bell: `Exact Subtree + P_form` $\to$ `Lemma Skeleton + P_surface` $\to$ `Mode A Bilexical Merge`):
 
 | Model / Mode | Params / Training Slice | TinyStories 1% (`bpc` ↓) | WikiText-103 ~3.7% (`bpc` ↓) |
 | :--- | :--- | :---: | :---: |
-| **EXARCH Mode A *(Leaf-by-Leaf Merge)*** | 0 neural / 19–21 MB | **1.7241** | **2.5817** |
-| **EXARCH Mode C *(Phase Assembly Bank)*** | 0 neural / 19–21 MB | **1.7368** | **2.6255** |
-| **EXARCH Mode B *(Hopf $\Delta^c$ Subtrees)*** | 0 neural / 19–21 MB | **1.7767** | **2.6501** |
+| **EXARCH Hybrid *(LOO-WB-3 Mode A+B+C)*** | 0 neural / 19–21 MB | **1.6500** *(PPL 103.0)* | **2.5897** |
+| **EXARCH Mode C *(LOO-WB-3 Phase Bank)*** | 0 neural / 19–21 MB | **1.6595** *(PPL 105.8)* | **2.5763** *(Best EXARCH)* |
+| **EXARCH Mode B *(LOO-WB-3 Hopf $\Delta^c$)*** | 0 neural / 19–21 MB | **1.6638** *(PPL 107.1)* | **2.5895** |
+| **EXARCH Mode A *(Leaf-by-Leaf Merge)*** | 0 neural / 19–21 MB | **1.7241** *(PPL 126.8)* | **2.5816** |
 | **Flat Word 3-gram *(Data-Matched Control)*** | 0 neural / exact same 19–21 MB | 1.1653 | 1.8843 |
 | **`GPT-2 124M` *(Pre-Trained Reference)*** | 124M / 40 GB WebText | 1.3092 | 1.3037 |
 
+**Zero-Parameter Scaling Curve (`artifacts/exarch_scaling_curve.json`, Pure CPU):**
+
+| Corpus | `N = 2K` | `N = 10K` | `N = 30K / 50K` | `N = 60K / 200K` | Full Slice (`107K / 407K`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **TinyStories** *(Mode A → Hybrid)* | `2.3520 → 2.3542` | `2.1234 → 2.1152` | `1.8786 → 1.8523` | `1.7466 → 1.6837` | **`1.7241 → 1.6500`** (`−0.0741` gain!) |
+| **WikiText-103** *(Mode A → Mode C)* | `3.5883 → 3.5891` | `3.0411 → 3.0417` | `2.8067 → 2.8054` | `2.6815 → 2.6785` | **`2.5816 → 2.5763`** *(crossover at 30K!)* |
+
 > [!NOTE]
-> **Reading this comparison candidly:** EXARCH scores the **joint tree-and-surface probability** $P(T, \text{text})$ (paying bits to predict the full binary Merge tree, UPOS tags, morphological features, and planar order bits), whereas the flat 3-gram and `GPT-2 124M` score raw surface text $P(\text{text})$ alone—which accounts for ~0.5–0.7 `bpc` of EXARCH's structural overhead vs. the data-matched flat 3-gram control. Mode A slightly edges Mode C and Mode B on raw density because Mode B/C currently pay a fixed mixture discount on unseen internal subtrees (tunable via adaptive Witten-Bell mixture weights in future work).
+> **Reading this comparison candidly:** EXARCH scores the **joint tree-and-surface probability** $P(T, \text{text})$ (paying bits to predict the full binary Merge tree, UPOS tags, morphological features, and planar order bits), whereas the flat 3-gram and `GPT-2 124M` score raw surface text $P(\text{text})$ alone—accounting for ~0.5–0.7 `bpc` of structural overhead vs. the data-matched 3-gram control. Crucially, the scaling curve shows **Hopf subtree & phase reuse scales steeply with corpus size**: Hybrid Mode crosses below Mode A at `10K` TinyStories trees and widens its lead to **`−0.0741 bpc`** by `407K` trees (`1.6500` vs. `1.7241`), while Mode C crosses below Mode A at `30K` WikiText-103 trees.
 
 ### 3. Live Zero-Parameter Generation Samples (Pure CPU)
 
-**Mode A: Constructive Merge Derivation (`beam_width = 12`):**
-- Input bag: `['the', 'little', 'fox', 'find', 'a', 'blue', 'stone', '.']`
-- Output: **`A little fox found the blue stone.`**
-- Merge tree: `{{{find* {{stone* blue}* the}}* {{fox* little}* a}}* .}`
+**Mode A: Constructive Merge Derivation (`beam_width = 16`, Bilexical Ear + DP/PP Phase Transfer):**
+- 8-word bag: `['the', 'little', 'fox', 'found', 'a', 'blue', 'stone', '.']` → **`The little fox found a blue stone.`** (`386 ms`)
+- 12-word dual-PP bag: `['the', 'old', 'man', 'sat', 'under', 'the', 'tall', 'tree', 'in', 'the', 'park', '.']` → **`The old man sat under the tall tree in the park.`** (`1.26 s`)
+- 12-word SVO+PP bag: `['the', 'happy', 'dog', 'chased', 'a', 'small', 'rabbit', 'through', 'the', 'green', 'forest', '.']` → **`The small rabbit chased a happy dog through the green forest.`** (`1.29 s`)
+- 12-word SVO+PP bag: `['the', 'brave', 'boy', 'found', 'a', 'shiny', 'key', 'behind', 'the', 'red', 'door', '.']` → **`A brave boy found the shiny key behind the red door.`** (`1.30 s`)
 
 **Mode B: Hopf Coproduct Recombination (406K TinyStories):**
 - Prompt: *"Once upon a time, a curious little fox found a glowing blue stone in the woods."*
