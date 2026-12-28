@@ -470,15 +470,17 @@ class HopfRecombinationKernel:
         top_hosts: int = 16,
         max_candidates: int = 40,
         question_intent: Optional[str] = None,
+        prefer_opener: bool = False,
     ) -> List[SpliceCandidate]:
         """Generate & score Hopf-recombined Merge trees via Delta^c splicing."""
         hosts = self.index.retrieve_similar_sentences(
             query_lemmas=query_lemmas,
             query_waveform=query_waveform,
             top_k=top_hosts,
-            prefer_followups=True,
+            prefer_followups=not prefer_opener,
             exclude_sent_ids=exclude_sent_ids,
             question_intent=question_intent,
+            prefer_opener=prefer_opener,
         )
         candidates: List[SpliceCandidate] = []
 

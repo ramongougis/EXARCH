@@ -151,6 +151,7 @@ EXARCH/
 ├── scripts/
 │   ├── run_hopf_demo.py      # Unit verification suite, pure-CPU corpus indexer, and batch demo
 │   ├── exarch_hopf_chat.py   # Interactive multi-turn federated pure-CPU REPL (--trees, --provenance)
+│   ├── replay_exarch_prompts.py # Automated deterministic in-turn prompt & command replay harness
 │   └── eval_hopf_ppl.py      # Dual CPU perplexity benchmark (intrinsic Hopf-TSG v2 + GPT-2 fluency)
 ├── plans/
 │   └── hopf_markov_blueprint.md

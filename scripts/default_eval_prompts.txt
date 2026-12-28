@@ -1,0 +1,33 @@
+# Default EXARCH evaluation prompt battery (replays commands & prompts in-turn!)
+/modeC
+/autostop
+Good morning.
+AI
+What is AI?
+/factual
+AI
+What is AI?
+Civil War
+rice
+Star Wars
+Are bananas blue or yellow?
+Where is Japan?
+Is the game Risk about growing farm animals?
+What else has research shown?
+Spaceship
+ASI
+artificial superintelligence
+Michael Jordan
+What will become of us?
+/factual
+What will become of us?
+/factual
+Star Trek
+Calcutta
+What is AI?
+What is hockey?
+/factual
+/modeB
+What is AI?
+Calcutta
+What is hockey?

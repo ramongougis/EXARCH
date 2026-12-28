@@ -265,6 +265,25 @@ def detect_question_intent(text: str) -> Optional[str]:
     return None
 
 
+_ANAPHORIC_OPENERS = frozenset({
+    "he", "she", "it", "they", "this", "that", "these", "those", "there",
+    "however", "thus", "also", "meanwhile", "then", "and", "but", "so", "therefore",
+})
+
+
+def _is_wiki_header(text: str) -> bool:
+    t = text.strip()
+    return "= =" in t or t.startswith("=") or t.endswith("=")
+
+
+def _starts_anaphoric(text: str) -> bool:
+    toks = text.lstrip('"\'(').split(None, 1)
+    if not toks:
+        return False
+    w = toks[0].strip(",.;:!?\"'").lower()
+    return w in _ANAPHORIC_OPENERS
+
+
 class HopfSubtreeIndex:
     """Compact pure-CPU generalized subtree-similarity index & corpus wavelet store."""
 
@@ -473,6 +492,7 @@ class HopfSubtreeIndex:
         prefer_followups: bool = True,
         exclude_sent_ids: Optional[Set[int]] = None,
         question_intent: Optional[str] = None,
+        prefer_opener: bool = False,
     ) -> List[Tuple[int, int, float, float]]:
         """Fast generalized-lemma + float32 BLAS waveform sentence retrieval with Wh-Question Intent Routing."""
         excl = exclude_sent_ids or set()
@@ -522,11 +542,14 @@ class HopfSubtreeIndex:
         for sid_np in cand_sids:
             sid = int(sid_np)
             s = self.sentences[sid]
+            if _is_wiki_header(s.surface_text):
+                continue
             n_shared = int(cnt_acc[sid])
             idf_sim = float(idf_acc[sid])
             wf_cos = float(self._sent_wf_unit[sid] @ q_unit) if q_unit is not None else 0.0
             intent_bonus = 1.25 if (intent_pat is not None and intent_pat.search(s.surface_text)) else 0.0
-            score = 2.4 * idf_sim + 0.35 * n_shared + 1.0 * wf_cos + intent_bonus
+            opener_pen = -0.65 if (prefer_opener and _starts_anaphoric(s.surface_text)) else 0.0
+            score = 2.4 * idf_sim + 0.35 * n_shared + 1.0 * wf_cos + intent_bonus + opener_pen
 
             if sid not in excl and 4 <= s.n_leaves <= 36:
                 prev = scored.get(sid)
@@ -537,11 +560,12 @@ class HopfSubtreeIndex:
                 nxt = self.next_sent_map[sid]
                 if nxt not in excl:
                     s_nxt = self.sentences[nxt]
-                    if 4 <= s_nxt.n_leaves <= 36:
+                    if 4 <= s_nxt.n_leaves <= 36 and not _is_wiki_header(s_nxt.surface_text):
                         nxt_n = int(cnt_acc[nxt])
                         nxt_idf = float(idf_acc[nxt])
                         nxt_cos = float(self._sent_wf_unit[nxt] @ q_unit) if q_unit is not None else 0.0
-                        nxt_score = 0.85 * score + 1.2 * nxt_idf + 0.6 * nxt_cos + 0.45
+                        nxt_pen = -0.65 if (prefer_opener and _starts_anaphoric(s_nxt.surface_text)) else 0.0
+                        nxt_score = 0.85 * score + 1.2 * nxt_idf + 0.6 * nxt_cos + 0.45 + nxt_pen
                         prev = scored.get(nxt)
                         if prev is None or nxt_score > prev[3]:
                             scored[nxt] = (max(n_shared, nxt_n), max(idf_sim, nxt_idf), nxt_cos, nxt_score)

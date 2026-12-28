@@ -45,7 +45,7 @@ class EntityState:
     turns_seen: int = 1
 
 
-_ANAPHORIC_TOKENS = frozenset({"he", "him", "his", "she", "her", "it", "its", "they", "them", "their", "this", "that", "there"})
+_ANAPHORIC_TOKENS = frozenset({"he", "him", "his", "she", "her", "it", "its", "they", "them", "their", "this", "that", "there", "else", "us", "we", "our"})
 _NON_ENTITY_LEMMAS = frozenset({"hi", "hello", "name", "like", "want", "tell", "say", "know", "think", "feel", "more", "lot", "kind", "good", "bad", "big", "little", "new", "old", "now", "then", "how", "why", "whose"})
 
 
@@ -73,10 +73,11 @@ class EntityStateRegister:
         self.used_hosts.clear()
         self.used_output_hashes.clear()
 
-    def decay_turn(self) -> None:
+    def decay_turn(self, factor: Optional[float] = None) -> None:
+        d_fac = self.decay if factor is None else float(factor)
         to_drop: List[int] = []
         for lid, ent in self.entities.items():
-            ent.salience *= self.decay
+            ent.salience *= d_fac
             if ent.salience < 0.20:
                 to_drop.append(lid)
         for lid in to_drop:
@@ -121,8 +122,8 @@ class EntityStateRegister:
     def top_entities(self, k: int = 4) -> List[EntityState]:
         return sorted(self.entities.values(), key=lambda e: -e.salience)[:k]
 
-    def active_lemma_ids(self, k: int = 4) -> Set[int]:
-        return {e.lemma_id for e in self.top_entities(k)}
+    def active_lemma_ids(self, k: int = 4, min_salience: float = 0.0) -> Set[int]:
+        return {e.lemma_id for e in self.top_entities(k) if e.salience >= min_salience}
 
     def blended_waveform(self, k: int = 3) -> Optional[np.ndarray]:
         ents = self.top_entities(k)
@@ -200,16 +201,18 @@ class AlgebraicDerivationEngine:
         excl_hashes: Optional[Set[int]] = None
 
         if use_memory:
-            self.entity_register.decay_turn()
             pre_ana = self.index.analyze_prompt(prompt)
             tok_lows = {t.lower() for t in pre_ana.tokens}
             is_anaphoric = bool(tok_lows & _ANAPHORIC_TOKENS) or len(pre_ana.content_lemma_ids) == 0
-            carried = (
-                self.entity_register.active_lemma_ids(k=3)
-                if is_anaphoric
-                else (self.entity_register.active_lemma_ids(k=1) if len(pre_ana.content_lemma_ids) <= 1 else set())
+            is_topic_pivot = (
+                (not is_anaphoric)
+                and len(pre_ana.content_lemma_ids) >= 1
+                and not (set(pre_ana.content_lemma_ids) & set(self.entity_register.entities.keys()))
             )
-            self.entity_register.observe_lemmas(list(pre_ana.content_lemma_ids), pre_ana.waveform, boost=1.4)
+            # Topic-pivot damping: aggressively damp unrelated prior entities on fresh topics!
+            self.entity_register.decay_turn(factor=0.20 if is_topic_pivot else None)
+            carried = self.entity_register.active_lemma_ids(k=3) if is_anaphoric else set()
+            self.entity_register.observe_lemmas(list(pre_ana.content_lemma_ids), pre_ana.waveform, boost=1.6)
             if carried:
                 extra_lemmas = frozenset(carried)
                 extra_wf = self.entity_register.blended_waveform(k=2)
@@ -293,17 +296,18 @@ class AlgebraicDerivationEngine:
         analysis = self.index.analyze_prompt(prompt)
 
         if use_memory:
-            self.entity_register.decay_turn()
-            # Check if the prompt is anaphoric / follow-up vs. a brand-new high-IDF topic pivot
+            # Check if the prompt is anaphoric / follow-up vs. a brand-new topic pivot
             tok_lows = {t.lower() for t in analysis.tokens}
             is_anaphoric = bool(tok_lows & _ANAPHORIC_TOKENS) or len(analysis.content_lemma_ids) == 0
-            # Bridge from Entity-State Register only when anaphoric or gently (top-1) on short follow-ups
-            carried = (
-                self.entity_register.active_lemma_ids(k=3)
-                if is_anaphoric
-                else (self.entity_register.active_lemma_ids(k=1) if len(analysis.content_lemma_ids) <= 2 else set())
+            is_topic_pivot = (
+                (not is_anaphoric)
+                and len(analysis.content_lemma_ids) >= 1
+                and not (set(analysis.content_lemma_ids) & set(self.entity_register.entities.keys()))
             )
-            self.entity_register.observe_lemmas(list(analysis.content_lemma_ids), analysis.waveform, boost=1.4)
+            # Topic-pivot damping: fresh disjoint topics pivot immediately on Turn 1!
+            self.entity_register.decay_turn(factor=0.20 if is_topic_pivot else None)
+            carried = self.entity_register.active_lemma_ids(k=3) if is_anaphoric else set()
+            self.entity_register.observe_lemmas(list(analysis.content_lemma_ids), analysis.waveform, boost=1.6)
             active_lemmas: Set[int] = set(analysis.content_lemma_ids) | carried
 
             reg_wf = self.entity_register.blended_waveform(k=2) if carried else None
@@ -333,6 +337,7 @@ class AlgebraicDerivationEngine:
                 target_tense=analysis.target_tense,
                 exclude_sent_ids=used_hosts,
                 question_intent=analysis.question_intent,
+                prefer_opener=(step_idx == 0),
             )
             # Deduplicate repeated generalized sentence skeletons across turns & within continuation
             cands = [c for c in cands if c.result_tree.lemma_hash not in used_hashes]
@@ -420,7 +425,11 @@ class AlgebraicDerivationEngine:
             new_content = [lid for lid in cand.result_tree.lemma_bag if self.index.is_content_lemma(lid)]
             if use_memory:
                 self.entity_register.observe_lemmas(new_content, cand.result_tree.waveform, boost=0.6)
-                active_lemmas = set(analysis.content_lemma_ids) | self.entity_register.active_lemma_ids(k=3) | set(new_content[:4])
+                active_lemmas = (
+                    set(analysis.content_lemma_ids)
+                    | self.entity_register.active_lemma_ids(k=3, min_salience=1.2)
+                    | set(new_content[:4])
+                )
             else:
                 active_lemmas = set(analysis.content_lemma_ids) | set(new_content[:6])
 

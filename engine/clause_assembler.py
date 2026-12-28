@@ -42,6 +42,9 @@ _CLAUSE_CP_MARKERS: FrozenSet[str] = frozenset({
 _DANGLING_END_UPOS: FrozenSet[str] = frozenset({
     "ADP", "DET", "CCONJ", "SCONJ", "PART",
 })
+_COPULAR_INCOMPLETE_VERBS: FrozenSet[str] = frozenset({
+    "be", "become", "seem", "remain", "appear", "feel", "look", "grow", "turn", "get",
+})
 
 
 @dataclass
@@ -200,6 +203,12 @@ class HopfClauseAssembler:
             return False
         if "VerbForm=Fin" not in check.feats:
             return False
+        # Require a real predicate complement on copular/linking verbs (blocks 'Jordan gradually became.')
+        if check.lemma.lower() in _COPULAR_INCOMPLETE_VERBS:
+            rest = [lf for lf in leaves if lf is not check]
+            has_comp = any(lf.upos in ("NOUN", "PROPN", "ADJ", "PRON", "NUM", "VERB") for lf in rest)
+            if not has_comp:
+                return False
         return True
 
     def _is_clean_adjunct_pp(self, tree: SyntacticObject) -> bool:
