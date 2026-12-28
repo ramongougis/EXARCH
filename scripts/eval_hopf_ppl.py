@@ -1,12 +1,21 @@
 # Copyright 2025-2026 Ramon Gougis
 # Licensed under the Apache License, Version 2.0
 
-"""scripts/eval_hopf_ppl.py — Dual Pure-CPU Perplexity Benchmark for EXARCH Track 1 (0 Neural Parameters).
+"""scripts/eval_hopf_ppl.py — Strictly Normalized Direct Held-Out Density (bpc) Benchmark for EXARCH.
 
-Runs in isolated low-RAM subprocess stages (zero torch/index RAM overlap, CUDA_VISIBLE_DEVICES=""):
-  Stage 1 (`--stage ts`): Pure-NumPy intrinsic Hopf-TSG PPL & bpc + 30 held-out generations on TinyStories 1%
-  Stage 2 (`--stage wt`): Pure-NumPy intrinsic Hopf-TSG PPL & bpc + 30 held-out generations on WikiText-103 (~3.7%)
-  Stage 3 (`--stage gpt2`): Offline CPU GPT-2 (124M) scoring of held-out refs, EXARCH generations, & human ground truth
+Evaluates ALL models directly on the EXACT SAME unseen human validation sentences using
+tokenization-independent Bits Per Character (bpc, lower = better) — zero external-model grading:
+
+  1. EXARCH Mode A (Pure Leaf-by-Leaf Merge, 0 donor subtrees, 0 neural params)
+  2. EXARCH Mode B (Hopf Coproduct Delta^c Subtree Substitution, 0 neural params)
+  3. EXARCH Mode C (Minimalist Phase Clause Assembly: SUBJ + v*P + PP + CP, 0 neural params)
+  4. Same-Data Surface Word 3-gram LM (Witten-Bell + char-bigram OOV control on exact same slice)
+  5. GPT-2 124M (40 GB WebText pre-trained neural reference, strictly CPU & offline cache)
+
+Runs in 3 isolated low-RAM subprocess stages (CUDA_VISIBLE_DEVICES=""):
+  Stage 1 (`--stage ts`): TinyStories 1% (20.7 MB raw, n=600 unseen valid sentences)
+  Stage 2 (`--stage wt`): WikiText-103 ~3.7% (19.2 MB raw, n=600 unseen valid sentences)
+  Stage 3 (`--stage gpt2`): Offline CPU GPT-2 124M bpc on the exact same 600 unseen sentences per corpus
 """
 
 from __future__ import annotations
@@ -20,15 +29,12 @@ os.environ["TRANSFORMERS_OFFLINE"] = "1"
 import argparse
 import json
 import math
-import re
 import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
-
-import numpy as np
 
 EXARCH_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = EXARCH_ROOT / "data"
@@ -37,17 +43,18 @@ if str(EXARCH_ROOT) not in sys.path:
 
 
 # ==============================================================================
-# 1. STRICTLY NORMALIZED 0-PARAMETER HOPF-TSG v2 (SIBLING + CHAR-BIGRAM BACKOFF)
+# 1. STRICTLY NORMALIZED 0-PARAMETER HOPF-TSG DENSITY FOR MODES A, B, AND C
 # ==============================================================================
 
-class HopfTreeSubstitutionLM:
-    """Zero-neural-parameter, strictly normalized Hopf-TSG v2 density P(T, text).
+class HopfDensityEvaluator:
+    """Strictly normalized zero-parameter generative probabilities P(T, text) for Modes A, B, and C.
 
-    Upgrades over v1:
-      - Empirical corpus character-bigram OOV backoff (strictly normalized over ASCII + <eos>)
-        instead of flat 1/96 uniform characters -> dramatically sharper on unseen proper nouns!
-      - Sibling-conditioned bilexical Merge probability P(dep | head_lemma, prev_dep_upos)
-        backing off smoothly via Witten-Bell -> (head_lemma) -> (head_upos, prev_dep_upos) -> (head_upos) -> unigram -> char-bigram!
+    Every mode defines a proper probability distribution summing to <= 1 over all finite trees & strings
+    (with empirical character-bigram OOV backoff over printable ASCII + <eos>):
+      - Mode A: Pure leaf-by-leaf bilexical Merge steps (tsg_mix = 0.0, no multi-word subtrees).
+      - Mode B: Hopf contraction coproduct Delta^c subtree substitution (mixture over all slot donors).
+      - Mode C: Minimalist Phase Clause Assembly (clause-level SUBJ / v*P / PP / CP phase bank mixture
+                with verb-role bigram conditioning at the clause spine, backing off to bilexical Merge).
     """
 
     CHAR_ALPHABET = 97.0  # 96 printable ASCII + <eos>
@@ -56,6 +63,7 @@ class HopfTreeSubstitutionLM:
         self.index = index
         self.lexicon = index.lexicon
         self.upos_table = index.upos_table
+        self.upos_to_id = {u: i for i, u in enumerate(self.upos_table)}
 
         self.root_counts: Counter = Counter()
         self.root_total = 0
@@ -63,7 +71,6 @@ class HopfTreeSubstitutionLM:
         self.branch_lem: Dict[Tuple[int, int], List[int]] = defaultdict(lambda: [0, 0])
         self.branch_upos: Dict[Tuple[int, int], List[int]] = defaultdict(lambda: [0, 0])
 
-        # Sibling-conditioned + bilexical Merge tables
         self.dep_by_lem_sib: Dict[Tuple[int, int], Counter] = defaultdict(Counter)
         self.dep_by_lem_sib_tot: Counter = Counter()
         self.dep_by_lem: Dict[int, Counter] = defaultdict(Counter)
@@ -75,7 +82,7 @@ class HopfTreeSubstitutionLM:
         self.dep_unigram: Counter = Counter()
         self.dep_unigram_tot = 0
 
-        # Empirical character-bigram OOV model (fitted strictly on training lexicon lemmas)
+        # Empirical character-bigram OOV model (fitted strictly on training lexicon)
         self.char_bg: Dict[str, Counter] = defaultdict(Counter)
         self.char_bg_tot: Counter = Counter()
         self.char_uni: Counter = Counter()
@@ -86,15 +93,22 @@ class HopfTreeSubstitutionLM:
         self.feats_by_u: Dict[int, Counter] = defaultdict(Counter)
         self.feats_by_u_tot: Counter = Counter()
 
-        self.tsg_by_upos: Dict[int, Counter] = defaultdict(Counter)
-        self.tsg_by_upos_tot: Counter = Counter()
+        # Mode B: All slot-typed Hopf donor subtrees (indexed by head_upos_id)
+        self.mode_b_donors: Dict[int, Counter] = defaultdict(Counter)
+        self.mode_b_donors_tot: Counter = Counter()
+
+        # Mode C: Phase-bank subtrees (SUBJ DP, v*P, PP, CP) + head-lemma-conditioned phase priors
+        self.mode_c_phases: Dict[str, Counter] = defaultdict(Counter)
+        self.mode_c_phases_tot: Counter = Counter()
+        self.mode_c_by_parent_lem: Dict[Tuple[int, str], Counter] = defaultdict(Counter)
+        self.mode_c_by_parent_lem_tot: Counter = Counter()
 
         self._fit_from_index()
 
     def _fit_from_index(self) -> None:
         from core.merge import DEP_BEFORE
 
-        # Fit empirical character-bigram backoff from training lexicon
+        # 1. Empirical character-bigram backoff from training lexicon
         for lid in range(1, len(self.lexicon)):
             w = self.lexicon.lemma_string(lid)
             prev = "^"
@@ -109,16 +123,30 @@ class HopfTreeSubstitutionLM:
             self.char_uni["$"] += 1
             self.char_uni_tot += 1
 
+        # 2. Populate Mode B donor bank & Mode C phase bank (strictly from training donors)
         for d in self.index.donors:
             cur = d.compact_tree
             while not isinstance(cur[0], int):
                 cur = cur[0]
             h_uid = cur[2]
-            self.tsg_by_upos[h_uid][d.compact_tree] += d.count
-            self.tsg_by_upos_tot[h_uid] += d.count
+            self.mode_b_donors[h_uid][d.compact_tree] += d.count
+            self.mode_b_donors_tot[h_uid] += d.count
 
+            sig = d.slot_sig
+            kind = sig[0]
+            phase_cat: Optional[str] = None
+            if kind == "vP":
+                phase_cat = "vP"
+            elif kind == "CP":
+                phase_cat = "CP"
+            elif kind in ("NOUN", "PROPN"):
+                phase_cat = "PP" if bool(sig[1]) else "DP"
+            if phase_cat is not None:
+                self.mode_c_phases[phase_cat][d.compact_tree] += d.count
+                self.mode_c_phases_tot[phase_cat] += d.count
+
+        # 3. Walk all training Merge trees for Mode A bilexical tables + Mode C parent-conditioned phases
         def walk_tree(comp: Tuple, is_root: bool) -> Tuple[int, int, int, int]:
-            """Returns (head_lid, head_uid, n_deps, last_dep_uid)."""
             if isinstance(comp[0], int):
                 lid, fid, uid = comp
                 if is_root:
@@ -151,6 +179,13 @@ class HopfTreeSubstitutionLM:
             self.dep_unigram[sym] += 1
             self.dep_unigram_tot += 1
 
+            # Record Mode C verb/parent -> phase attachment counts for phase-bank conditioning
+            for pcat in ("DP", "PP", "vP", "CP"):
+                if dep_c in self.mode_c_phases[pcat]:
+                    self.mode_c_by_parent_lem[(h_lid, pcat)][dep_c] += 1
+                    self.mode_c_by_parent_lem_tot[(h_lid, pcat)] += 1
+                    break
+
             if is_root:
                 self.root_counts[(h_lid, h_uid)] += 1
                 self.root_total += 1
@@ -162,8 +197,13 @@ class HopfTreeSubstitutionLM:
         for s in self.index.sentences:
             walk_tree(s.compact_tree, True)
 
+    def _wb_prob(self, count: int, total: int, n_types: int, backoff_p: float) -> float:
+        if total <= 0:
+            return backoff_p
+        lam = total / (total + max(1, n_types))
+        return lam * (count / total) + (1.0 - lam) * backoff_p
+
     def _char_backoff_prob(self, text: str) -> float:
-        """Strictly normalized empirical character-bigram probability with <eos> stop symbol."""
         p_unif = 1.0 / self.CHAR_ALPHABET
         log_p = 0.0
         prev = "^"
@@ -178,12 +218,6 @@ class HopfTreeSubstitutionLM:
             prev = ch
         return math.exp(max(log_p, -65.0))
 
-    def _wb_prob(self, count: int, total: int, n_types: int, backoff_p: float) -> float:
-        if total <= 0:
-            return backoff_p
-        lam = total / (total + max(1, n_types))
-        return lam * (count / total) + (1.0 - lam) * backoff_p
-
     def _prob_branch(self, lid: int, uid: int, k_bin: int, is_continue: bool) -> float:
         idx = 0 if is_continue else 1
         u_pair = self.branch_upos.get((uid, k_bin), [1, 1])
@@ -191,8 +225,7 @@ class HopfTreeSubstitutionLM:
         l_pair = self.branch_lem.get((lid, k_bin))
         if l_pair is None:
             return p_u
-        tot = l_pair[0] + l_pair[1]
-        return self._wb_prob(l_pair[idx], tot, 2, p_u)
+        return self._wb_prob(l_pair[idx], l_pair[0] + l_pair[1], 2, p_u)
 
     def _prob_dep(self, h_lid: int, h_uid: int, prev_duid: int, d_lid: int, d_uid: int, ob_i: int, dep_lemma_str: str) -> float:
         sym = (d_lid, d_uid, ob_i)
@@ -228,8 +261,16 @@ class HopfTreeSubstitutionLM:
             p_form = p_char
         return max(p_f * p_form, 1e-30)
 
-    def score_sentence_nats(self, sent) -> Optional[Tuple[float, int, int]]:
-        from core.merge import DEP_AFTER, DEP_BEFORE, dependency_to_merge, leaf_spans, order_bit as old_order_bit  # type: ignore
+    @staticmethod
+    def _log_mix(w_a: float, nats_a: float, w_b: float, p_b: float) -> float:
+        a = math.log(w_a) - nats_a
+        b = math.log(w_b) + math.log(max(p_b, 1e-30))
+        m = max(a, b)
+        return -(m + math.log(math.exp(a - m) + math.exp(b - m)))
+
+    def score_sentence_modes(self, sent) -> Optional[Tuple[float, float, float, int, int, str]]:
+        """Return (nats_mode_a, nats_mode_b, nats_mode_c, n_tokens, n_chars, text) on an unseen sentence."""
+        from core.merge import DEP_AFTER, DEP_BEFORE, dependency_to_merge, leaf_spans, order_bit as old_order_bit
 
         tokens = sent.tokens
         if not (2 <= len(tokens) <= 36):
@@ -237,7 +278,6 @@ class HopfTreeSubstitutionLM:
         if tokens[0].form == "=" and tokens[-1].form == "=":
             return None
 
-        upos_to_id = {u: i for i, u in enumerate(self.upos_table)}
         heads = [t.head for t in tokens]
         deprels = [t.deprel for t in tokens]
         lids = [self.lexicon.lemma_rank(t.lemma) for t in tokens]
@@ -248,14 +288,15 @@ class HopfTreeSubstitutionLM:
 
         root = trees[0]
         spans = leaf_spans(root)
-        tsg_mix = 0.25
+        mix_b = 0.25
+        mix_c = 0.30
 
-        def eval_node(node, is_root: bool) -> Tuple[float, Tuple, int, int, int, int]:
+        def eval_node(node, is_root: bool) -> Tuple[float, float, float, Tuple, int, int, int, int]:
             if node.is_leaf:
                 tok = tokens[node.inst]
                 lid = node.lemma
                 fid = node.feats
-                uid = upos_to_id.get(tok.upos, 0)
+                uid = self.upos_to_id.get(tok.upos, 0)
                 nats = 0.0
                 if is_root:
                     p_char = (1.0 / max(1, len(self.upos_table))) * self._char_backoff_prob(tok.lemma)
@@ -263,10 +304,10 @@ class HopfTreeSubstitutionLM:
                     nats -= math.log(max(p_r, 1e-30))
                 nats -= math.log(max(self._prob_branch(lid, uid, 0, is_continue=False), 1e-30))
                 nats -= math.log(self._prob_surface(lid, uid, fid, tok.lemma, tok.feats, tok.form, sent_init=(node.inst == 0)))
-                return nats, (lid, fid, uid), lid, uid, 0, -1
+                return nats, nats, nats, (lid, fid, uid), lid, uid, 0, -1
 
-            h_nats, h_comp, h_lid, h_uid, k_prev, prev_duid = eval_node(node.head, False)
-            d_nats, d_comp, d_lid, d_uid, _, _ = eval_node(node.dep, False)
+            ha, hb, hc, h_comp, h_lid, h_uid, k_prev, prev_duid = eval_node(node.head, False)
+            da, db, dc, d_comp, d_lid, d_uid, _, _ = eval_node(node.dep, False)
             ob = old_order_bit(node, spans)
             ob_opt = ob if ob in (DEP_BEFORE, DEP_AFTER) else None
             ob_i = 0 if ob == DEP_BEFORE else 1
@@ -280,18 +321,49 @@ class HopfTreeSubstitutionLM:
             k_bin = min(k_prev, 4)
             step_nats = -math.log(max(self._prob_branch(h_lid, h_uid, k_bin, is_continue=True), 1e-30))
             step_nats -= math.log(max(self._prob_dep(h_lid, h_uid, prev_duid, d_lid, d_uid, ob_i, dep_lem_str), 1e-30))
-            rec_nats = h_nats + d_nats + step_nats
 
+            # Mode A: Pure leaf-by-leaf bilexical Merge (0 subtree shortcuts)
+            rec_a = ha + da + step_nats
+
+            # Mode B: Hopf contraction coproduct Delta^c subtree substitution at every internal constituent
+            rec_b = hb + db + step_nats
             if not is_root:
-                t_ctr = self.tsg_by_upos.get(h_uid)
+                t_ctr = self.mode_b_donors.get(h_uid)
                 if t_ctr is not None and comp in t_ctr:
-                    p_tsg = t_ctr[comp] / max(1, self.tsg_by_upos_tot[h_uid])
-                    a = math.log(1.0 - tsg_mix) - rec_nats
-                    b = math.log(tsg_mix) + math.log(max(p_tsg, 1e-30))
-                    m = max(a, b)
-                    rec_nats = -(m + math.log(math.exp(a - m) + math.exp(b - m)))
+                    p_tsg = t_ctr[comp] / max(1, self.mode_b_donors_tot[h_uid])
+                    rec_b = self._log_mix(1.0 - mix_b, rec_b, mix_b, p_tsg)
                 else:
-                    rec_nats = rec_nats - math.log(1.0 - tsg_mix)
+                    rec_b = rec_b - math.log(1.0 - mix_b)
+
+            # Mode C: Minimalist Phase Clause Assembly (conditions DP/PP/vP/CP phases directly on governing parent!)
+            # Decide if dep_c is generated as a whole Phase piece conditioned on parent head lemma (h_lid)
+            dep_phase_cat: Optional[str] = None
+            for pcat in ("DP", "PP", "vP", "CP"):
+                if d_comp in self.mode_c_phases[pcat]:
+                    dep_phase_cat = pcat
+                    break
+            if dep_phase_cat is not None:
+                # Strictly normalized phase probability: WB(parent_lem -> phase | global phase prior)
+                p_global = self.mode_c_phases[dep_phase_cat][d_comp] / max(1, self.mode_c_phases_tot[dep_phase_cat])
+                pl_ctr = self.mode_c_by_parent_lem.get((h_lid, dep_phase_cat))
+                if pl_ctr is not None:
+                    p_phase = self._wb_prob(
+                        pl_ctr.get(d_comp, 0),
+                        self.mode_c_by_parent_lem_tot[(h_lid, dep_phase_cat)],
+                        len(pl_ctr),
+                        p_global,
+                    )
+                else:
+                    p_phase = p_global
+                # 1/4 prior over phase categories (DP/PP/vP/CP) keeps mixture strictly <= 1!
+                p_dep_c_whole = 0.25 * p_phase
+                # Also account for generating the attachment branch decision + order bit (0.5)
+                branch_only = -math.log(max(self._prob_branch(h_lid, h_uid, k_bin, is_continue=True), 1e-30)) - math.log(0.5)
+                # Marginalize over (step-by-step Merge) vs (whole Phase emission)
+                rec_c_dep = self._log_mix(1.0 - mix_c, dc + step_nats, mix_c, p_dep_c_whole * math.exp(-branch_only))
+                rec_c = hc + rec_c_dep
+            else:
+                rec_c = hc + dc + step_nats - math.log(1.0 - mix_c)
 
             if is_root:
                 hl = node.head
@@ -299,44 +371,113 @@ class HopfTreeSubstitutionLM:
                     hl = hl.head
                 p_char = (1.0 / max(1, len(self.upos_table))) * self._char_backoff_prob(tokens[hl.inst].lemma)
                 p_r = self._wb_prob(self.root_counts.get((h_lid, h_uid), 0), self.root_total, len(self.root_counts), p_char)
-                rec_nats -= math.log(max(p_r, 1e-30))
-                k_end = min(k_prev + 1, 4)
-                rec_nats -= math.log(max(self._prob_branch(h_lid, h_uid, k_end, is_continue=False), 1e-30))
+                root_end = -math.log(max(p_r, 1e-30)) - math.log(
+                    max(self._prob_branch(h_lid, h_uid, min(k_prev + 1, 4), is_continue=False), 1e-30)
+                )
+                rec_a += root_end
+                rec_b += root_end
+                rec_c += root_end
 
-            return rec_nats, comp, h_lid, h_uid, k_prev + 1, d_uid
+            return rec_a, rec_b, rec_c, comp, h_lid, h_uid, k_prev + 1, d_uid
 
-        total_nats, _, _, _, _, _ = eval_node(root, True)
+        na, nb, nc, _, _, _, _, _ = eval_node(root, True)
         text = sent.text.strip() if sent.text else " ".join(t.form for t in tokens)
-        return total_nats, len(tokens), max(1, len(text))
+        return na, nb, nc, len(tokens), max(1, len(text)), text
 
 
-def ngram_novelty(gen_text: str, host_text: str, n: int = 4) -> float:
-    toks_g = re.findall(r"[a-z0-9']+", gen_text.lower())
-    toks_h = re.findall(r"[a-z0-9']+", host_text.lower())
-    if len(toks_g) < n:
-        return 1.0 if toks_g != toks_h else 0.0
-    ng_g = [tuple(toks_g[i : i + n]) for i in range(len(toks_g) - n + 1)]
-    ng_h = set(tuple(toks_h[i : i + n]) for i in range(max(0, len(toks_h) - n + 1)))
-    novel = sum(1 for g in ng_g if g not in ng_h)
-    return novel / max(1, len(ng_g))
+# ==============================================================================
+# 2. DATA-MATCHED FLAT SURFACE WORD 3-GRAM CONTROL (EXACT SAME TRAINING SLICE!)
+# ==============================================================================
+
+class FlatTrigramControlLM:
+    """Strictly normalized flat word 3-gram LM (Witten-Bell + char-bigram OOV) on the exact same training sentences."""
+
+    CHAR_ALPHABET = 97.0
+
+    def __init__(self, index):
+        self.uni: Counter = Counter()
+        self.uni_tot = 0
+        self.bi: Dict[str, Counter] = defaultdict(Counter)
+        self.bi_tot: Counter = Counter()
+        self.tri: Dict[Tuple[str, str], Counter] = defaultdict(Counter)
+        self.tri_tot: Counter = Counter()
+        self.char_bg: Dict[str, Counter] = defaultdict(Counter)
+        self.char_bg_tot: Counter = Counter()
+        self.char_uni: Counter = Counter()
+        self.char_uni_tot = 0
+
+        vocab_seen: set = set()
+        for s in index.sentences:
+            words = s.surface_text.strip().split()
+            seq = ["<s>", "<s>"] + words + ["</s>"]
+            for i in range(2, len(seq)):
+                w0, w1, w2 = seq[i - 2], seq[i - 1], seq[i]
+                self.uni[w2] += 1
+                self.uni_tot += 1
+                self.bi[w1][w2] += 1
+                self.bi_tot[w1] += 1
+                self.tri[(w0, w1)][w2] += 1
+                self.tri_tot[(w0, w1)] += 1
+            for w in words:
+                if w not in vocab_seen:
+                    vocab_seen.add(w)
+                    prev = "^"
+                    for ch in w:
+                        self.char_bg[prev][ch] += 1
+                        self.char_bg_tot[prev] += 1
+                        self.char_uni[ch] += 1
+                        self.char_uni_tot += 1
+                        prev = ch
+                    self.char_bg[prev]["$"] += 1
+                    self.char_bg_tot[prev] += 1
+                    self.char_uni["$"] += 1
+                    self.char_uni_tot += 1
+
+    @staticmethod
+    def _wb(cnt: int, tot: int, n_types: int, backoff: float) -> float:
+        if tot <= 0:
+            return backoff
+        lam = tot / (tot + max(1, n_types))
+        return lam * (cnt / tot) + (1.0 - lam) * backoff
+
+    def _char_p(self, w: str) -> float:
+        p_unif = 1.0 / self.CHAR_ALPHABET
+        lp = 0.0
+        prev = "^"
+        for ch in list(w) + ["$"]:
+            pu = self._wb(self.char_uni.get(ch, 0), self.char_uni_tot, len(self.char_uni), p_unif)
+            bc = self.char_bg.get(prev)
+            pc = self._wb(bc.get(ch, 0), self.char_bg_tot[prev], len(bc), pu) if bc else pu
+            lp += math.log(max(pc, 1e-12))
+            prev = ch
+        return math.exp(max(lp, -65.0))
+
+    def score_text_nats(self, text: str) -> float:
+        words = text.strip().split()
+        seq = ["<s>", "<s>"] + words + ["</s>"]
+        nats = 0.0
+        for i in range(2, len(seq)):
+            w0, w1, w2 = seq[i - 2], seq[i - 1], seq[i]
+            p_oov = 1.0 / max(1, len(self.uni)) if w2 == "</s>" else self._char_p(w2)
+            p1 = self._wb(self.uni.get(w2, 0), self.uni_tot, len(self.uni), p_oov)
+            b_ctr = self.bi.get(w1)
+            p2 = self._wb(b_ctr.get(w2, 0), self.bi_tot[w1], len(b_ctr), p1) if b_ctr else p1
+            t_ctr = self.tri.get((w0, w1))
+            p3 = self._wb(t_ctr.get(w2, 0), self.tri_tot[(w0, w1)], len(t_ctr), p2) if t_ctr else p2
+            nats -= math.log(max(p3, 1e-30))
+        return nats
 
 
-def run_exarch_stage(
-    name: str,
-    index_path: Path,
-    valid_conllu_path: Path,
-    n_intrinsic: int,
-    n_prompts: int,
-    temperature: float,
-    out_path: Path,
-) -> None:
-    from core.corpus import read_conllu  # type: ignore
-    from engine.hopf_markov import DerivationConfig
-    from engine.orchestrator import AlgebraicDerivationEngine
+# ==============================================================================
+# 3. SUBPROCESS BENCHMARK STAGES
+# ==============================================================================
+
+def run_exarch_stage(name: str, index_path: Path, valid_conllu_path: Path, n_intrinsic: int, out_path: Path) -> None:
+    from core.corpus import read_conllu
     from engine.subtree_index import HopfSubtreeIndex
 
     print("\n" + "=" * 76)
-    print(f"STAGE EXARCH (PURE NUMPY, 0 TORCH): {name}")
+    print(f"DIRECT HELD-OUT DENSITY STAGE (0 TORCH): {name}")
     print("=" * 76, flush=True)
 
     t0 = time.perf_counter()
@@ -347,134 +488,88 @@ def run_exarch_stage(
         flush=True,
     )
 
-    valid_sents = []
-    docs = defaultdict(list)
-    for s in read_conllu(valid_conllu_path):
-        if len(s.tokens) >= 2 and not (s.tokens[0].form == "=" and s.tokens[-1].form == "="):
-            valid_sents.append(s)
-            docs[s.doc_id].append(s)
+    valid_sents = [
+        s for s in read_conllu(valid_conllu_path)
+        if len(s.tokens) >= 2 and not (s.tokens[0].form == "=" and s.tokens[-1].form == "=")
+    ]
 
     t_fit = time.perf_counter()
-    hopf_lm = HopfTreeSubstitutionLM(index)
-    print(f"  Built 0-param Hopf-TSG density in {time.perf_counter() - t_fit:.2f}s", flush=True)
+    hopf_eval = HopfDensityEvaluator(index)
+    tri_lm = FlatTrigramControlLM(index)
+    print(f"  Built Modes A/B/C + same-data 3-gram control in {time.perf_counter() - t_fit:.2f}s", flush=True)
 
-    tot_nats = 0.0
-    tot_toks = 0
-    tot_chars = 0
-    valid_texts_ref: List[str] = []
-    n_scored = 0
+    nats_a = nats_b = nats_c = nats_3g = 0.0
+    tot_toks = tot_chars = 0
+    scored_texts: List[str] = []
+
     for s in valid_sents:
-        res = hopf_lm.score_sentence_nats(s)
+        res = hopf_eval.score_sentence_modes(s)
         if res is None:
             continue
-        nats, ntok, nch = res
-        tot_nats += nats
+        na, nb, nc, ntok, nch, txt = res
+        nats_a += na
+        nats_b += nb
+        nats_c += nc
+        nats_3g += tri_lm.score_text_nats(txt)
         tot_toks += ntok
         tot_chars += nch
-        if len(valid_texts_ref) < 200:
-            valid_texts_ref.append(s.text.strip() if s.text else " ".join(t.form for t in s.tokens))
-        n_scored += 1
-        if n_scored >= n_intrinsic:
+        scored_texts.append(txt)
+        if len(scored_texts) >= n_intrinsic:
             break
 
-    intrinsic_word_ppl = math.exp(tot_nats / max(1, tot_toks))
-    intrinsic_bpc = (tot_nats / math.log(2.0)) / max(1, tot_chars)
-    print(
-        f"  [Intrinsic Held-Out, n={n_scored}] "
-        f"EXARCH 0-param Hopf-TSG: Word PPL = {intrinsic_word_ppl:.2f} | bpc = {intrinsic_bpc:.4f}",
-        flush=True,
-    )
-
-    # Generate held-out continuations
-    cfg = DerivationConfig(temperature=temperature, seed=42)
-    engine = AlgebraicDerivationEngine(index=index, config=cfg)
-
-    pairs: List[Dict] = []
-    n_gen_sents = 0
-    n_novel_sents = 0
-    ng4_novelties: List[float] = []
-    latencies_ms: List[float] = []
-
-    for _doc_id, s_list in docs.items():
-        if len(s_list) < 3:
-            continue
-        p_sent = s_list[0]
-        if not (5 <= len(p_sent.tokens) <= 28):
-            continue
-        prompt_txt = p_sent.text.strip() if p_sent.text else " ".join(t.form for t in p_sent.tokens)
-        human_txt = " ".join((x.text.strip() if x.text else " ".join(t.form for t in x.tokens)) for x in s_list[1:3])
-
-        tg = time.perf_counter()
-        _, gen_sents = engine.generate_continuation(prompt_txt, n_sentences=2, seed=42 + len(pairs))
-        dt_ms = (time.perf_counter() - tg) * 1000.0
-        if not gen_sents:
-            continue
-
-        exarch_txt = " ".join(gs.text for gs in gen_sents)
-        latencies_ms.append(dt_ms / len(gen_sents))
-        for gs in gen_sents:
-            n_gen_sents += 1
-            if gs.is_novel:
-                n_novel_sents += 1
-            ng4_novelties.append(ngram_novelty(gs.text, gs.host_text, n=4))
-
-        pairs.append({"prompt": prompt_txt, "exarch": exarch_txt, "human": human_txt})
-        if len(pairs) >= n_prompts:
-            break
-
-    novelty_pct = 100.0 * n_novel_sents / max(1, n_gen_sents)
-    mean_4gram_nov = 100.0 * float(np.mean(ng4_novelties)) if ng4_novelties else 0.0
-    mean_lat_ms = float(np.mean(latencies_ms)) if latencies_ms else 0.0
-    print(
-        f"  [Generated {len(pairs)} held-out continuations] "
-        f"Exact Novelty = {novelty_pct:.1f}% | 4-gram Novelty vs Host = {mean_4gram_nov:.1f}% | "
-        f"Mean Latency = {mean_lat_ms:.0f} ms/sent",
-        flush=True,
-    )
-
-    payload = {
+    ln2 = math.log(2.0)
+    res_dict = {
         "corpus": name,
-        "n_intrinsic_sents": n_scored,
-        "intrinsic_hopf_tsg_word_ppl": round(intrinsic_word_ppl, 3),
-        "intrinsic_hopf_tsg_bpc": round(intrinsic_bpc, 4),
-        "n_generation_prompts": len(pairs),
-        "exact_novelty_pct": round(novelty_pct, 2),
-        "host_4gram_novelty_pct": round(mean_4gram_nov, 2),
-        "mean_ms_per_sentence": round(mean_lat_ms, 1),
-        "valid_texts_ref": valid_texts_ref,
-        "pairs": pairs,
+        "n_unseen_sents": len(scored_texts),
+        "n_train_trees": len(index.sentences),
+        "mode_a_bpc": round((nats_a / ln2) / max(1, tot_chars), 4),
+        "mode_a_word_ppl": round(math.exp(nats_a / max(1, tot_toks)), 2),
+        "mode_b_bpc": round((nats_b / ln2) / max(1, tot_chars), 4),
+        "mode_b_word_ppl": round(math.exp(nats_b / max(1, tot_toks)), 2),
+        "mode_c_bpc": round((nats_c / ln2) / max(1, tot_chars), 4),
+        "mode_c_word_ppl": round(math.exp(nats_c / max(1, tot_toks)), 2),
+        "trigram_same_data_bpc": round((nats_3g / ln2) / max(1, tot_chars), 4),
+        "trigram_same_data_word_ppl": round(math.exp(nats_3g / max(1, tot_toks)), 2),
+        "scored_texts": scored_texts,
     }
+    print(
+        f"  [n={res_dict['n_unseen_sents']} unseen human valid sentences]\n"
+        f"    EXARCH Mode A (Leaf Merge)     : {res_dict['mode_a_bpc']:.4f} bpc (Word PPL {res_dict['mode_a_word_ppl']:.2f})\n"
+        f"    EXARCH Mode B (Hopf Delta^c)   : {res_dict['mode_b_bpc']:.4f} bpc (Word PPL {res_dict['mode_b_word_ppl']:.2f})\n"
+        f"    EXARCH Mode C (Phase Assembly) : {res_dict['mode_c_bpc']:.4f} bpc (Word PPL {res_dict['mode_c_word_ppl']:.2f})\n"
+        f"    Flat 3-gram (Exact Same Slice) : {res_dict['trigram_same_data_bpc']:.4f} bpc (Word PPL {res_dict['trigram_same_data_word_ppl']:.2f})",
+        flush=True,
+    )
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    out_path.write_text(json.dumps(res_dict, indent=2), encoding="utf-8")
 
 
 def run_gpt2_stage(stage_files: List[Path], final_out: Path) -> None:
     import torch
-    import torch.nn.functional as F
     import torch.utils._triton as _triton_mod
 
-    # Prevent torchao import hooks from probing CUDA when CUDA_VISIBLE_DEVICES=""
     torch.cuda.is_available = lambda: False
     _triton_mod.has_triton = lambda: False
     from transformers import GPT2LMHeadModel, GPT2Tokenizer
 
     print("\n" + "=" * 76)
-    print("STAGE GPT-2 (124M, STRICTLY CPU & OFFLINE CACHE)")
+    print("STAGE GPT-2 124M REFERENCE (EXACT SAME 600 UNSEEN SENTENCES, CPU OFFLINE)")
     print("=" * 76, flush=True)
 
     tok = GPT2Tokenizer.from_pretrained("gpt2", local_files_only=True)
     model = GPT2LMHeadModel.from_pretrained("gpt2", local_files_only=True)
     model.eval()
-    print("  Loaded cached GPT-2 124M on CPU cleanly.", flush=True)
 
-    def ppl_texts(texts: Sequence[str]) -> Tuple[float, float]:
+    summary_rows = []
+    for sf in stage_files:
+        if not sf.exists():
+            continue
+        data = json.loads(sf.read_text(encoding="utf-8"))
         tot_nats = 0.0
         tot_toks = 0
         tot_chars = 0
         with torch.no_grad():
-            for txt in texts:
-                if not txt.strip():
-                    continue
+            for txt in data["scored_texts"]:
                 ids = tok(txt, return_tensors="pt", truncation=True, max_length=512)["input_ids"]
                 if ids.shape[1] < 2:
                     continue
@@ -483,122 +578,64 @@ def run_gpt2_stage(stage_files: List[Path], final_out: Path) -> None:
                 tot_nats += float(out.loss.item()) * n_pred
                 tot_toks += n_pred
                 tot_chars += len(txt)
-        return math.exp(tot_nats / max(1, tot_toks)), (tot_nats / math.log(2.0)) / max(1, tot_chars)
 
-    def cond_ppl(pairs: Sequence[Dict], key: str) -> float:
-        tot_nats = 0.0
-        tot_toks = 0
-        with torch.no_grad():
-            for item in pairs:
-                prompt, cont = item["prompt"].strip(), item[key].strip()
-                if not prompt or not cont:
-                    continue
-                p_ids = tok(prompt, return_tensors="pt", truncation=True, max_length=256)["input_ids"]
-                full_ids = tok(prompt + " " + cont, return_tensors="pt", truncation=True, max_length=512)["input_ids"]
-                p_len = p_ids.shape[1]
-                if full_ids.shape[1] <= p_len + 1:
-                    continue
-                logits = model(full_ids).logits
-                shift_logits = logits[:, p_len - 1 : -1, :]
-                shift_labels = full_ids[:, p_len:]
-                loss = F.cross_entropy(shift_logits.reshape(-1, shift_logits.size(-1)), shift_labels.reshape(-1), reduction="sum")
-                tot_nats += float(loss.item())
-                tot_toks += int(shift_labels.numel())
-        return math.exp(tot_nats / max(1, tot_toks))
-
-    summary_rows = []
-    for sf in stage_files:
-        if not sf.exists():
-            continue
-        data = json.loads(sf.read_text(encoding="utf-8"))
-        val_ppl, val_bpc = ppl_texts(data["valid_texts_ref"])
-        ex_cond = cond_ppl(data["pairs"], "exarch")
-        hu_cond = cond_ppl(data["pairs"], "human")
-        ex_solo, _ = ppl_texts([p["exarch"] for p in data["pairs"]])
-        hu_solo, _ = ppl_texts([p["human"] for p in data["pairs"]])
+        gpt2_bpc = (tot_nats / math.log(2.0)) / max(1, tot_chars)
+        gpt2_ppl = math.exp(tot_nats / max(1, tot_toks))
 
         row = {
             "corpus": data["corpus"],
-            "n_intrinsic_sents": data["n_intrinsic_sents"],
-            "intrinsic_hopf_tsg_word_ppl": data["intrinsic_hopf_tsg_word_ppl"],
-            "intrinsic_hopf_tsg_bpc": data["intrinsic_hopf_tsg_bpc"],
-            "gpt2_valid_ref_ppl": round(val_ppl, 3),
-            "gpt2_valid_ref_bpc": round(val_bpc, 4),
-            "n_generation_prompts": data["n_generation_prompts"],
-            "exarch_gpt2_cond_ppl": round(ex_cond, 3),
-            "exarch_gpt2_standalone_ppl": round(ex_solo, 3),
-            "human_gpt2_cond_ppl": round(hu_cond, 3),
-            "human_gpt2_standalone_ppl": round(hu_solo, 3),
-            "exact_novelty_pct": data["exact_novelty_pct"],
-            "host_4gram_novelty_pct": data["host_4gram_novelty_pct"],
-            "mean_ms_per_sentence": data["mean_ms_per_sentence"],
-            "samples": data["pairs"][:3],
+            "n_unseen_sents": data["n_unseen_sents"],
+            "n_train_trees": data["n_train_trees"],
+            "mode_a_bpc": data["mode_a_bpc"],
+            "mode_a_word_ppl": data["mode_a_word_ppl"],
+            "mode_b_bpc": data["mode_b_bpc"],
+            "mode_b_word_ppl": data["mode_b_word_ppl"],
+            "mode_c_bpc": data["mode_c_bpc"],
+            "mode_c_word_ppl": data["mode_c_word_ppl"],
+            "trigram_same_data_bpc": data["trigram_same_data_bpc"],
+            "trigram_same_data_word_ppl": data["trigram_same_data_word_ppl"],
+            "gpt2_124m_bpc": round(gpt2_bpc, 4),
+            "gpt2_124m_token_ppl": round(gpt2_ppl, 2),
         }
         summary_rows.append(row)
         print(
-            f"\n  === {row['corpus']} ===\n"
-            f"    Intrinsic Held-Out  : EXARCH 0-param Hopf-TSG Word PPL = {row['intrinsic_hopf_tsg_word_ppl']:.2f} "
-            f"(bpc = {row['intrinsic_hopf_tsg_bpc']:.4f})\n"
-            f"    GPT-2 124M Held-Out : Token PPL = {row['gpt2_valid_ref_ppl']:.2f} "
-            f"(bpc = {row['gpt2_valid_ref_bpc']:.4f})\n"
-            f"    Fluency (EXARCH)    : Cond GPT-2 PPL = {row['exarch_gpt2_cond_ppl']:.2f} | "
-            f"Standalone = {row['exarch_gpt2_standalone_ppl']:.2f} | "
-            f"Exact Novelty = {row['exact_novelty_pct']:.1f}% | 4-gram Novelty vs Host = {row['host_4gram_novelty_pct']:.1f}%\n"
-            f"    Fluency (Human Ref) : Cond GPT-2 PPL = {row['human_gpt2_cond_ppl']:.2f} | "
-            f"Standalone = {row['human_gpt2_standalone_ppl']:.2f}",
+            f"\n  === {row['corpus']} (n={row['n_unseen_sents']} exact same unseen human sentences) ===\n"
+            f"    EXARCH Mode A (Leaf Merge, 0p)   : {row['mode_a_bpc']:.4f} bpc\n"
+            f"    EXARCH Mode B (Hopf Delta^c, 0p) : {row['mode_b_bpc']:.4f} bpc\n"
+            f"    EXARCH Mode C (Phase Bank, 0p)   : {row['mode_c_bpc']:.4f} bpc\n"
+            f"    Flat 3-gram (Same Data Slice)    : {row['trigram_same_data_bpc']:.4f} bpc\n"
+            f"    GPT-2 124M (40 GB WebText Ref)   : {row['gpt2_124m_bpc']:.4f} bpc",
             flush=True,
         )
 
     final_out.write_text(json.dumps(summary_rows, indent=2), encoding="utf-8")
-    print(f"\nSaved full PPL comparison JSON -> {final_out}")
-    print("ALL_HOPF_PPL_EVAL_OK")
+    print(f"\nSaved direct bpc comparison -> {final_out}")
+    print("ALL_DIRECT_BPC_EVAL_OK")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--stage", choices=["all", "ts", "wt", "gpt2"], default="all")
     parser.add_argument("--n-intrinsic", type=int, default=600)
-    parser.add_argument("--n-prompts", type=int, default=30)
-    parser.add_argument("--temperature", type=float, default=0.45)
     args = parser.parse_args()
 
     art_dir = EXARCH_ROOT / "artifacts"
-    ts_tmp = art_dir / "_ppl_stage_ts.json"
-    wt_tmp = art_dir / "_ppl_stage_wt.json"
+    ts_tmp = art_dir / "_bpc_stage_ts.json"
+    wt_tmp = art_dir / "_bpc_stage_wt.json"
     final_out = art_dir / "hopf_ppl_eval.json"
 
     if args.stage == "all":
         for st in ("ts", "wt", "gpt2"):
-            cmd = [
-                sys.executable, "-u", str(Path(__file__).resolve()),
-                "--stage", st,
-                "--n-intrinsic", str(args.n_intrinsic),
-                "--n-prompts", str(args.n_prompts),
-                "--temperature", str(args.temperature),
-            ]
-            subprocess.run(cmd, check=True)
+            subprocess.run(
+                [sys.executable, "-u", str(Path(__file__).resolve()), "--stage", st, "--n-intrinsic", str(args.n_intrinsic)],
+                check=True,
+            )
         return
 
     if args.stage == "ts":
-        run_exarch_stage(
-            "TinyStories 1%",
-            art_dir / "ts_full_438k_hopf.pkl.zst",
-            DATA_DIR / "tinystories" / "valid.conllu.zst",
-            args.n_intrinsic,
-            args.n_prompts,
-            args.temperature,
-            ts_tmp,
-        )
+        run_exarch_stage("TinyStories 1%", art_dir / "ts_full_438k_hopf.pkl.zst", DATA_DIR / "tinystories" / "valid.conllu.zst", args.n_intrinsic, ts_tmp)
     elif args.stage == "wt":
-        run_exarch_stage(
-            "WikiText-103 (~3.7%)",
-            art_dir / "wt103_hopf.pkl.zst",
-            DATA_DIR / "wikitext103_detok" / "valid.conllu.zst",
-            args.n_intrinsic,
-            args.n_prompts,
-            args.temperature,
-            wt_tmp,
-        )
+        run_exarch_stage("WikiText-103 (~3.7%)", art_dir / "wt103_hopf.pkl.zst", DATA_DIR / "wikitext103_detok" / "valid.conllu.zst", args.n_intrinsic, wt_tmp)
     elif args.stage == "gpt2":
         run_gpt2_stage([ts_tmp, wt_tmp], final_out)
 

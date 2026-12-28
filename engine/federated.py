@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from engine.clause_assembler import AssembledSentence
+from engine.hybrid import HybridSentence
 from engine.hopf_markov import DerivationConfig
 from engine.orchestrator import AlgebraicDerivationEngine, GeneratedSentence
 from engine.subtree_index import HopfSubtreeIndex, PromptAnalysis
@@ -141,6 +142,20 @@ class FederatedHopfEngine:
             chosen = scored[0][1]
             self.last_shard_name = chosen.name
         analysis, sents = chosen.engine.synthesize_clauses(
+            prompt, n_sentences=n_sentences, seed=seed, use_memory=use_memory
+        )
+        return chosen.name, analysis, sents
+
+    def generate_hybrid(
+        self,
+        prompt: str,
+        n_sentences: int = 3,
+        seed: Optional[int] = None,
+        use_memory: bool = True,
+    ) -> Tuple[str, PromptAnalysis, List[HybridSentence]]:
+        """Hybrid Mode: Route to best shard and run Mode A ear + /factual + Mode B + Mode C cognitive loop."""
+        chosen = self.route(prompt)
+        analysis, sents = chosen.engine.generate_hybrid(
             prompt, n_sentences=n_sentences, seed=seed, use_memory=use_memory
         )
         return chosen.name, analysis, sents

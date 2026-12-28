@@ -1,12 +1,16 @@
 {
   "corpus": "TinyStories 1%",
   "n_intrinsic_sents": 600,
-  "intrinsic_hopf_tsg_word_ppl": 159.454,
-  "intrinsic_hopf_tsg_bpc": 1.8056,
-  "n_generation_prompts": 1,
-  "exact_novelty_pct": 100.0,
-  "host_4gram_novelty_pct": 45.24,
-  "mean_ms_per_sentence": 4335.5,
+  "intrinsic_hopf_tsg_word_ppl": 147.03,
+  "intrinsic_hopf_tsg_bpc": 1.7767,
+  "n_generation_prompts": 30,
+  "exact_novelty_pct": 96.67,
+  "host_4gram_novelty_pct": 38.38,
+  "mean_ms_per_sentence": 1247.4,
+  "mode_c_exact_novelty_pct": 100.0,
+  "mode_c_mean_trees_fused": 2.98,
+  "mode_c_mean_ms_per_sentence": 53.6,
+  "factual_mean_ms_per_sentence": 12.3,
   "valid_texts_ref": [
     "Spot.",
     "Spot saw the shiny car and said, \"Wow, Kitty, your car is so bright and clean!\"",
@@ -212,8 +216,213 @@
   "pairs": [
     {
       "prompt": "Once upon a time, in a big forest, there lived a rhinoceros named Roxy.",
-      "exarch": "Once for a little time, in a big green forest, there lived an obedient rhinoceros named Remy. Once for a long time, in a big forest, a little rabbit named Remy lived.",
+      "exarch": "Once upon a time, in a big forest, there lived an obedient rhinoceros named Benny. Once an upon a time, there lived a little bird named Max in a big forest.",
+      "mode_c": "A big rhinoceros lived a big forest with his name.",
+      "factual": "Once upon a time, in a big forest, there lived a squirrel named Sam. Once upon a time, in a big forest, there lived an obedient rhinoceros named Remy.",
       "human": "Roxy loved to climb. She climbed trees, rocks, and hills."
+    },
+    {
+      "prompt": "Once upon a time, in a small yard, there was a small daisy.",
+      "exarch": "Once an upon a time there was a small girl named Daisy. Daisy was a small girl.",
+      "mode_c": "A small girl was called Daisy across the yard. Small children saw a big yard near a small pond.",
+      "factual": "Once upon a time, there was a small dog named Daisy. Once upon a time, in a small yard, there was a chubby dog named Spot.",
+      "human": "The daisy had a name. Her name was Daisy."
+    },
+    {
+      "prompt": "Once upon a time, there was a thoughtful girl named Sue.",
+      "exarch": "Once upon a time, there was a thoughtful little girl named Sue. Once upon a time, there was a so thoughtful little girl named Sue.",
+      "mode_c": "Sue saw a thoughtful boy with her name. A thoughtful boy met a new friend named Sue with the girl.",
+      "factual": "Once upon a time, there was a thoughtful little girl named Sue. Sue had a pet dog named Max.",
+      "human": "Sue loved to help her mom around the house. One day, her mom asked her to wipe the table after they ate their lunch."
+    },
+    {
+      "prompt": "Once upon a time, there was a kind farmer.",
+      "exarch": "Once upon a time, there was a kind farmer who had a dog named Max. Once upon a time, there was a kind dog named then Max.",
+      "mode_c": "The mean farmer thanked her for being so kind in time. The farmer's neighbors said sorry to in a kind voice.",
+      "factual": "Once upon a time, there was a kind farmer who had a big bull. The farmer was very grateful and knew he had a special friend in his kind bull.",
+      "human": "He had a big cow. The cow was sad."
+    },
+    {
+      "prompt": "Once upon a time, there was a little girl named Lucy.",
+      "exarch": "Once upon a time, a little girl named Lucy wanted to spend time with her mom. Once upon a time, a little girl named Lucy wanted to go to the park with mom and play.",
+      "mode_c": "Little Lucy saw a little girl named Sue in a little girl's room. Lucy asked the little girl.",
+      "factual": "Once upon a time, there was a little girl named Lucy. Lucy was a very miserable girl.",
+      "human": "She had a pet cat named Tom. They loved to play together in the big green park near their house."
+    },
+    {
+      "prompt": "Once upon a time, there was a little brown dog named Spot.",
+      "exarch": "Once upon a time, there was a little golden brown dog named Spot. Once in a long time, there was a little brown dog named Spot.",
+      "mode_c": "A brown dog saw a little girl named Sue with spots. The little dog spotted a big brown dog.",
+      "factual": "Once upon a time, there was a brown dog named Max. Once upon a time, there was a little brown dog named Max.",
+      "human": "He loved to play with his ball in the park. One sunny day, Spot saw a big goal on the other side of the park."
+    },
+    {
+      "prompt": "Once upon a time, there was a little boy named Tom.",
+      "exarch": "Once upon a time there was a very little boy named Tom. Tom loved playing with the little boy, but he also loved going outside and exploring.",
+      "mode_c": "Little Tom met a little girl named Lily at the little boy. Little boys saw Tom the pirate.",
+      "factual": "Once upon a time, there was a little boy named Tom. Tom loved to play with his toys and equipment.",
+      "human": "He loved to play with his red ball. One sunny day, Tom went outside to play with his ball in the land near his home."
+    },
+    {
+      "prompt": "Once upon a time, there was a big dog named Max.",
+      "exarch": "Once an upon a time, there was a big, brown dog named Max. Once upon a time, there was a big again brown dog named Max.",
+      "mode_c": "Sam the dog met a big dog. Dog Spot had a pet dog named Max.",
+      "factual": "Once upon a time, there was a big dog named Max. Max loved to play in his yard.",
+      "human": "Max had a red collar that he wore every day. He loved to play and run in the park with his friends."
+    },
+    {
+      "prompt": "Once upon a time, there was a girl named Mia.",
+      "exarch": "Upon a time a little girl named Mia was walking through the countryside once,. Mia loved to help the little girl.",
+      "mode_c": "Mia saw a little girl named Sue. Little girls thanked Mia at Ben and Mia.",
+      "factual": "Once upon a time, there was a little girl named Mia. Mia loved to eat pasta.",
+      "human": "Mia loved her jewelry. She had a big box full of pretty things."
+    },
+    {
+      "prompt": "Once upon a time, there was a little boy named Tim.",
+      "exarch": "Once an upon a time, there was a little boy named Tim. Little Tim met a little boy named Tim.",
+      "mode_c": "Her little boy met a new friend named Tim. Tim didn\u00e2\u20ac\u2122t met a little boy.",
+      "factual": "Once upon a time, there was a little boy named Tim. Tim was a good boy who liked to listen to his mom and dad.",
+      "human": "Tim had a big, orange ball. He loved his ball very much."
+    },
+    {
+      "prompt": "Once upon a time, there was a little boy named Tom.",
+      "exarch": "Once upon a time there was a little boy named Tom couldn\u00e2\u20ac\u2122t. Tom saw a little boy named Tim.",
+      "mode_c": "Tom the pirate saw a little boy. Her little boy met Tom the pirate.",
+      "factual": "Once upon a time, there was a little boy named Tom. Tom loved to play with his toys and equipment.",
+      "human": "Tom had a special belt that he loved to wear. One day, he could not find his belt and felt very sad."
+    },
+    {
+      "prompt": "Once upon a time, in a big park, there was a fun slide.",
+      "exarch": "At the park, the blueberry saw a big slide that looked fun. He saw a big slide that looked very fun.",
+      "mode_c": "",
+      "factual": "Once upon a time, there was a big slide in the park. Once upon a time, there was a big, big slide in the park.",
+      "human": "Kids loved to play on the slide all day. One day, a small boy named Tim came to the park to play."
+    },
+    {
+      "prompt": "Once upon a time, in a small house, there lived a kind and honest girl named Lily.",
+      "exarch": "In the house, there lived a kind girl named Lily and her mom, a small cat named Max. Once upon a time, in a small house, there lived a kind mom and her little boy named Lily.",
+      "mode_c": "A kind girl named her doll a small girl at the girl's house. Lily saw a girl named Sue in a small house.",
+      "factual": "Once upon a time, in a small house, there lived a girl named Lily. Once upon a time, in a small house on a hill, there lived a girl named Lily.",
+      "human": "She loved to bake cakes for her friends and family. One day, she made a big, yummy cake for her best friend's birthday."
+    },
+    {
+      "prompt": "Once upon a time, there was a pirate named Tom.",
+      "exarch": "Once in a long time there was a little boy named Tom the pirate. Tom loved to play pirates.",
+      "mode_c": "Tom's friends told little pirates. Tom couldn\u00e2\u20ac\u2122t was playing pirates.",
+      "factual": "Once upon a time there was a little boy named Tom. Tom loved playing with his toys but one day he decided to do something different.",
+      "human": "Tom was an honest pirate who always told the truth. One day, Tom found a treasure map."
+    },
+    {
+      "prompt": "One day, a young boy named Tim found a dull, round rock.",
+      "exarch": "One day, a little boy named Tim found a pretty rock while playing in the park. One sunny day, a boy named Tim found a shiny rock near the rock.",
+      "mode_c": "",
+      "factual": "One day, a little boy named Tim found some clay. Tim decided to fill the box with his favorite toys.",
+      "human": "He picked it up and looked at it. He thought it was not very fun, but he took it with him to the park."
+    },
+    {
+      "prompt": "Once upon a time, there was a graceful cat named Kitty.",
+      "exarch": "Once upon a time, there was a graceful cat named Anna. Kitty lived in a small house with her best friend, a little girl named Anna.",
+      "mode_c": "Cat saw a graceful cat with his name. Kitty had his graceful friend in graceful circles.",
+      "factual": "Once upon a time, there was a shy cat named Kitty. Kitty had a best friend, a strong dog named Buddy.",
+      "human": "She loved to play with her ball and jump around the house. Kitty was very happy and liked to make her friends laugh."
+    },
+    {
+      "prompt": "Once upon a time, there was a little boy named Tim.",
+      "exarch": "Once upon a time there was a little boy named Tim who loved play with Tim. Tim was a happy little boy.",
+      "mode_c": "Tim didn\u00e2\u20ac\u2122t met a little boy. Little Tim gave the little boy.",
+      "factual": "Once upon a time, there was a little boy named Tim. Tim had a big sister named Sarah.",
+      "human": "Tim loved candy more than anything else. One day, Tim saw a big candy store."
+    },
+    {
+      "prompt": "Once upon a time, there was a big, red barn.",
+      "exarch": "Once upon a time, there was a big red octopus that lived in the barn. Once upon a time, there was a girl who lived in a big forest in a big red house by the sea.",
+      "mode_c": "A big red car drove his red train into the barn.",
+      "factual": "\"Look, there's a big red barn!\" Look at the big red ball!\"",
+      "human": "Inside the barn, there was a lot of hay. The hay was soft and yellow."
+    },
+    {
+      "prompt": "Once upon a time, there was a big, heavy alligator.",
+      "exarch": "Once upon a time, there was an alligator who lived in a big forest. They all lived in a big forest.",
+      "mode_c": "A big alligator felt heavy in a long time.",
+      "factual": "Once upon a time, there was a big, heavy box. The alligator was so bored.",
+      "human": "He lived near a small pond. He was very hungry and wanted to eat something."
+    },
+    {
+      "prompt": "One day, a little boy named Tim went to play with his friend, Sam.",
+      "exarch": "One day, a little boy named Tim went to play with Sam. One day, a pretty little boy named Tim and his friend Sue went to play outside.",
+      "mode_c": "A little boy met her friend Tim. The little boy loved that with to play every day at Tim and Sam.",
+      "factual": "One day, a boy named Tim went to visit his friend, Sam. One day, a little boy named Tim and his friend Sue went to play outside.",
+      "human": "They wanted to play a game with a ball. The game was to see who could get the best score."
+    },
+    {
+      "prompt": "Once upon a time, there was a big whale.",
+      "exarch": "Once upon a time there was a big most successful whale living in the ocean. The whale lived closer in the beautiful ocean.",
+      "mode_c": "",
+      "factual": "Once upon a time, there was a big whale. Once upon a time there was a big successful whale living in the ocean.",
+      "human": "The whale lived in the deep blue sea. He had many friends, like fish and crabs."
+    },
+    {
+      "prompt": "Once upon a time, there was a lively little boy named Tim.",
+      "exarch": "Once upon a time, there was a lively very little boy named Timmy. Tim was a curious little boy.",
+      "mode_c": "Boys met a lively little boy. Tim saw the little boy.",
+      "factual": "Once upon a time, there was a little boy named Tim. Tim loved to spend time with his toy sail.",
+      "human": "He loved to play and run all day. One day, Tim found a big bag of oats."
+    },
+    {
+      "prompt": "Once upon a time, there was a little boy named Tim.",
+      "exarch": "Once an upon a time, there was a little boy named Tim. Tim was a brave little boy.",
+      "mode_c": "Her little boy met a new friend named Tim. Little Tim met a little boy.",
+      "factual": "Once upon a time, there was a little boy named Tim. Tim was a very obedient boy.",
+      "human": "Tim was very intelligent. He knew how to do many things that other kids did not know."
+    },
+    {
+      "prompt": "Once upon a time, there was a little girl named Amy.",
+      "exarch": "Once upon a time there was a still sleepy little girl named Amy. Amy was playing in her room when she saw a little girl named Lily.",
+      "mode_c": "Amy met a little girl in's room. Little Amy thanked the little girl.",
+      "factual": "Once upon a time there was a little girl named Amy. Amy loved to play outside in the sun.",
+      "human": "Amy had a big yard with a purple swing. She loved to play outside and swing high in the sky."
+    },
+    {
+      "prompt": "One day, a girl named Lily and a boy named Tom were playing in their room.",
+      "exarch": "One day, a little girl named Sue went to Lily's room to play. One day, a little girl named Lily was outside playing in her room.",
+      "mode_c": "",
+      "factual": "One day, a little girl named Lily found a big box in her room. One day, a little girl named Lily found a big cardboard box in her room.",
+      "human": "They liked to watch videos on their big TV. Their favorite video was about a big, impressive dog that could do many tricks."
+    },
+    {
+      "prompt": "Once upon a time, there was a naughty bee named Buzzy.",
+      "exarch": "Once an upon a time, there was a busy bee named Buzzy. Once upon a time, there was a busy bee named Buzzy.",
+      "mode_c": "",
+      "factual": "Once upon a time, there was a busy bee named Buzzy. Once upon a time, there was a chubby bee named Buzzy.",
+      "human": "Buzzy loved to fly around the big tree and play with the other bees. One day, Buzzy saw a little girl named Lucy sitting on the grass."
+    },
+    {
+      "prompt": "One day, a sheep named Bob was very happy.",
+      "exarch": "One day, a little boy named Bob saw a happy dog. One day, Tim met a little boy named Max.",
+      "mode_c": "Happy friends told Bob with her name. Happy smiles hugged Bob with her name.",
+      "factual": "One day, two little friends named Bob and Susie decided to go on a march. From that day on, they went on many more adventures together.",
+      "human": "He had lots of soft wool on his body. Bob loved to march around the farm with his friends."
+    },
+    {
+      "prompt": "One day, a small cat named Tim was walking in the park.",
+      "exarch": "One day, a sleepy cat named Tim was walking in the park. One day, a sleepy cat named Tim and a little dog named Max were playing in the whole park.",
+      "mode_c": "",
+      "factual": "One day, a boy named Tim and his dog, Spot, went for a walk in the big park. One day, a small boy named Tim and his soft toy, Bunny, went for a walk.",
+      "human": "The sun was very bright and the wind was harsh. Tim saw his friend, a big dog named Sam."
+    },
+    {
+      "prompt": "Once upon a time, there was a little girl named Lily.",
+      "exarch": "Once upon a time, there was a little girl named Lily who loved to run and play. She saw her friend, a little boy named Timmy, and ran to Lily.",
+      "mode_c": "Little Lucy saw Miss Lily in a little girl's room. Little Timmy showed the little girl at Lily and Ben.",
+      "factual": "Once upon a time, there was a little girl named Lily who loved to play with her toys. One day, she was playing with her dolls when her little brother came in and started to mess up her toys.",
+      "human": "She loved to help her mom in the garden. They planted seeds and watched them grow."
+    },
+    {
+      "prompt": "One day, a little boy named Tim found a big, red truck.",
+      "exarch": "One day, a little boy named Tim saw a big red truck. One day, a little boy named Tim found a big red ball in his tidy room.",
+      "mode_c": "",
+      "factual": "One day, a little boy named Tim found a big box. One day, a little boy named Tim found a big bin.",
+      "human": "The truck was very dirty. Tim thought, \"I need to clean the truck to make it look nice.\""
     }
   ]
 }

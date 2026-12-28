@@ -1,0 +1,146 @@
+EXARCH Prompt Replay | 2 shards loaded in 7.73s | prompts=C:\Users\Tippy\OneDrive\Desktop\AI\EXARCH\scripts\default_eval_prompts.txt | seed=42
+==============================================================================================================================================
+
+> /modeC
+
+> /autostop -> ON
+
+[Turn 01 | C   | 1902.5 ms | ts_ful | n=2 | ent=morning(2.9),Wednesday(0.8),ever(0.6)] Good morning.
+  Her morning stretch had the best adventure ever in the morning light. The morning air spent good Wednesday.
+  [Thermodynamic stop after 2/6 sentences: distinct phase pool exhausted (E0=-6.56)]
+
+[Turn 02 | C   | 1012.6 ms | wt103_ | n=5 | ent=AI(3.5),program(1.1),improve(0.6)] AI
+  Computer programs greatly improved in AI. AI programs indicate national team. AI projects also aim. AI researchers assured him. AI achieved success.
+  [Thermodynamic stop after 5/6 sentences: next H=-1.14 > H_stop=-4.80 (ΔH=+4.88 from E0=-6.02)]
+
+[Turn 03 | C   |   72.7 ms | wt103_ | n=5 | ent=AI(3.5),program(1.3),gain(0.6)] What is AI?
+  Residential universities gain popularity in AI. AI researchers indicate national team. AI projects also charted. AI programs also aim. AI greatly improves.
+  [Thermodynamic stop after 5/6 sentences: next H=-1.14 > H_stop=-4.80 (ΔH=+4.57 from E0=-5.71)]
+
+> /factual -> ON
+
+[Turn 04 | B+F |  123.8 ms | wt103_ | n=6 | ent=AI(3.5),research(3.3),program(2.8)] AI
+  An important goal of AI research is to allow computers to communicate in natural languages like English. There was a widespread realization that many of the problems that AI needed to solve were already being worked on by researchers in fields like mathematics, economics or operations research. In the 1980s a form of AI program called " expert systems " was adopted by corporations around the world and knowledge became the focus of mainstream AI research. In the late 60s, Marvin Minsky and Seymour Papert of the MIT AI Laboratory proposed that AI research should focus on artificially simple situations known as micro-worlds. An active research program into the paradigm was carried out throughout the 60s but came to a sudden halt with the publication of Minsky and Papert's 1969 book Perceptrons. Joseph Weizenbaum's ELIZA could carry out conversations that were so realistic that users occasionally were fooled into thinking they were communicating with a human being and not a program.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-6.17, final H=-6.63)]
+
+[Turn 05 | B+F |  134.8 ms | wt103_ | n=6 | ent=AI(3.5),research(2.8),program(2.5)] What is AI?
+  Once again, AI had achieved success. " If I Never See Your Face Again " achieved moderate chart success on singles charts around the world. However, ovine AI is a relatively complicated procedure compared to other livestock. There are many other explanations and for each there is a corresponding research program underway. The total alkalinity (TA) is a measure of the capacity of water to neutralize acid, with a larger TA corresponding to a greater capacity. Points are given for their performance in each event and the athlete with the greatest points total at the end of all events is the winner.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-6.41, final H=-6.65)]
+
+[Turn 06 | B+F |  145.4 ms | wt103_ | n=6 | ent=War(3.3),civil(3.1),period(2.0)] Civil War
+  The period of civil unrest that followed until the end of the 19th century is referred to as the Land War. Literary developments during the Hoysala period had a marked influence on Kannada literature in the centuries to follow. Óengus became the chief king in Pictland following a period of civil war in the late 720s. On 5 April 1919, Marlborough arrived in Sevastopol before proceeding to Yalta the following day. U-41 sailed for Pola on 9 April and, completing the journey two days later, underwent repairs over the next six weeks. As a result of the merger, UBS exceeded CHF1 billion of assets for the first time and completed the transition of its operations to Zurich.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-6.42, final H=-5.95)]
+
+[Turn 07 | B+F |  106.8 ms | ts_ful | n=6 | ent=rice(3.5),dinner(2.6),eat(2.4)] rice
+  Jane wanted some rice for dinner. They wanted to eat rice for dinner. He would eat rice for breakfast, lunch, and dinner. "Mom, can I eat the rice now?" he asked. She asked her mom, "Mom, can I have some rice for dinner?" Before Tim could eat the rice, he had to ask his mom for permission.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-6.31, final H=-9.04)]
+
+[Turn 08 | B+F |  151.3 ms | wt103_ | n=6 | ent=War(3.5),star(3.5),civil(2.0)] Star Wars
+  The oldest star yet discovered, HD 140283, nicknamed Methuselah star, is an estimated 14.46 ± 0.8 billion years old. Some stars may even be close to 13.8 billion years old — the observed age of the universe. The star is young, and is estimated to be 598 million years old (as compared to the Sun's 4.6 billion years). She was called upon to take a central role in the protection of the Everglades when she was 79 years old. The calls resulted in Her Majesty's Government approving on 27 June 2006 a National Memorial Service at Westminster Abbey to take place after the death of the last known British First World War veteran. The World War I Memorial was designed by Pietro Montana, an Italian-born painter and sculptor.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-5.97, final H=-6.81)]
+
+[Turn 09 | B+F |  130.0 ms | ts_ful | n=6 | ent=yellow(3.5),blue(3.5),banana(3.1)] Are bananas blue or yellow?
+  One day, they find a yellow banana on the table. One day, Bobo saw his friend Timmy with a big yellow banana. The blue tomato soon made friends with a big yellow sun. They painted a big, yellow sun and a blue sky. They see red flowers, blue sky, green grass and yellow sun. They sat on the grass and watched the big, yellow sun in the sky.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-5.21, final H=-8.48)]
+
+[Turn 10 | B+F |  141.9 ms | wt103_ | n=6 | ent=El(3.5),Niño(3.5),Japan(3.5)] Where is Japan?
+  Areas west of Japan and Korea tend to experience many fewer September – November tropical cyclone impacts during El Niño and neutral years. When the subtropical ridge position shifts due to El Niño, so will the preferred tropical cyclone tracks. During El Niño years, the higher temperatures appear to shift the timing of birth forward. During El Niño years, the break in the subtropical ridge tends to lie near 130 ° E, which would favor the Japanese archipelago. In 1995 Hata stepped down from a government commission on the construction of a new war museum near Yasukuni Shrine in fear that the project would be used to glorify Japan's wartime actions. Nevertheless, the M3 was later used in the Battle of El Guettar with success, claiming 30 German tanks, including possibly two Tiger tanks, at the cost of 21 M3s.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-6.25, final H=-6.04)]
+
+[Turn 11 | B+F |  144.0 ms | wt103_ | n=6 | ent=grow(3.1),farm(2.4),animal(2.4)] Is the game Risk about growing farm animals?
+  Food and cuisine in Ireland takes its influence from the crops grown and animals farmed in the island's temperate climate and from the social and political circumstances of Irish history. It was introduced to Africa from South America and grows well in soils with poor fertility. Off South America, they range from southern Peru to Cape Horn in the west and from southern Patagonia to around 36 ° S in the east. Because males disperse farther than females and compete more directly for mates and territory, they are most likely to be involved in conflict. If the female dies, the male Australian raven maintains the territory and finds another mate, while if the male bird is lost, the female abandons the territory. Dominant males tend to have greater access to females in and around the territory than other males.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-6.09, final H=-6.50)]
+
+[Turn 12 | B+F |  134.6 ms | wt103_ | n=6 | ent=show(3.5),research(3.5),animal(2.9)] What else has research shown?
+  Research simulations have shown that the animal faces a low extinction risk in areas of 2200 km2 (850 sq mi) or more. Research has shown cougar abundances from 0.5 animals to as much as 7 (in one study in South America) per 100 km2 (38 sq mi). The atmosphere of Mars shows a xenon abundance similar to that of Earth: 0.08 parts per million, however Mars shows a higher proportion of 129Xe than the Earth or the Sun. Palmer and his team's approach to researching the show's effectiveness was innovative; it was the first time formative research was conducted in this way. His research was so crucial to Sesame Street that Gladwell asserted, "... without Ed Palmer, the show would have never lasted through the first season ". A " Writer's Notebook " was developed to assist writers and producers in translating the research and production goals into televised material; this connected the show's curriculum goals and its script development.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-6.31, final H=-6.78)]
+
+[Turn 13 | B+F |  150.7 ms | ts_ful | n=6 | ent=spaceship(3.1),Timmy(2.7),Tom(0.9)] Spaceship
+  Suddenly, he heard a loud noise and looked up to see a spaceship landing in his backyard! Tom was so happy and he said, "Welcome to this new planet!" When it was time to go home, Timmy said goodbye to his new alien friends and flew his spaceship back to Earth. His mom hugged him and said, "It's okay, Timmy. Mom hugged her back and said it was okay. Timmy smiled and hugged his mom back.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-5.63, final H=-8.65)]
+
+[Turn 14 | B+F |  114.2 ms | wt103_ | n=6 | ent=ASI(3.5),India(3.5),archaeological(2.0)] ASI
+  It is currently maintained by the Archaeological Survey of India (ASI). The Archaeological Survey of India (ASI), Aurangabad Circle, on the basis of the above legislation and rules, maintain and manage the monuments. On each subsequent Independence Day, the prime minister has raised the flag and given a speech. In his speech, the prime minister highlights the past year's achievements, raises important issues and calls for further development. In October 1944, he opened his six-month archaeological field school in Taxila, where he instructed various students from across India in the methodologies of the discipline. India's Foreign Investment Promotion Board approved the JV in October 2013, allowing SIA to take a 49 percent stake in the airline.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-5.81, final H=-6.80)]
+
+[Turn 15 | B+F |  122.3 ms | wt103_ | n=6 | ent=artificial(3.5),deposit(1.3),Stuart(0.9)] artificial superintelligence
+  The coins were found within the artificial stone feature in which the helmet had been deposited and may have been buried at the same time. It was clearly deposited within an artificial feature that had been specially constructed; Stuart Noon of the Museum of Lancashire suggests that the feature may have been intended as a memorial of some sort. Allen Newell, J. C. Shaw, and Herbert A. Simon pioneered the newly created artificial intelligence field with the Logic Theory Machine (1956), and the General Problem Solver in 1957. In the 20th century, the study of mathematical logic provided the essential breakthrough that made artificial intelligence seem plausible. In 1973, in response to the criticism of James Lighthill and ongoing pressure from congress, the U.S. and British Governments stopped funding undirected research into artificial intelligence. In 1958, John McCarthy and Marvin Minsky started the MIT Artificial Intelligence lab with $ 50,000.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-5.86, final H=-6.24)]
+
+[Turn 16 | B+F |  130.5 ms | wt103_ | n=6 | ent=Michael(3.5),Jordan(3.5),Boy(1.8)] Michael Jordan
+  Jordan also made an appearance in the music video of Michael Jackson's " Jam " (1992). The reissue of " Big Boy " was promoted with a music video. This was the largest Roy Rogers and Bob's Big Boy location at the time and restaurant namesake Roy Rogers and Lieutenant Governor Michael Castle were in attendance for the opening. I think it was the exposure of Michael Jordan; the marketing of Michael Jordan. Miyamoto later recalled feeling that the marketing department wanted " better hardware and more beautiful graphics instead of... art ". Around the time of his rejection, Miyamoto allegedly said that " Donkey Kong Country proves that players will put up with mediocre gameplay as long as the art is good ".
+  [Reached thermodynamic horizon 6/6 sentences (E0=-7.75, final H=-6.02)]
+
+[Turn 17 | B+F |  116.5 ms | wt103_ | n=6 | ent=Michael(3.5),Jordan(3.5),become(2.9)] What will become of us?
+  Rebbie, La Toya, and Michael became the most devout of the children as time progressed. The singalong featured Michael's siblings (including Rebbie) and the late singer's children. In the weeks following Michael's death, it was speculated by media sources that Rebbie would be the primary caregiver for her late brother's children: Prince, Paris and Blanket. In February 2010, it was reported that Jordan was seeking majority ownership of the Bobcats. In 2015, as a result of the increase in value of NBA franchises, Jordan became the first billionaire NBA player in history and the world's second-richest African-American. On March 17, the NBA Board of Governors unanimously approved Jordan's purchase, making him the first former player ever to become the majority owner of an NBA team.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-6.73, final H=-7.55)]
+
+> /factual -> OFF
+
+[Turn 18 | C   |   60.2 ms | wt103_ | n=0 | ent=become(3.2),Michael(2.3),Jordan(2.3)] What will become of us?
+  [EMPTY: no_valid_clauses]
+  [no_valid_clauses]
+
+> /factual -> ON
+
+[Turn 19 | B+F |  113.2 ms | wt103_ | n=6 | ent=Trek(3.5),Star(3.5),Voyager(3.5)] Star Trek
+  The producers had the Maquis introduced in other Star Trek series before Voyager in four episodes; two in Star Trek: The Next Generation and two in Deep Space Nine. The script was written by André Bormanis and the episode was directed by Star Trek: Voyager alumni Roxann Dawson. The inclusion of a Native American character in Star Trek: Voyager was suggested at an early stage in the development of the series. This was an intended move by the producers of the series, who sought to provide an inspiration as with Uhura in Star Trek: The Original Series for African Americans. It was written as a tribute to the original series of Star Trek, in the 30th anniversary year of the show; sister series Voyager produced a similar episode, " Flashback ". The episode was the first of the season for both Bormanis and Dawson.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-5.38, final H=-5.15)]
+
+[Turn 20 | B+F |   93.0 ms | wt103_ | n=6 | ent=Calcutta(3.3),Cairo(0.9),Basra(0.9)] Calcutta
+  The airline had to follow the route Oslo or Stavanger – Amsterdam – Geneva – Rome – Cairo – Basra – Karachi – Bombay – Calcutta – Bangkok – Hong Kong. According to the concession, only routes that DNL were not willing to fly themselves, could be granted to other airlines. But because of the SAS-cooperation, an agreement was made where any Scandinavian airline could fly to Spain from any of the three Scandinavian countries. Previously the rules stated that if SAS flew to a non-Scandinavian destination from any capital, no other Scandinavian airlines could fly to that city. The same day, the Ministry of Transport announced that any Scandinavian airline could apply for and receive concessions to fly to Gatwick. On 25 June, Braathens SAFE applied to fly to London, but instead wanted to fly to London Stansted Airport, to have better landing slots.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-6.24, final H=-6.10)]
+
+[Turn 21 | B+F |  137.8 ms | wt103_ | n=6 | ent=AI(3.3),source(2.6),ever(2.0)] What is AI?
+  AI was both more cautious and more successful than it had ever been. It was universally accepted that the film was the most expensive Bollywood film of all time, with certain sources stating that the film was the most expensive Indian film ever. War horses were more expensive than normal riding horses, and destriers the most prized, but figures vary greatly from source to source. The first source is based on palaeological and archaeological discoveries; the second source is a comparison of DNA obtained from modern horses to that from bones and teeth of ancient horse remains. However, German literary sources also refer to fine horses from Scandinavia. A truly wild horse is a species or subspecies with no ancestors that were ever domesticated.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-6.51, final H=-6.76)]
+
+[Turn 22 | B+F |  134.4 ms | wt103_ | n=6 | ent=hockey(3.5),Hockey(3.5),League(3.5)] What is hockey?
+  Sarnia is home to the Sarnia Sting, a junior ice hockey team in the Ontario Hockey League. Sarnia is also home to the Sarnia Legionnaires ice hockey team, which plays in the Greater Ontario Junior Hockey League. The Spokane Chiefs are a major junior ice hockey team that play in the Canadian Hockey League's Western Hockey League. In 1926 the Western Hockey League, the other top professional hockey league, was in decline. Jacob Anthony deGrom (born June 19, 1988), is an American professional baseball pitcher for the New York Mets of Major League Baseball (MLB). Joseph Michael " Joe " Nathan (born November 22, 1974) is an American professional baseball pitcher for the Chicago Cubs of Major League Baseball (MLB).
+  [Reached thermodynamic horizon 6/6 sentences (E0=-5.60, final H=-7.61)]
+
+> /factual -> OFF
+
+> /modeB
+
+[Turn 23 | B   | 7441.6 ms | wt103_ | n=6 | ent=AI(3.5),researcher(3.3),Dartmouth(0.9)] What is AI?
+  AI researchers have fail to chart. AI researchers begin to develop and use sophisticated mathematical tools more than they have yet in the past. Algorithms yet been developed by AI researchers begin to appear more complex so as to interest players. AI researchers have begun to run into several fundamental limits that could not be overcome since the 1970s. The 1956 Dartmouth conference is the moment that AI gains this name, its mission, it s first success and its major players, and is widely considered the birth of AI. Many researchers in AI in 1990s later call their work by other names, such as informatics, knowledge-based systems, cognitive systems or computational intelligence.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-6.57, final H=-7.45)]
+
+[Turn 24 | B   | 7808.3 ms | wt103_ | n=6 | ent=Calcutta(3.5),Cup(3.5),England(3.5)] Calcutta
+  However, England did again defeat northern England for the Calcutta Cup 38-18 at Twickenham. With Scotland (which he won in 1880) during the Six Nations, England also contests the Calcutta Cup and the Millennium Trophy with Ireland (which England first won in 1988). England started the 2007 World Cup with a Calcutta Cup victory over Scotland. In the World Cup, England defeated Argentina, Italy and Samoa in pool play and then defeated Australia 25-22 in their quarter-consecutive. In the World Cup South East England played in Pool A with Samoa, Tonga, South Africa and the United States. When the World Rankings were introduced in October 2003, England was ranked 8th.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-5.83, final H=-7.01)]
+
+[Turn 25 | B   | 8185.5 ms | wt103_ | n=6 | ent=York(2.7),hockey(2.4),far(1.3)] What is hockey?
+  NRK are far more pleased with the production of the ice sledge hockey and wheelchair curling events, they feel which reaches the third level as the Olympic Games. The event is a clear lesson that the construction of the freeway must not be delayed any further. The event is planned to draw attention to the M-6 Loop Trail that runs parallel to the freeway. York's last match of 2013 is a 2-1 defeat away at Bury, a result that ends New York's run of consecutive draws at five. Pope makes a number of awards as York holds league leaders Rochdale to a 0-0 away draw with a point, being enough to lift the team back into seventh-place. York draws 3-3 away to Bristol Rovers to earn a first round replay in the World Cup, taking the lead through Jarvis before Eliot Richards equalised for the home team.
+  [Reached thermodynamic horizon 6/6 sentences (E0=-5.68, final H=-7.57)]
+
+====================================================================================================
+SUMMARY (25 turns in 28.81s total pure CPU):
+T# | Mod | Shard  | Latency  | #S | Prompt                     | First Sentence
+----------------------------------------------------------------------------------------------------
+01 | C   | ts_ful | 1902.5ms | 2s | Good morning.              | Her morning stretch had the best adventure ever in the morning light.
+02 | C   | wt103_ | 1012.6ms | 5s | AI                         | Computer programs greatly improved in AI.
+03 | C   | wt103_ |   72.7ms | 5s | What is AI?                | Residential universities gain popularity in AI.
+04 | B+F | wt103_ |  123.8ms | 6s | AI                         | An important goal of AI research is to allow computers to communicate in natural langu...
+05 | B+F | wt103_ |  134.8ms | 6s | What is AI?                | Once again, AI had achieved success.
+06 | B+F | wt103_ |  145.4ms | 6s | Civil War                  | The period of civil unrest that followed until the end of the 19th century is referred...
+07 | B+F | ts_ful |  106.8ms | 6s | rice                       | Jane wanted some rice for dinner.
+08 | B+F | wt103_ |  151.3ms | 6s | Star Wars                  | The oldest star yet discovered, HD 140283, nicknamed Methuselah star, is an estimated ...
+09 | B+F | ts_ful |  130.0ms | 6s | Are bananas blue or yellow | One day, they find a yellow banana on the table.
+10 | B+F | wt103_ |  141.9ms | 6s | Where is Japan?            | Areas west of Japan and Korea tend to experience many fewer September – November tropi...
+11 | B+F | wt103_ |  144.0ms | 6s | Is the game Risk about gro | Food and cuisine in Ireland takes its influence from the crops grown and animals farme...
+12 | B+F | wt103_ |  134.6ms | 6s | What else has research sho | Research simulations have shown that the animal faces a low extinction risk in areas o...
+13 | B+F | ts_ful |  150.7ms | 6s | Spaceship                  | Suddenly, he heard a loud noise and looked up to see a spaceship landing in his backyard!
+14 | B+F | wt103_ |  114.2ms | 6s | ASI                        | It is currently maintained by the Archaeological Survey of India (ASI).
+15 | B+F | wt103_ |  122.3ms | 6s | artificial superintelligen | The coins were found within the artificial stone feature in which the helmet had been ...
+16 | B+F | wt103_ |  130.5ms | 6s | Michael Jordan             | Jordan also made an appearance in the music video of Michael Jackson's " Jam " (1992).
+17 | B+F | wt103_ |  116.5ms | 6s | What will become of us?    | Rebbie, La Toya, and Michael became the most devout of the children as time progressed.
+18 | C   | wt103_ |   60.2ms | 0s | What will become of us?    | [EMPTY]
+19 | B+F | wt103_ |  113.2ms | 6s | Star Trek                  | The producers had the Maquis introduced in other Star Trek series before Voyager in fo...
+20 | B+F | wt103_ |   93.0ms | 6s | Calcutta                   | The airline had to follow the route Oslo or Stavanger – Amsterdam – Geneva – Rome – Ca...
+21 | B+F | wt103_ |  137.8ms | 6s | What is AI?                | AI was both more cautious and more successful than it had ever been.
+22 | B+F | wt103_ |  134.4ms | 6s | What is hockey?            | Sarnia is home to the Sarnia Sting, a junior ice hockey team in the Ontario Hockey Lea...
+23 | B   | wt103_ | 7441.6ms | 6s | What is AI?                | AI researchers have fail to chart.
+24 | B   | wt103_ | 7808.3ms | 6s | Calcutta                   | However, England did again defeat northern England for the Calcutta Cup 38-18 at Twick...
+25 | B   | wt103_ | 8185.5ms | 6s | What is hockey?            | NRK are far more pleased with the production of the ice sledge hockey and wheelchair c...

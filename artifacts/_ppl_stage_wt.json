@@ -3,10 +3,14 @@
   "n_intrinsic_sents": 600,
   "intrinsic_hopf_tsg_word_ppl": 17024.912,
   "intrinsic_hopf_tsg_bpc": 2.6501,
-  "n_generation_prompts": 1,
+  "n_generation_prompts": 30,
   "exact_novelty_pct": 100.0,
-  "host_4gram_novelty_pct": 20.96,
-  "mean_ms_per_sentence": 5934.2,
+  "host_4gram_novelty_pct": 29.2,
+  "mean_ms_per_sentence": 1558.3,
+  "mode_c_exact_novelty_pct": 100.0,
+  "mode_c_mean_trees_fused": 3.56,
+  "mode_c_mean_ms_per_sentence": 62.7,
+  "factual_mean_ms_per_sentence": 10.3,
   "valid_texts_ref": [
     "Homarus gammarus , known as the European lobster or common lobster , is a species of clawed lobster from the eastern Atlantic Ocean , Mediterranean Sea and parts of the Black Sea .",
     "It is closely related to the American lobster , H. americanus .",
@@ -212,8 +216,213 @@
   "pairs": [
     {
       "prompt": "M-82 is a state trunkline in the Lower Peninsula in the US state of Michigan that travels between Fremont and Howard City .",
-      "exarch": "Mm-81 is a state trunkline highway in the Lower Peninsula of the US state of Michigan. Up to 8 inches (100 mm) of rain fall in a 12-hour period in the Lower Peninsula of Michigan, mostly between Cheboygan and Grand Rapids.",
+      "exarch": "M-30 is a state trunkline highway in the U.S. state of Michigan that runs in a north-south direction from the island city. M-81 is a state trunkline highway in the Florida Peninsula of the US state of Michigan.",
+      "mode_c": "The state of Michigan connects the state trunkline highway system through downtown on Michigan Avenue. City leaders travel south in the US state of Michigan.",
+      "factual": "The Michigan Department of Transportation (MDOT) maintains M-30 like all other parts of the state trunkline highway system. M-81 is maintained by the Michigan Department of Transportation (MDOT) like other state highways in Michigan.",
       "human": "The section between Newaygo and Howard City travels through Fremont and along the southern edge of Manistee National Forest . The current version of M-82 is actually the second in the state ; the first usage appeared in the Upper Peninsula by 1919 ."
+    },
+    {
+      "prompt": "Shikamaru Nara ( \u5948\u826f \u30b7\u30ab\u30de\u30eb , Nara Shikamaru ) is a fictional character in the Naruto manga and anime series created by Masashi Kishimoto .",
+      "exarch": "Eguchi wants to create a romantic comedy manga where the main female character is a cross-dressing boy so as to poke fun in the anime. In the Guitar Hero series, Fey portrays the head writer of a fictional sketch comedy series.",
+      "mode_c": "This series illustrates fictional characters in anime. Fictional characters release the anime on the series.",
+      "factual": "The fictional character Stingaree proved to be a prototype of a character Hornung used in a series of six short stories published in 1898 in Cassell's Magazine, A. J. Raffles. Since the older Odaenathus (Odaenathus I) was proved to be a fictional character, the story was neglected by most scholars.",
+      "human": "In the anime and manga , Shikamaru is a ninja affiliated with the village of Konohagakure . He is a member of Team 10 , a group of ninja consisting of himself , Choji Akimichi , Ino Yamanaka , and team leader Asuma Sarutobi ."
+    },
+    {
+      "prompt": "Meridian is the sixth largest city in the state of Mississippi , in the United States .",
+      "exarch": "Mississippi State is the only state in the United States with a viable population of cougars that does not protect that population in some way. By discharge, the Missouri is the sixth largest river of the United States, after the Mississippi, St. Lawrence, Ohio, Columbia, Niagara, Yukon, Detroit, and St. Clair.",
+      "mode_c": "",
+      "factual": "By discharge, the Missouri is the ninth largest river of the United States, after the Mississippi, St. Lawrence, Ohio, Columbia, Niagara, Yukon, Detroit, and St. Clair. As one of the continent's most significant river systems, the Missouri's drainage basin borders on many other major watersheds of the United States and Canada.",
+      "human": "It is the county seat of Lauderdale County and the principal city of the Meridian , Mississippi Micropolitan Statistical Area . Along major highways , the city is 93 mi ( 150 km ) east of Jackson , Mississippi ; 154 mi ( 248 km ) west of Birmingham , Alabama ; 202 mi ( 325 km ) northeast of New Orleans , Louisiana ; and 231 mi ( 372 km ) southeast of Memphis , Tennessee ."
+    },
+    {
+      "prompt": "\" Angel of Death \" is the opening track on the American thrash metal band Slayer 's 1986 album Reign in Blood .",
+      "exarch": "Seventh Angel are considered to be thrash metal pioneers, and their albums achieve mainstream distribution with the band. The British bands seventh Angel and Detritus introduce Hot Christian thrash metal to Europe.",
+      "mode_c": "Christian metal bands rate the blood sample with 28 years of reign. Angel of death calls metal bands with success and opening.",
+      "factual": "\" \" Tendencies \", which is the closing track for the standard edition of the album, is a high tempo alternative metal song about murder. In order to contrast the aggressive assault put forth on Reign in Blood, Slayer consciously slowed down the tempo of the album as a whole \", according to Slayer's official biography. \"",
+      "human": "The lyrics and music were written by Slayer guitarist , Jeff Hanneman and are based on Nazi physician Josef Mengele , who conducted human experiments at the Auschwitz concentration camp during World War II . \" Angel of Death \" led to the band facing accusations of Nazi sympathizing and racism throughout their career . Despite the controversy surrounding the song and its contribution to the delay in the release of Reign in Blood , \" Angel of Death \" is featured on all of Slayer 's live albums and DVDs and has appeared in several movies ."
+    },
+    {
+      "prompt": "Calvin McCarty ( born November 2 , 1984 ) is a Canadian football running back for the Edmonton Eskimos of the Canadian Football League ( CFL ) .",
+      "exarch": "In 1998, to bearing the most historical significance, the Football League releases a list entitled the 100 Legends that consists of \" 100 legendary football players.\" The song ranks number 30 on the Canadian Recording Industry Association of America's list of the 365 Songs of the Century bearing the most historical significance.",
+      "mode_c": "Scottish League Cup plays college football in minor League Baseball.",
+      "factual": "Challinor dropped two divisions to join Southern League Division One East side Stamford in search of first team football. Jon Challinor (born 2 December 1980) is an English semi-professional footballer who plays as a defender or a midfielder for Northern Premier League Premier Division club Stamford.",
+      "human": "He played as a tailback until 2014 , when he became the starting fullback for the Eskimos . McCarty is known for being able to fill many roles at his position , with TSN sportscaster Chris Schultz noting in 2010 that he is a \" multi-purpose running back who catches the ball extremely well , blocks well and runs well \" ."
+    },
+    {
+      "prompt": "Hurricane Beatriz was a Category 1 hurricane that killed four people after brushing the western coast of Mexico in June 2011 .",
+      "exarch": "A tropical storm warning was issued on June 21, from Punta Tejupan Cabo to Corrientes before being discontinued on late June 22. tropical Storm Douglas brushed the western coast of Mexico. Nearly a month later, the second hurricane, Brenda, formed and was considered the worst storm to strike Mexico along the eastern coast of the Bay of Campeche, killing 10 people.",
+      "mode_c": "The western coast of Africa reported a category 5 hurricane in June 1941. The coast of Mexico reached hurricane status in June 1941.",
+      "factual": "On 12 June, the gendarmerie in Ravno shot four people on the orders of the Usta\u0161e commissioner for Ljubinje. More than a month later, the second hurricane, Brenda, formed and was considered the worst storm to strike Mexico along the eastern coast of the Bay of Campeche, killing 10 people.",
+      "human": "Originating from an area of disturbed weather on June 19 , several hundred miles south of Mexico , Beatriz gradually intensified . Gaining latitude , the system became increasingly organized and reached hurricane status on the evening of June 20 ."
+    },
+    {
+      "prompt": "\" The Bourgeois Blues \" is a blues song by American folk and blues musician , Lead Belly .",
+      "exarch": "The song features a guitar performance by Slash, the British-American musician, songwriter and former lead guitarist of the American that hard rock band Guns N' Roses. The song features the British-Latin American guitarist Slash of the rock group Guns N' Roses.",
+      "mode_c": "The belly sings folk songs on lead vocals. Bellies send lead singer Bart Millard.",
+      "factual": "The song features a guitar performance by Slash, the British-American musician, songwriter and former lead guitarist of the American hard rock band Guns N ' Roses. The song features the British-American guitarist Slash of the rock group Guns N ' Roses.",
+      "human": "It was written in June 1937 in response to the discrimination and segregation that Lead Belly faced during a visit to Washington , DC to record for Alan Lomax . It rails against racism , the Jim Crow laws , and the conditions of contemporary African Americans in the southern United States ."
+    },
+    {
+      "prompt": "\" Sorry \" is a song by American singer Madonna from her tenth studio album Confessions on a Dance Floor ( 2005 ) .",
+      "exarch": "\"open your Heart\" is a song by American singer Madonna from her third studio album Blue (1986). \"Blue\" is a song by American singer Madonna.",
+      "mode_c": "Dances also perform a fifth studio album above the sea floor. A fifth studio album re-recorded the song at the dance.",
+      "factual": "\" Open Your Heart \" is a song by American singer Madonna from her third studio album True Blue (1986). \" 4 Minutes \" is a song by American singer and songwriter Madonna from her eleventh studio album Hard Candy (2008), featuring vocals by American singers Justin Timberlake and Timbaland.",
+      "human": "It was written and produced by Madonna and Stuart Price , and released as the second single from the album on February 7 , 2006 . It later appeared on Celebration , her 2009 greatest hits album ."
+    },
+    {
+      "prompt": "The High Five Interchange is one of the first five-level stack interchanges built in Dallas , Texas .",
+      "exarch": "Living in Dallas, Texas at the time, Sisler and his son Dave follow Ichiro's progress during the first season. Signs are erected along the service roads that follows 11 Mile Road to connect the already built stack interchange at I-75 east to Thought-94.",
+      "mode_c": "Texas Longhorns play highest levels through the interchange. Texas House also builds in Dallas.",
+      "factual": "In Texas, wind gusts as high as 170 mph (280 km / h) were observed in Port Lavaca. However, gusts as high as 125 mph (200 km / h) were estimated given the snapping of palm trees.",
+      "human": "Located at the junction of the Lyndon B. Johnson Freeway ( Interstate 635 , I-635 ) and the Central Expressway ( US Highway 75 , US 75 ) , it replaces an antiquated partial cloverleaf interchange constructed in the 1960s . The $ 261 million project was started in 2002 and completed in December 2005 ."
+    },
+    {
+      "prompt": "Tim Richmond ( June 7 , 1955 \u2013 August 13 , 1989 ) was an American race car driver from Ashland , Ohio .",
+      "exarch": "During the American Civil War, he served in the U.S. Army's 5th United States colored Infantry Regiment throughout the Richmond-Petersburg campaign. Individual Native Hawaiians had been serving in the United States Navy and Army since the War of 1812, and even more served during the American Civil War.",
+      "mode_c": "Richmond City Council won the race at Ohio State University. Ashland neared the Ohio River on the Richmond City Council.",
+      "factual": "At the exit of the first corner, Ralf Schumacher made contact with the rear of H\u00e4kkinen's car, sending him slightly sideways and both drivers were able to continue. The driver said that his team had more work to do on his car and was looking forward to the next race.",
+      "human": "He competed in IndyCar racing before transferring to NASCAR 's Winston Cup Series ( now Sprint Cup Series ) . Richmond was one of the first drivers to change from open wheel racing to NASCAR stock cars full-time , which has since become an industry trend ."
+    },
+    {
+      "prompt": "The Trout Creek Mountains are a remote , semi-arid Great Basin mountain range mostly in southeastern Oregon and partially in northern Nevada in the United States .",
+      "exarch": "In the United States, very large ranges have been reported throughout Texas and the Black Hills of the northern great Plains, in excess of 775 km2 (300 sq mi). Plunketts Creek flows along the north side of town and, on turning south at Proctor, forms a water gap between it and Cove Mountain (to the west).",
+      "mode_c": "",
+      "factual": "The disease is present in 18 countries on the American continents, ranging from the southern United States to northern Argentina. Because Plunketts Creek is in a sandstone and shale mountain region, it has a relatively low capacity to neutralize added acid.",
+      "human": "The range 's highest point is Orevada View Benchmark , 8,506 feet ( 2,593 m ) above sea level , in Nevada . Disaster Peak , elevation 7,781 feet ( 2,372 m ) , is another prominent summit in the Nevada portion of the mountains ."
+    },
+    {
+      "prompt": "Mycena inclinata , commonly known as the clustered bonnet or the oak-stump bonnet cap , is a species of mushroom in the family Mycenaceae .",
+      "exarch": "Lactarius indigo, commonly known as the indigo milk cap, the indigo (or blue) lactarius, or the blue milk mushroom, is a species of agaric fungus in the family. In central Mexico, it is commonly known as a\u00f1il, azul, hongo azul, zuin, and zuine; it is also called quexque (meaning \" blue\") in Veracruz and Puebla.",
+      "mode_c": "The mushroom reports type species of the genus Mycena from family members. Type species of the genus Mycena are commonly found with family.",
+      "factual": "Lactarius indigo, commonly known as the indigo milk cap, the indigo (or blue) lactarius, or the blue milk mushroom, is a species of agaric fungus in the family Russulaceae. Mycena galericulata is a mushroom species commonly known as the common bonnet, the toque mycena, or the rosy-gill fairy helmet.",
+      "human": "The doubtfully edible mushroom has a reddish-brown bell-shaped cap up to 4.5 cm ( 1.8 in ) in diameter . The thin stem is up to 9 cm ( 3.5 in ) tall , whitish to yellow-brown at the top but progressively becoming reddish-brown towards the base in maturity , where they are covered by a yellowish mycelium that can be up to a third of the length of the stem ."
+    },
+    {
+      "prompt": "The 2011 \u2013 12 Michigan Wolverines men 's basketball team represented the University of Michigan during the 2011 \u2013 12 NCAA Division I men 's basketball season .",
+      "exarch": "The 2012-13 Michigan Wolverines men's basketball team represented the University of Illinois during the 2012-13 NCAA Division I men's basketball season. Ten men's basketball season began with practices in October 2012, followed by the start of the 2012-13 Division I men NCAA's during June.",
+      "mode_c": "The Michigan Wolverines football team finished NCAA Division during season ten. Wolverines men spent the Michigan Wolverines football team during cell Division.",
+      "factual": "The 2012 \u2013 13 Michigan Wolverines men's basketball team represented the University of Michigan during the 2012 \u2013 13 NCAA Division I men's basketball season. Ten men's basketball season began with practices in October 2012, followed by the start of the 2012 \u2013 13 NCAA Division I men's basketball season in November.",
+      "human": "The team played its home games in Ann Arbor , Michigan at Crisler Center for the 45th consecutive year . It had a seating capacity of 12,721 ."
+    },
+    {
+      "prompt": "Daniel Jacob Radcliffe ( born 23 July 1989 ) is an English actor who rose to prominence as the title character in the Harry Potter film series .",
+      "exarch": "The series chronicles the exploits and adventures of the title character and their friends in the fictional underwater city of Bikini bottom. Created and animated by supervising Glen, Rapunzel is loosely based on the title character who appears in the fairy tale of the same name by the Brothers Grimm.",
+      "mode_c": "The Harry Potter series praises the title characters on film. Feature films end the Harry Potter series.",
+      "factual": "Debuting in 2005, the series has become a flagship title for the PlayStation brand and the character Kratos is one of its most popular characters. His supporting character voices were typically those of upper-class Englishmen.",
+      "human": "He made his acting debut at 10 years of age in BBC One 's 1999 television film David Copperfield , followed by his cinematic debut in 2001 's The Tailor of Panama . At age 11 , he was cast as Harry Potter in the first Harry Potter film , and starred in the series for 10 years until the release of the eighth and final film in 2011 ."
+    },
+    {
+      "prompt": "\" ... Thirteen Years Later \" is the fifth episode of the third season of the American crime-thriller television series Millennium .",
+      "exarch": "\"I'm Unicorn\" is the second episode of the third season of the American musical television series Glee, and the forty-fifth overall. \"Chapter 1\" (sometimes \" episode 101\") is the pilot episode of the American political thriller drama television series House of cards and is the first episode of the fifth season.",
+      "mode_c": "Television episodes release the fifth series in later years. Millennium promotes the episode during the late fifth dynasty after the season ends.",
+      "factual": "\" Hi, Infidelity \" is the sixth episode of the third season of the American mystery television series Veronica Mars, and the fiftieth episode overall. \" President Evil \" is the fifth episode of the third season of the American mystery television series Veronica Mars, and the forty-ninth episode overall.",
+      "human": "It premiered on the Fox network on October 30 , 1998 . The episode was written by Michael R. Perry , and directed by Thomas J. Wright . \" ..."
+    },
+    {
+      "prompt": "Route 29 is a state highway in the U.S. state of New Jersey .",
+      "exarch": "The new route remains relatively the same as the state highway system is officially designated. But in order to obtain funding for the construction, the new route would have to be added to the state highway system by the California State Legislature, or designated an UNESCO World Heritage Site.",
+      "mode_c": "Its highways in the state cross the new state from New Jersey. The state highway system extends the new state from New Jersey.",
+      "factual": "The route remained relatively the same as the state highway system was officially designated. But in order to obtain funding for the construction, the new route would have to be added to the state highway system by the California State Legislature, or be designated as US 80.",
+      "human": "It runs 34.76 mi ( 55.94 km ) from an interchange with Interstate 295 ( I-295 ) in Hamilton Township in Mercer County , where it continues as I-195 , to Route 12 ( Bridge Street / Race Street ) in Frenchtown , Hunterdon County . Between the southern terminus and I-95 , the route is a mix of freeway and four-lane divided highway that runs along the Delaware River through Trenton ."
+    },
+    {
+      "prompt": "Route 50 is a state highway in the southern part of the U.S. state of New Jersey .",
+      "exarch": "The highway mainly serves local communities along the route as it passes of lands in the southern part of the state. The route is assigned in the 1930s and removed in 1980 as part of a highway maintenance swap between the state of Texas and Louisiana.",
+      "mode_c": "The southern states extend the new state in New Jersey. Its highways in the state cross the state line from New Jersey.",
+      "factual": "The highway mainly serves local communities along the route as it passes through farm lands in the southern part of the state. The route lasted for 14 years, until January 1, 1953, when the 1953 New Jersey state highway renumbering occurred.",
+      "human": "It runs 26.02 mi ( 41.88 km ) from an intersection with U.S. Route 9 ( US 9 ) and the Garden State Parkway in Upper Township , Cape May County to an intersection with US 30 and County Route 563 ( CR 563 ) in Egg Harbor City , Atlantic County . The route , which is mostly a two-lane undivided road , passes through mostly rural areas of Atlantic and Cape May counties as well as the communities of Tuckahoe , Corbin City , Estell Manor , and Mays Landing ."
+    },
+    {
+      "prompt": "Tropical Storm Josephine was the tenth tropical storm of the 2008 Atlantic hurricane season .",
+      "exarch": "Jose was the tenth named storm of the 2005 Atlantic hurricane season and the sixth of six tropical cyclones (three hurricanes and three tropical storms) to make landfall in Mexico in that year. The seventh tropical cyclone and ninth named storm the 1983 Atlantic hurricane season, Dean developed from a frontal low to the northeast of the Bahamas on September 26.",
+      "mode_c": "A tropical storm ended an Atlantic hurricane in tenth place. This tropical storm reached hurricane status in the tropical Atlantic after the season ended.",
+      "factual": "The seventh tropical cyclone and fourth named storm the 1983 Atlantic hurricane season, Dean developed from a frontal low to the northeast of the Bahamas on September 26. The twelfth named storm and fifth hurricane of the 2007 Atlantic hurricane season, it formed in the southwestern Gulf of Mexico from a tropical wave.",
+      "human": "Josephine developed out of a strong tropical wave which moved off the African coast on August 31 . The wave quickly became organized and was declared Tropical Depression Ten while located 170 mi ( 270 km ) to the south-southeast of the Cape Verde Islands on September 2 ."
+    },
+    {
+      "prompt": "The Church of Scientology has been present in Germany since 1970 .",
+      "exarch": "Since he has no effect, the Church of Scientology presents. Later, the Church of Scientology starts referring to Anonymous as \" cyberterrorists\" perpetrating \" religious hate crimes\" the church's.",
+      "mode_c": "Parish churches have since been restored in Germany. The Church of Scientology has undergone three major expansions since the 1980s.",
+      "factual": "Regular church services have not taken place in the church since the middle of the 20th century. The valley had, in fact, been occupied by M\u00e9tis since the middle 17th century.",
+      "human": "German authorities estimate that there are 4,000 active Scientologists in Germany today ; the Church of Scientology gives a membership figure of around 12,000 . The Church of Scientology has encountered particular antagonism from the German press and government and occupies a precarious legal , social and cultural position in Germany ."
+    },
+    {
+      "prompt": "Asahi ( \u671d\u65e5 , Asahi ) was a pre-dreadnought battleship built for the Imperial Japanese Navy ( IJN ) in the late 1890s .",
+      "exarch": "The two Sh\u014dkaku-class (\u7fd4\u9db4\u578b, Sh\u014dkaku-gata) aircraft carriers were built for the Imperial Japanese Navy (IJN) in the late 1930s. The Imperial German Navy, United States Navy, and Imperial Japanese Navy extensively upgraded and modernized their World War I-era battleships during the 1930s.",
+      "mode_c": "Imperial Japanese Navy later adopted in later decades. Later issues later renamed in late September.",
+      "factual": "The two Sh\u014dkaku-class (\u7fd4\u9db4\u578b, Sh\u014dkaku-gata) aircraft carriers were built for the Imperial Japanese Navy (IJN) in the late 1930s. The Kong\u014d-class ironclads (\u91d1\u525b\u578b) were a pair of armored corvettes built for the Imperial Japanese Navy (IJN) by British shipyards in the 1870s.",
+      "human": "As Japan lacked the industrial capacity to build such warships itself , the ship was designed and built in the United Kingdom . Shortly after her arrival in Japan , she became flagship of the Standing Fleet , the IJN 's primary combat fleet ."
+    },
+    {
+      "prompt": "\" Training Day \" is the twentieth episode of the seventh season of the American comedy television series The Office and the shows 146th episode overall .",
+      "exarch": "\"Pam's Replacement\" is the seventh episode of the eighth season of the African American comedy television series the Office, and of the original show 159th episode overall. \"Food Business School\" is the seventeenth episode of the third season of the American comedy television series the Office, and the show's forty-fifth episode overall.",
+      "mode_c": "The television show watches the animated comedy series Family Guy on the seventh day. The animated comedy series Family Guy praises the television show with each episode.",
+      "factual": "\" The Secret \" is the thirteenth episode of the second season of the American comedy television series The Office, and the show's nineteenth episode overall. \" Business School \" is the seventeenth episode of the third season of the American comedy television series The Office, and the show's forty-fifth episode overall.",
+      "human": "It originally aired on NBC on April 14 , 2011 . The episode was written by Daniel Chun and directed by Paul Lieberstein ."
+    },
+    {
+      "prompt": "\u00c9va Gauthier ( September 20 , 1885 \u2013 December 20 , 1958 ) was a Canadian-American mezzo-soprano and voice teacher .",
+      "exarch": "George Nixon Briggs (December 12, 1796-September 12, 1861) was an American lawyer and politician from Massachusetts. a. Raised in rural Upstate New York, in Massachusetts Briggs studied law, where his civic involvement and successful legal practice preceded statewide political activity.",
+      "mode_c": "The teachers became an American citizen in Canadian history. Teachers were voiced.",
+      "factual": "Wonderland is the second studio album by teenage mezzo-soprano Faryl Smith, released by Decca Records on 30 November 2009. In January 1974, Dylan returned to touring after seven years; backed by the Band, he embarked on a North American tour of 40 concerts.",
+      "human": "She performed and popularised songs by contemporary composers throughout her career and sang in the American premieres of several works by Erik Satie , Maurice Ravel and Igor Stravinsky , including the title role in the latter 's Pers\u00e9phone . The niece of Lady Laurier and Sir Wilfrid Laurier , who also were her patrons , she initially trained and performed in Europe ."
+    },
+    {
+      "prompt": "The Battle of Sullivan 's Island or the Battle of Fort Sullivan was fought on June 28 , 1776 , during the American Revolutionary War .",
+      "exarch": "The most significant naval battles of World War I, such as Jutland (May 31, 1916) - late June 1, were fought by battleships and their battlecruiser cousins. During World War I, most American destroyers were used in anti-submarine warfare roles, and were equipped with depth charges and delivery systems, such as Ed Sullivan show-guns and depth charge racks.",
+      "mode_c": "Second World War was fighting during the American Revolution. Civil War fought back during the American Revolution.",
+      "factual": "During the American Civil War, Confederate forces under Major General John B. Magruder attacked and expelled occupying Union troops from the city in January 1863 in the Battle of Galveston. The Confederate Army occupied the building during the American Civil War, In 1865, the Custom House was the site of the ceremony officially ending the Civil War.",
+      "human": "It took place near Charleston , South Carolina , during the first British attempt to capture the city from American rebels . It is also sometimes referred to as the First Siege of Charleston , owing to a more successful British siege in 1780 ."
+    },
+    {
+      "prompt": "Hu Zhengyan ( Chinese : \u80e1\u6b63\u8a00 ; c . 1584 \u2013 1674 ) was a Chinese artist , printmaker and publisher .",
+      "exarch": "The publisher was General artists Corporation, New York. Jennings stayed at Holly's apartment from New York City, on the days prior to a meeting scheduled on the headquarters of the General artists Corporation, that organized the tour.",
+      "mode_c": "Publishers wrote poetry in the Chinese language. Artist was authored with the assistance of Chinese engineers.",
+      "factual": "Phil Collins (born 1970), artist The following year, she recorded the duet \" Great Spirits \" with Phil Collins for the Disney film, Brother Bear.",
+      "human": "He worked in calligraphy , traditional Chinese painting , and seal-carving , but was primarily a publisher , producing academic texts as well as records of his own work . Hu lived in Nanjing during the transition from the Ming dynasty to the Qing dynasty ."
+    },
+    {
+      "prompt": "The Battle of the Hongorai River took place during the Second World War and involved Australian , New Zealand and Japanese forces .",
+      "exarch": "The decisive battles of the Yellow Sea (1904) and Tsushima (1905) during the Russo-Japanese British War, and the Battle of Jutland (1916) during the first World War. Formed during World War I, the Australian government played an instrumental role in the defeat of the Japanese forces in the Battles of Guam and Iwo Jima during the World War II.",
+      "mode_c": "World War forced Australian forces during the battle after the United States entered World War I in April 1917. Japanese forces entered Australian War Memorial during the battle.",
+      "factual": "Twenty of these medals went to American soldiers of Japanese descent of the 442nd Regimental Combat Team (442nd RCT) that served in the European Theater of Operations during World War II. The decisive battles of the Yellow Sea (1904) and Tsushima (1905) during the Russo-Japanese War, and the Battle of Jutland (1916) during the First World War.",
+      "human": "Part of the wider Bougainville Campaign of the Pacific theatre , the battle was fought in the southern sector of Bougainville Island . Coming after the Battle of Slater 's Knoll in which a strong Japanese counterattack was defeated , the battle occurred in two distinct periods between 17 April and 22 May 1945 , as elements of the Australian 15th Brigade advanced south along the Buin Road ."
+    },
+    {
+      "prompt": "Sonic the Hedgehog is a platform video game developed by Sonic Team and published by Sega for the Sega Genesis console .",
+      "exarch": "Jungle Strike is a video game developed and published by Nintendo in 1993 for the Sega Mega Drive. Guitar Hero is a music rhythm video game developed by Harmonix and published by Nintendo for the PlayStation 2 video game console.",
+      "mode_c": "Sega Genesis publishes it in video games. Video game publications sell Sega Genesis.",
+      "factual": "Jungle Strike is a video game developed and published by Electronic Arts in 1993 for the Sega Mega Drive. Guitar Hero is a music rhythm video game developed by Harmonix and published by RedOctane for the PlayStation 2 video game console.",
+      "human": "The game was first released in North America , Europe and Australia in June 1991 , and in Japan the following month . The game features an anthropomorphic hedgehog named Sonic in a quest to defeat Dr. Robotnik , a scientist who has imprisoned animals in robots and stolen the magical Chaos Emeralds ."
+    },
+    {
+      "prompt": "\" The Same Old Story \" is the second episode of the first season of the American science fiction drama television series Fringe .",
+      "exarch": "\"August\" is the eighth episode of the Latin American science fiction drama television series Fringe's second season. \"Patience\" is the third episode of the eighth season of the Latin American science fiction television series the X-Files.",
+      "mode_c": "The first episode releases science fiction films in the same season. A second series praises the first game of the season on television.",
+      "factual": "\" The Dreamscape \" is the ninth episode of the first season of the American science fiction drama television series Fringe. \" Marauders \" is the sixth episode of the second season of the American science fiction television series Star Trek: Enterprise, the 32nd episode overall.",
+      "human": "The episode was written by executive producer Jeff Pinkner and co-creators J. J. Abrams , Alex Kurtzman , and Roberto Orci . When developing the series , they sought to find a medium between serialized drama and the crime procedural . \""
+    },
+    {
+      "prompt": "The Butterfly World Tour was the third concert tour by American singer-songwriter Mariah Carey .",
+      "exarch": "Daydream was the seventh studio album by American singer and songwriter Mariah Carey, released on October 3, 1995, by Columbia Records. Charmbracelet was the ninth studio album by American singer and songwriter Mariah Carey, released on late October 3, 2002 through MonarC Entertainment and Island Records.",
+      "mode_c": "Carey toured a concert tour on American Idol. Lead singer Bono finished third in concert after the United States entered World War I in April 1917.",
+      "factual": "Daydream is the fifth studio album by American singer and songwriter Mariah Carey, released on October 3, 1995, by Columbia Records. \" Loverboy \" is a song by American singer and songwriter Mariah Carey.",
+      "human": "The tour promoted Carey 's album at the time , Butterfly ( 1997 ) , and included songs from several of her previous albums . The tour visited Asia , Australia and the United States , with rehearsals taking place in December 1997 ."
+    },
+    {
+      "prompt": "Thelnetham Windmill , also known as Button 's Mill is a Grade II * listed tower mill constructed of brick .",
+      "exarch": "The mill house is a now a Grade II listed structure. This mill house is a grade II listed structure, and has established itself in 1770.",
+      "mode_c": "Two towers construct Grade II in brick. The mill building is first constructed on the towers.",
+      "factual": "Keswick's former parish church, St Kentigern's, at Crosthwaite, just outside the town, is also Grade II * listed. The nearby dairy cottage, ha-ha, dovecote, fountain, deer abattoir, icehouse, home farmhouse, corn barn and byre / stable range are Grade II listed in their own right.",
+      "human": "The windmill is located at Thelnetham , Suffolk , England . It was built in the early nineteenth century to grind wheat into flour ."
+    },
+    {
+      "prompt": "Ward LeRoy Churchill ( born 1947 ) is an American author and political activist .",
+      "exarch": "Norman Gary Finkelstein (born July to September 8, 1953) is an American political scientist, activist, professor, and author. Gary uses Hungarian talent as a vehicle to denounce both racism and the activists supporting African-American rights, including his own ex-wife and Marlon Brando.",
+      "mode_c": "Political enemies bear the author during the American Revolution. Political appointments become American black bears in the American Civil War.",
+      "factual": "Norman Gary Finkelstein (born December 8, 1953) is an American political scientist, activist, professor, and author. Watkins is a political theorist, activist and was the press secretary to Jackson at the time.",
+      "human": "He was a professor of ethnic studies at the University of Colorado Boulder from 1990 until 2007 . The primary focus of his work is on the historical treatment of political dissenters and Native Americans by the United States government ."
     }
   ]
 }

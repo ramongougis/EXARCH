@@ -134,6 +134,61 @@ def run_mode_c(
     print()
 
 
+def run_mode_hybrid(
+    fed: FederatedHopfEngine,
+    prompt: str,
+    n_sentences: int,
+    show_trees: bool,
+    show_prov: bool,
+    seed: int,
+    use_memory: bool = True,
+) -> None:
+    t0 = time.perf_counter()
+    shard_name, analysis, sents = fed.generate_hybrid(
+        prompt, n_sentences=n_sentences, seed=seed, use_memory=use_memory
+    )
+    dt_ms = (time.perf_counter() - t0) * 1000.0
+    active_eng = next(sh.engine for sh in fed.shards if sh.name == shard_name)
+    lemmas = sorted(active_eng.index.lexicon.lemma_string(lid) for lid in analysis.content_lemma_ids)
+    ent_str = ""
+    if use_memory:
+        top_e = active_eng.entity_register.top_entities(4)
+        if top_e:
+            ent_str = " | entities=" + ",".join(f"{e.name}({e.salience:.1f})" for e in top_e)
+    shard_str = f" | shard={shard_name}" if len(fed.shards) > 1 else ""
+    auto_str = f" | AUTO-STOP(H<={active_eng.cfg.stop_energy_ceiling:.1f})" if active_eng.cfg.auto_stop else ""
+    plan_str = f" | plan={active_eng.hybrid_router.last_plan_note}" if active_eng.hybrid_router.last_plan_note else ""
+    print(
+        f"\n[EXARCH HYBRID | {dt_ms:.1f} ms{shard_str}{auto_str}{plan_str} | "
+        f"tense={analysis.target_tense or 'Auto'} | lemmas={lemmas}{ent_str}]"
+    )
+    if not sents:
+        print("  [No indexed corpus lemmas matched your prompt and no active entities in memory yet.]\n")
+        return
+    print("  " + " ".join(s.text for s in sents))
+    if active_eng.cfg.auto_stop and active_eng.last_stop_reason:
+        print(f"  [{active_eng.last_stop_reason}]")
+    if show_prov or show_trees:
+        for i, s in enumerate(sents, 1):
+            print(
+                f"  [{i}] ({s.route:6s} | ModeA_NLL={s.mode_a_nll:.2f} | H={s.energy:.2f} | "
+                f"res={s.waveform_resonance:.2f}) {s.text}"
+            )
+            if show_prov:
+                if s.host_sent_id is not None:
+                    print(f"      Host[{s.host_sent_id}]: {s.host_text}")
+                for sp in s.splices:
+                    print(
+                        f"      Cut {sp.slot_sig}: '{sp.cut_text}' -> Donor[{sp.donor_sent_id}] "
+                        f"'{sp.donor_text}' (res={sp.waveform_resonance:.2f})"
+                    )
+                for pc in s.pieces:
+                    print(f"      + {pc.role:10s} [sent {pc.source_sent_id:6d}]: '{pc.text}' (fit={pc.resonance:.2f})")
+            if show_trees:
+                print(f"      Tree: {s.tree.bracket()}")
+    print()
+
+
 def run_mode_a_words(fed: FederatedHopfEngine, raw_words: str) -> None:
     words = raw_words.strip().split()
     if not words:
@@ -162,7 +217,7 @@ def main() -> None:
         default=str(EXARCH_ROOT / "artifacts" / "wt103_hopf.pkl.zst"),
         help="Path (or comma-separated paths for federated multi-corpus routing) to .pkl.zst index(es)",
     )
-    parser.add_argument("--mode", choices=["b", "c"], default="b", help="Default generation mode: b (Hopf splice) or c (Phase synthesis)")
+    parser.add_argument("--mode", choices=["b", "c", "hybrid"], default="b", help="Default generation mode: b (Hopf splice), c (Phase synthesis), or hybrid (Mode A ear + /factual + B/C router)")
     parser.add_argument("--factual", action="store_true", help="Enable strict zero-hallucination exact-citation mode (Mode B)")
     parser.add_argument("--auto-stop", action="store_true", help="Enable Thermodynamic Auto-Stop (halt naturally when Gibbs energy H cools)")
     parser.add_argument("--stop-ceiling", type=float, default=-4.80, help="Thermodynamic Auto-Stop Gibbs energy ceiling H_stop (default -4.80)")
@@ -188,7 +243,7 @@ def main() -> None:
     fed = FederatedHopfEngine.from_paths(raw_paths, temperature=args.temperature, seed=args.seed)
     if args.factual:
         fed.set_factual_mode(True)
-    if args.auto_stop:
+    if args.auto_stop or args.mode == "hybrid":
         fed.set_auto_stop(True, ceiling=args.stop_ceiling)
     tot_trees = sum(len(sh.engine.index.sentences) for sh in fed.shards)
     tot_donors = sum(len(sh.engine.index.donors) for sh in fed.shards)
@@ -201,13 +256,15 @@ def main() -> None:
     use_memory = not args.no_memory
     active_mode = args.mode
     if args.prompt:
-        if active_mode == "c":
+        if active_mode == "hybrid":
+            run_mode_hybrid(fed, args.prompt, args.n_sentences, args.trees, args.provenance, args.seed, use_memory=False)
+        elif active_mode == "c":
             run_mode_c(fed, args.prompt, args.n_sentences, args.trees, args.provenance, args.seed, use_memory=False)
         else:
             run_mode_b(fed, args.prompt, args.n_sentences, args.trees, args.provenance, args.seed, use_memory=False)
         return
 
-    print("Commands: /modeB, /modeC [prompt], /autostop [H_ceil], /factual, /temp [T], /entities, /reset, /modeA <words>, /quit")
+    print("Commands: /modeH (hybrid), /modeB, /modeC [prompt], /autostop [H_ceil], /factual, /temp [T], /entities, /reset, /modeA <words>, /quit")
     turn = 0
     while True:
         try:
@@ -262,6 +319,10 @@ def main() -> None:
             except ValueError:
                 print("  Usage: /autostop -5.2")
             continue
+        if prompt == "/modeH":
+            active_mode = "hybrid"
+            print("  [Switched to HYBRID Mode: Mode A subconscious ear + /factual anchor + Mode B/C router]")
+            continue
         if prompt == "/modeB":
             active_mode = "b"
             print("  [Switched to Mode B: Hopf Coproduct Recombination]")
@@ -279,7 +340,9 @@ def main() -> None:
             continue
 
         turn += 1
-        if active_mode == "c":
+        if active_mode == "hybrid":
+            run_mode_hybrid(fed, prompt, args.n_sentences, args.trees, args.provenance, args.seed + turn, use_memory=use_memory)
+        elif active_mode == "c":
             run_mode_c(fed, prompt, args.n_sentences, args.trees, args.provenance, args.seed + turn, use_memory=use_memory)
         else:
             run_mode_b(fed, prompt, args.n_sentences, args.trees, args.provenance, args.seed + turn, use_memory=use_memory)

@@ -71,6 +71,10 @@ def main() -> None:
             fed.reset()
             out_lines.append("\n> /reset [Entity-State Register cleared]")
             continue
+        if raw == "/modeH":
+            active_mode = "hybrid"
+            out_lines.append("\n> /modeH")
+            continue
         if raw == "/modeB":
             active_mode = "b"
             out_lines.append("\n> /modeB")
@@ -105,7 +109,11 @@ def main() -> None:
         factual_on = fed.shards[0].engine.cfg.factual_mode
         effective_mode = "b" if (active_mode == "c" and factual_on) else active_mode
 
-        if effective_mode == "c":
+        if effective_mode == "hybrid":
+            shard_name, analysis, sents = fed.generate_hybrid(
+                raw, n_sentences=args.n_sentences, seed=args.seed + turn, use_memory=True
+            )
+        elif effective_mode == "c":
             shard_name, analysis, sents = fed.synthesize_clauses(
                 raw, n_sentences=args.n_sentences, seed=args.seed + turn, use_memory=True
             )
@@ -116,7 +124,8 @@ def main() -> None:
         dt_ms = (time.perf_counter() - t0) * 1000.0
         eng = next(sh.engine for sh in fed.shards if sh.name == shard_name)
         top_e = ",".join(f"{e.name}({e.salience:.1f})" for e in eng.entity_register.top_entities(3))
-        tag = f"{'C' if effective_mode == 'c' else 'B'}{'+F' if factual_on else ''}"
+        m_ch = "H" if effective_mode == "hybrid" else ("C" if effective_mode == "c" else "B")
+        tag = f"{m_ch}{'+F' if factual_on else ''}"
         joined = " ".join(s.text for s in sents) if sents else f"[EMPTY: {eng.last_stop_reason}]"
         stop_note = eng.last_stop_reason or ""
 

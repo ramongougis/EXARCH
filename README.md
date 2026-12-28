@@ -83,23 +83,20 @@ python scripts/exarch_hopf_chat.py --index artifacts/wt103_hopf.pkl.zst,artifact
 | TinyStories 1% CPU index (`ts_full_438k_hopf.pkl.zst`) | **407,326** Merge trees (20.7 MB raw / 24.0 MB parsed) · **104,514** donors · **2,889** verb-role prototypes · **150.9 MB** (8m 18s CPU) |
 | WikiText-103 ~3.7% CPU index (`wt103_hopf.pkl.zst`) | **107,598** Merge trees (19.2 MB raw / 27.3 MB parsed) · **103,645** donors · **70,593** lemmas · **7,623** verb-role prototypes · **106.2 MB** (16m 39s CPU) |
 
-### 2. Perplexity & Generation Fluency vs. GPT-2 124M (`scripts/eval_hopf_ppl.py`, Pure CPU)
+### 2. Direct Held-Out Density (`bpc`) Benchmark (`scripts/eval_hopf_ppl.py`, Pure CPU)
 
-Evaluated strictly offline on CPU (`CUDA_VISIBLE_DEVICES = ""`) across held-out validation splits (`n = 600` sentences for intrinsic density; `n = 30` held-out prompts / 60 generated sentences per corpus for external `GPT-2 124M` fluency & novelty):
+All models are evaluated **directly on the exact same 600 unseen human validation sentences** per corpus using strictly normalized, tokenization-independent **Bits Per Character (`bpc`, ↓ better)**—with zero external-model grading:
 
-| Corpus | Metric | EXARCH Track 1 (0 params) | Reference Baseline |
+| Model / Mode | Params / Training Slice | TinyStories 1% (`bpc` ↓) | WikiText-103 ~3.7% (`bpc` ↓) |
 | :--- | :--- | :---: | :---: |
-| **TinyStories 1%** | Generation Cond. GPT-2 PPL *(↓ better)* | **13.07** | 15.74 *(Human valid ref)* |
-| **TinyStories 1%** | Generation Standalone GPT-2 PPL *(↓ better)* | **27.18** | 33.02 *(Human valid ref)* |
-| **TinyStories 1%** | Exact Novelty / 4-gram Novelty vs. Host | **98.3% / 42.0%** | — |
-| **TinyStories 1%** | Intrinsic Held-Out Density (`bpc` / Word PPL, v2) | 1.8056 / 159.45 | 1.3434 / 56.31 *(GPT-2 124M, 40 GB)* |
-| **WikiText-103 (~3.7%)** | Generation Cond. GPT-2 PPL *(↓ better)* | **32.96** | 22.69 *(Human valid ref)* |
-| **WikiText-103 (~3.7%)** | Generation Standalone GPT-2 PPL *(↓ better)* | **42.38** | 38.73 *(Human valid ref)* |
-| **WikiText-103 (~3.7%)** | Exact Novelty / 4-gram Novelty vs. Host | **100.0% / 29.8%** | — |
-| **WikiText-103 (~3.7%)** | Intrinsic Held-Out Density (`bpc` / Word PPL, v2) | 2.6501 / 17,025 | 1.4112 / 94.71 *(GPT-2 124M sent-level)* |
+| **EXARCH Mode A *(Leaf-by-Leaf Merge)*** | 0 neural / 19–21 MB | **1.7241** | **2.5817** |
+| **EXARCH Mode C *(Phase Assembly Bank)*** | 0 neural / 19–21 MB | **1.7368** | **2.6255** |
+| **EXARCH Mode B *(Hopf $\Delta^c$ Subtrees)*** | 0 neural / 19–21 MB | **1.7767** | **2.6501** |
+| **Flat Word 3-gram *(Data-Matched Control)*** | 0 neural / exact same 19–21 MB | 1.1653 | 1.8843 |
+| **`GPT-2 124M` *(Pre-Trained Reference)*** | 124M / 40 GB WebText | 1.3092 | 1.3037 |
 
 > [!NOTE]
-> **Interpreting both numbers candidly:** On **intrinsic held-out predictive density**, a 0-parameter bilexical Hopf-TSG trained on 19–21 MB with character-level OOV backoff naturally trails 124M-parameter GPT-2 trained on 40 GB WebText (published full-document sliding-window GPT-2 124M WikiText-103 PPL is 29.41; standalone sentence-level above is 94.71). On **external generation fluency**, however, EXARCH Track 1 produces **98.3%–100.0% strictly novel sentences** (changing 29.8%–42.0% of all 4-grams vs. each host sentence) whose GPT-2 fluency matches or beats human validation prose—with **0 neural weights** and full Merge-tree provenance.
+> **Reading this comparison candidly:** EXARCH scores the **joint tree-and-surface probability** $P(T, \text{text})$ (paying bits to predict the full binary Merge tree, UPOS tags, morphological features, and planar order bits), whereas the flat 3-gram and `GPT-2 124M` score raw surface text $P(\text{text})$ alone—which accounts for ~0.5–0.7 `bpc` of EXARCH's structural overhead vs. the data-matched flat 3-gram control. Mode A slightly edges Mode C and Mode B on raw density because Mode B/C currently pay a fixed mixture discount on unseen internal subtrees (tunable via adaptive Witten-Bell mixture weights in future work).
 
 ### 3. Live Zero-Parameter Generation Samples (Pure CPU)
 

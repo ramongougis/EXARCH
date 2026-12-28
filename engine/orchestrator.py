@@ -24,6 +24,7 @@ import numpy as np
 from algebra.wavelets import RenyiSemiringCombiner
 from algebra.workspace import SyntacticObject, Workspace
 from engine.clause_assembler import AssembledSentence, HopfClauseAssembler, PhasePiece
+from engine.hybrid import HybridCognitiveRouter, HybridSentence
 from engine.hopf_markov import (
     DerivationConfig,
     HopfRecombinationKernel,
@@ -185,7 +186,22 @@ class AlgebraicDerivationEngine:
             config=self.cfg,
         )
         self.entity_register = EntityStateRegister(self.index, self.combiner)
+        self.hybrid_router = HybridCognitiveRouter(self)
         self.last_stop_reason: Optional[str] = None
+
+    def generate_hybrid(
+        self,
+        prompt: str,
+        n_sentences: int = 3,
+        seed: Optional[int] = None,
+        use_memory: bool = True,
+    ) -> Tuple[PromptAnalysis, List[HybridSentence]]:
+        """Hybrid Mode: Mode A subconscious syntactic ear + /factual anchor + Mode B splice + Mode C escalation."""
+        analysis, sents = self.hybrid_router.generate(
+            prompt, n_sentences=n_sentences, seed=seed, use_memory=use_memory
+        )
+        self.last_stop_reason = self.hybrid_router.last_stop_reason
+        return analysis, sents
 
     def synthesize_clauses(
         self,
