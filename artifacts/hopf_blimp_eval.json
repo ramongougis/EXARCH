@@ -1,0 +1,160 @@
+[
+  {
+    "corpus": "TinyStories 1%",
+    "n_train_trees": 407326,
+    "n_pairs_scored": 39000,
+    "elapsed_sec": 81.6,
+    "overall": {
+      "mode_a_pct": 56.18,
+      "mode_b_pct": 56.03,
+      "mode_c_pct": 56.27,
+      "hybrid_pct": 56.1,
+      "trigram_pct": 52.18
+    },
+    "by_phenomenon": {
+      "argument_structure": {
+        "n": 7000,
+        "mode_a": 58.3,
+        "mode_b": 58.4,
+        "mode_c": 58.5,
+        "hybrid": 58.5,
+        "trigram": 58.1
+      },
+      "binding": {
+        "n": 6000,
+        "mode_a": 59.3,
+        "mode_b": 60.2,
+        "mode_c": 59.6,
+        "hybrid": 60.2,
+        "trigram": 59.5
+      },
+      "control_raising": {
+        "n": 5000,
+        "mode_a": 53.7,
+        "mode_b": 53.6,
+        "mode_c": 53.5,
+        "hybrid": 53.5,
+        "trigram": 53.2
+      },
+      "ellipsis": {
+        "n": 2000,
+        "mode_a": 54.5,
+        "mode_b": 53.3,
+        "mode_c": 54.8,
+        "hybrid": 53.5,
+        "trigram": 26.8
+      },
+      "filler_gap_dependency": {
+        "n": 7000,
+        "mode_a": 57.4,
+        "mode_b": 56.8,
+        "mode_c": 57.5,
+        "hybrid": 57.1,
+        "trigram": 57.4
+      },
+      "island_effects": {
+        "n": 8000,
+        "mode_a": 55.0,
+        "mode_b": 54.8,
+        "mode_c": 55.0,
+        "hybrid": 54.9,
+        "trigram": 46.6
+      },
+      "npi_licensing": {
+        "n": 2000,
+        "mode_a": 53.2,
+        "mode_b": 51.5,
+        "mode_c": 53.0,
+        "hybrid": 51.4,
+        "trigram": 38.1
+      },
+      "s-selection": {
+        "n": 2000,
+        "mode_a": 50.9,
+        "mode_b": 50.5,
+        "mode_c": 50.9,
+        "hybrid": 50.5,
+        "trigram": 50.5
+      }
+    }
+  },
+  {
+    "corpus": "WikiText-103 (~3.7%)",
+    "n_train_trees": 107598,
+    "n_pairs_scored": 39000,
+    "elapsed_sec": 78.1,
+    "overall": {
+      "mode_a_pct": 58.72,
+      "mode_b_pct": 58.72,
+      "mode_c_pct": 58.72,
+      "hybrid_pct": 58.7,
+      "trigram_pct": 55.0
+    },
+    "by_phenomenon": {
+      "argument_structure": {
+        "n": 7000,
+        "mode_a": 59.1,
+        "mode_b": 58.7,
+        "mode_c": 59.3,
+        "hybrid": 58.7,
+        "trigram": 55.8
+      },
+      "binding": {
+        "n": 6000,
+        "mode_a": 59.7,
+        "mode_b": 61.4,
+        "mode_c": 59.6,
+        "hybrid": 61.3,
+        "trigram": 60.0
+      },
+      "control_raising": {
+        "n": 5000,
+        "mode_a": 59.2,
+        "mode_b": 59.1,
+        "mode_c": 59.3,
+        "hybrid": 59.1,
+        "trigram": 58.4
+      },
+      "ellipsis": {
+        "n": 2000,
+        "mode_a": 60.1,
+        "mode_b": 59.8,
+        "mode_c": 60.0,
+        "hybrid": 59.8,
+        "trigram": 46.1
+      },
+      "filler_gap_dependency": {
+        "n": 7000,
+        "mode_a": 60.2,
+        "mode_b": 59.8,
+        "mode_c": 60.2,
+        "hybrid": 59.8,
+        "trigram": 60.9
+      },
+      "island_effects": {
+        "n": 8000,
+        "mode_a": 53.1,
+        "mode_b": 53.0,
+        "mode_c": 53.1,
+        "hybrid": 53.0,
+        "trigram": 47.6
+      },
+      "npi_licensing": {
+        "n": 2000,
+        "mode_a": 57.1,
+        "mode_b": 56.0,
+        "mode_c": 57.1,
+        "hybrid": 56.0,
+        "trigram": 38.3
+      },
+      "s-selection": {
+        "n": 2000,
+        "mode_a": 70.7,
+        "mode_b": 70.7,
+        "mode_c": 70.6,
+        "hybrid": 70.7,
+        "trigram": 63.6
+      }
+    }
+  }
+]

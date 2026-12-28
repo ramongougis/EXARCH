@@ -215,6 +215,20 @@ def run_mode_a_words(fed: FederatedHopfEngine, raw_words: str) -> None:
     print(f"  Tree  : {root.bracket()}\n")
 
 
+def run_mode_a_open(fed: FederatedHopfEngine, prompt: str, seed: int) -> None:
+    if not prompt.strip():
+        print("  Usage: /modeA_open curious fox forest")
+        return
+    sh = fed.route_shard(prompt)
+    t0 = time.perf_counter()
+    text, root, bag, hist = sh.engine.generate_open_numeration(prompt, beam_width=16, seed=seed)
+    dt_ms = (time.perf_counter() - t0) * 1000.0
+    print(f"\n[Mode A Open-Numeration (0 templates, 0 hosts) | {dt_ms:.1f} ms | shard={sh.name} | steps={len(hist)}]")
+    print(f"  Sampled Bag: {bag}")
+    print(f"  Output     : {text}")
+    print(f"  Tree       : {root.bracket()}\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Interactive Pure-CPU EXARCH Hopf-Algebra Chat")
     parser.add_argument(
@@ -270,7 +284,7 @@ def main() -> None:
             run_mode_b(fed, args.prompt, args.n_sentences, args.trees, args.provenance, args.seed, use_memory=False)
         return
 
-    print("Commands: /modeH (hybrid), /modeB, /modeC [prompt], /autostop [H_ceil], /factual, /temp [T], /entities, /reset, /modeA <words>, /quit")
+    print("Commands: /modeH (hybrid), /modeB, /modeC [prompt], /modeA <words>, /modeA_open <prompt>, /autostop [H_ceil], /factual, /temp [T], /entities, /reset, /quit")
     turn = 0
     while True:
         try:
@@ -345,6 +359,10 @@ def main() -> None:
         if prompt.startswith("/modeC "):
             turn += 1
             run_mode_c(fed, prompt.split(None, 1)[1], args.n_sentences, args.trees, args.provenance, args.seed + turn, use_memory=use_memory)
+            continue
+        if prompt.startswith("/modeA_open "):
+            turn += 1
+            run_mode_a_open(fed, prompt.split(None, 1)[1], seed=args.seed + turn)
             continue
         if prompt.startswith("/modeA "):
             run_mode_a_words(fed, prompt.split(None, 1)[1])

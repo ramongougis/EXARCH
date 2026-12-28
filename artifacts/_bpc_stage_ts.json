@@ -2,12 +2,18 @@
   "corpus": "TinyStories 1%",
   "n_unseen_sents": 600,
   "n_train_trees": 407326,
+  "norm_check": {
+    "max_lambda_b": 0.99795,
+    "max_lambda_c": 0.66667
+  },
   "mode_a_bpc": 1.7241,
   "mode_a_word_ppl": 126.83,
-  "mode_b_bpc": 1.7767,
-  "mode_b_word_ppl": 147.03,
-  "mode_c_bpc": 1.7368,
-  "mode_c_word_ppl": 131.42,
+  "mode_b_bpc": 1.6638,
+  "mode_b_word_ppl": 107.07,
+  "mode_c_bpc": 1.6595,
+  "mode_c_word_ppl": 105.78,
+  "hybrid_bpc": 1.65,
+  "hybrid_word_ppl": 103.01,
   "trigram_same_data_bpc": 1.1653,
   "trigram_same_data_word_ppl": 26.4,
   "scored_texts": [

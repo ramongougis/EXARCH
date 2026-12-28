@@ -554,8 +554,9 @@ class HopfRecombinationKernel:
         max_candidates: int = 40,
         question_intent: Optional[str] = None,
         prefer_opener: bool = False,
+        last_host_id: Optional[int] = None,
     ) -> List[SpliceCandidate]:
-        """Generate & score Hopf-recombined Merge trees via Delta^c splicing."""
+        """Generate & score Hopf-recombined Merge trees via Delta^c splicing + Document-Adjacency continuity."""
         hosts = self.index.retrieve_similar_sentences(
             query_lemmas=query_lemmas,
             query_waveform=query_waveform,
@@ -565,6 +566,35 @@ class HopfRecombinationKernel:
             question_intent=question_intent,
             prefer_opener=prefer_opener,
         )
+        # Document-Adjacency Discourse Continuity: inject corpus-adjacent follow-up sentences
+        # (last_host_id + 1, +2) when coherent with the active thread so multi-sentence replies
+        # flow continuously within the same article/story rather than jumping across articles!
+        adj_bonus: Dict[int, float] = {}
+        if last_host_id is not None:
+            existing_sids = {h[0] for h in hosts}
+            n_total = len(self.index.sentences)
+            has_qwf = float(np.linalg.norm(query_waveform)) > 1e-12
+            for offset, bonus in ((1, 2.5), (2, 1.7)):
+                cand_sid = last_host_id + offset
+                if cand_sid >= n_total or (exclude_sent_ids and cand_sid in exclude_sent_ids):
+                    continue
+                s_adj = self.index.sentences[cand_sid]
+                txt_s = s_adj.surface_text.strip()
+                if not txt_s or txt_s.startswith("=") or len(txt_s) < 12:
+                    continue
+                overlap = len(set(s_adj.content_lemmas) & query_lemmas)
+                adj_wf = self.index.get_sentence_tree(cand_sid).waveform if has_qwf else None
+                cos = (
+                    self.grid.cosine_similarity(adj_wf, query_waveform)
+                    if (adj_wf is not None and float(np.linalg.norm(adj_wf)) > 1e-12)
+                    else 0.0
+                )
+                if overlap > 0 or cos >= 0.24:
+                    adj_bonus[cand_sid] = bonus
+                    if cand_sid not in existing_sids:
+                        hosts.insert(0, (cand_sid, overlap, float(overlap), cos))
+                        existing_sids.add(cand_sid)
+
         candidates: List[SpliceCandidate] = []
 
         for sid, _host_n_sim, _host_idf, _host_wf in hosts:
@@ -849,6 +879,12 @@ class HopfRecombinationKernel:
                             query_waveform=query_waveform,
                         )
                     )
+
+        if adj_bonus:
+            for cand in candidates:
+                b = adj_bonus.get(cand.host_sent_id, 0.0)
+                if b > 0.0:
+                    cand.energy = float(cand.energy - b)
 
         candidates.sort(key=lambda c: c.energy)
         return candidates[:max_candidates]

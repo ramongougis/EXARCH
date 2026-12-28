@@ -292,6 +292,7 @@ class HybridCognitiveRouter:
         results: List[HybridSentence] = []
         ground_energy: Optional[float] = None
         topic_anchors: Set[int] = set(analysis.content_lemma_ids)
+        last_host_id: Optional[int] = None
         orig_factual = self.engine.cfg.factual_mode
 
         try:
@@ -339,6 +340,7 @@ class HybridCognitiveRouter:
                         top_hosts=8,
                         question_intent=analysis.question_intent,
                         prefer_opener=(step_idx == 0),
+                        last_host_id=last_host_id if step_idx >= 1 else None,
                     )
                     cands = [c for c in cands if c.result_tree.lemma_hash not in used_hashes]
 
@@ -405,6 +407,7 @@ class HybridCognitiveRouter:
                             route_tag = "SPLICE" if cand.splices else "FACT"
 
                         used_hosts.add(cand.host_sent_id)
+                        last_host_id = cand.host_sent_id
                         if use_memory:
                             reg.used_hosts.add(cand.host_sent_id)
 

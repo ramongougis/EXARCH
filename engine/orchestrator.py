@@ -436,6 +436,148 @@ class AlgebraicDerivationEngine:
         text = self.residue.realize_to_text(leaf_yield, feats_overrides=overrides)
         return text, root, history
 
+    def generate_open_numeration(
+        self,
+        prompt: str,
+        beam_width: int = 16,
+        seed: Optional[int] = None,
+    ) -> Tuple[str, SyntacticObject, List[str], List[TransitionCandidate]]:
+        """True Open-Numeration Mode A: synthesize a brand-new sentence from raw word atoms
+        (ZERO host sentences, ZERO donor subtrees) by sampling a resonant Agent/Verb/Patient/PP
+        numeration from CorpusWaveletBank + verb_role_profiles, then deriving via Mode A Beam Search!"""
+        rng = np.random.default_rng(self.cfg.seed if seed is None else seed)
+        analysis = self.index.analyze_prompt(prompt)
+        q_wf = analysis.waveform
+        has_qwf = float(np.linalg.norm(q_wf)) > 1e-12
+        wb = self.wavelet_bank
+        profiles = getattr(wb, "verb_role_profiles", {})
+
+        def _lemma_upos(lid: int) -> str:
+            lem = self.index.lexicon.lemma_string(lid)
+            _, u, _ = self.index._fallback_lemmatize(lem.lower())
+            if u == "VERB":
+                return "VERB"
+            if u in ("NOUN", "PROPN", "ADJ"):
+                return u
+            if (lid, "nsubj") in profiles or (lid, "obj") in profiles:
+                return "VERB"
+            return u
+
+        subj_lid: Optional[int] = None
+        obj_lid: Optional[int] = None
+        verb_lid: Optional[int] = None
+        adj_lids: List[int] = []
+        place_lid: Optional[int] = None
+
+        for lid in analysis.content_lemma_ids:
+            u = _lemma_upos(lid)
+            if u in ("NOUN", "PROPN") and subj_lid is None:
+                subj_lid = lid
+            elif u == "VERB" and verb_lid is None:
+                verb_lid = lid
+            elif u == "ADJ" and len(adj_lids) < 2:
+                adj_lids.append(lid)
+            elif u in ("NOUN", "PROPN") and obj_lid is None and lid != subj_lid:
+                obj_lid = lid
+
+        neigh_lids: List[int] = []
+        lw_mat = getattr(wb, "lemma_waveforms", None)
+        if has_qwf and lw_mat is not None and len(lw_mat) > 1:
+            q_norm = float(np.linalg.norm(q_wf))
+            if isinstance(lw_mat, dict):
+                scored = [
+                    (self.grid.cosine_similarity(wf, q_wf), lid)
+                    for lid, wf in lw_mat.items()
+                    if self.index.is_content_lemma(lid)
+                ]
+                scored.sort(key=lambda x: -x[0])
+                neigh_lids = [lid for _, lid in scored[:80]]
+            else:
+                norms = np.linalg.norm(lw_mat, axis=1) + 1e-12
+                sims = (lw_mat @ q_wf) / (norms * q_norm)
+                top_idx = np.argsort(-sims)[:160]
+                for lid_i in top_idx:
+                    lid = int(lid_i)
+                    if not self.index.is_content_lemma(lid):
+                        continue
+                    lem = self.index.lexicon.lemma_string(lid)
+                    if not lem.isalpha() or len(lem) < 3:
+                        continue
+                    neigh_lids.append(lid)
+                    if len(neigh_lids) >= 80:
+                        break
+
+        if subj_lid is None:
+            for lid in neigh_lids:
+                if _lemma_upos(lid) in ("NOUN", "PROPN"):
+                    subj_lid = lid
+                    break
+        if subj_lid is None:
+            subj_lid = self.index.lexicon.lemma_rank("fox")
+
+        if verb_lid is None and profiles:
+            subj_wf = wb.get_lemma_waveform(subj_lid)
+            v_cands = []
+            for (vlid, role), proto in profiles.items():
+                if role != "nsubj":
+                    continue
+                vlem = self.index.lexicon.lemma_string(vlid).lower()
+                if not vlem.isalpha() or vlem in ("be", "have", "do", "say", "get", "go", "make"):
+                    continue
+                if (vlid, "obj") not in profiles:
+                    continue
+                res = self.grid.cosine_similarity(subj_wf, proto)
+                if has_qwf:
+                    res = 0.65 * res + 0.35 * self.grid.cosine_similarity(wb.get_lemma_waveform(vlid), q_wf)
+                v_cands.append((res, vlid))
+            v_cands.sort(key=lambda x: -x[0])
+            if v_cands:
+                top_v = v_cands[: min(5, len(v_cands))]
+                verb_lid = top_v[int(rng.integers(0, len(top_v)))][1]
+        if verb_lid is None:
+            verb_lid = self.index.lexicon.lemma_rank("find")
+
+        if obj_lid is None:
+            obj_proto = profiles.get((verb_lid, "obj"))
+            pool = [lid for lid in neigh_lids if lid != subj_lid and _lemma_upos(lid) == "NOUN"]
+            if obj_proto is not None and pool:
+                pool.sort(key=lambda lid: -self.grid.cosine_similarity(wb.get_lemma_waveform(lid), obj_proto))
+            obj_lid = pool[0] if pool else self.index.lexicon.lemma_rank("stone")
+
+        for lid in neigh_lids:
+            if len(adj_lids) >= 2:
+                break
+            if lid not in (subj_lid, obj_lid, verb_lid) and lid not in adj_lids and _lemma_upos(lid) == "ADJ":
+                adj_lids.append(lid)
+        for lid in neigh_lids:
+            if lid not in (subj_lid, obj_lid, verb_lid) and lid not in adj_lids and _lemma_upos(lid) == "NOUN":
+                place_lid = lid
+                break
+
+        subj_lem = self.index.lexicon.lemma_string(subj_lid)
+        verb_lem = self.index.lexicon.lemma_string(verb_lid)
+        obj_lem = self.index.lexicon.lemma_string(obj_lid)
+
+        items: List[Tuple[str, str, str]] = []
+        subj_upos = "PROPN" if (subj_lem and subj_lem[0].isupper()) else "NOUN"
+        if subj_upos == "NOUN":
+            items.append(("the", "DET", "Definite=Def|PronType=Art"))
+        items.append((subj_lem, subj_upos, "Number=Sing"))
+        items.append((verb_lem, "VERB", "Mood=Ind|Tense=Past|VerbForm=Fin"))
+        items.append(("a", "DET", "Definite=Ind|PronType=Art"))
+        items.append((obj_lem, "NOUN", "Number=Sing"))
+        for alid in adj_lids[:2]:
+            items.append((self.index.lexicon.lemma_string(alid).lower(), "ADJ", "Degree=Pos"))
+        if place_lid is not None:
+            items.append(("in", "ADP", "_"))
+            items.append(("the", "DET", "Definite=Def|PronType=Art"))
+            items.append((self.index.lexicon.lemma_string(place_lid).lower(), "NOUN", "Number=Sing"))
+        items.append((".", "PUNCT", "_"))
+
+        bag_words = [w for w, _, _ in items]
+        text, root, hist = self.derive_from_numeration(items, use_beam=True, beam_width=beam_width)
+        return text, root, bag_words, hist
+
     def generate_continuation(
         self,
         prompt: str,
@@ -465,6 +607,7 @@ class AlgebraicDerivationEngine:
         self.last_stop_reason = None
         max_steps = max(n_sentences, self.cfg.max_auto_sentences) if self.cfg.auto_stop else n_sentences
         ground_energy: Optional[float] = None
+        last_host_id: Optional[int] = None
 
         for step_idx in range(max_steps):
             cands = self.recombination_kernel.propose_recombinations(
@@ -474,6 +617,7 @@ class AlgebraicDerivationEngine:
                 exclude_sent_ids=used_hosts,
                 question_intent=analysis.question_intent,
                 prefer_opener=(step_idx == 0),
+                last_host_id=last_host_id if step_idx >= 1 else None,
             )
             # Deduplicate repeated generalized sentence skeletons across turns & within continuation
             cands = [c for c in cands if c.result_tree.lemma_hash not in used_hashes]
@@ -521,6 +665,7 @@ class AlgebraicDerivationEngine:
                 ground_energy = cand.energy
 
             used_hosts.add(cand.host_sent_id)
+            last_host_id = cand.host_sent_id
             used_hashes.add(cand.result_tree.lemma_hash)
             if use_memory:
                 self.entity_register.used_hosts.add(cand.host_sent_id)
