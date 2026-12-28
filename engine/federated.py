@@ -77,12 +77,37 @@ class FederatedHopfEngine:
             sh.engine.entity_register.reset()
 
     def _score_shard(self, sh: ShardEntry, prompt: str) -> float:
+        import math, re
         idx = sh.engine.index
         ana = idx.analyze_prompt(prompt)
         if not ana.content_lemma_ids:
             return 1.0 if sh.name == self.last_shard_name else 0.0
-        # Score by actual corpus familiarity & multi-lemma co-occurrence density (avoids raw-IDF inversion
-        # where a rare word like 'fox' in Wikipedia outscores TinyStories where 'fox' actually lives!)
+
+        # Raw non-stopword prompt coverage: prevents TinyStories from stealing 'Tell me about Calcutta'
+        # or 'Roman Empire Mediterranean Sea' just because 'tell' or 'sea' has huge postings!
+        raw_words = [
+            w for w in re.findall(r"[A-Za-z][A-Za-z0-9'-]*", prompt)
+            if len(w) >= 2 and w.lower() not in {
+                "the", "and", "for", "with", "that", "this", "from", "about", "what", "when",
+                "where", "who", "why", "how", "tell", "more", "into", "over", "under", "across",
+                "was", "were", "are", "is", "has", "have", "had", "can", "will", "did", "does",
+                "you", "your", "me", "my", "our", "their", "they", "his", "her", "its",
+            }
+        ]
+        n_raw = max(1, len(raw_words))
+        matched_raw_frac = min(1.0, len(ana.content_lemma_ids) / n_raw)
+
+        # Bonus for actually knowing capitalized/rare proper entities in the prompt!
+        propn_hits = 0
+        rare_idf_sum = 0.0
+        for lid in ana.content_lemma_ids:
+            lem_s = idx.lexicon.lemma_string(lid)
+            idf_v = idx.lemma_idf.get(lid, 1.0)
+            if lem_s and lem_s[0].isupper() and lid in idx.lemma_to_sents:
+                propn_hits += 1
+            if idf_v >= 5.5 and lid in idx.lemma_to_sents:
+                rare_idf_sum += min(idf_v, 9.0)
+
         hits = idx.retrieve_similar_sentences(
             ana.content_lemma_ids,
             ana.waveform,
@@ -92,14 +117,18 @@ class FederatedHopfEngine:
         )
         if not hits:
             return 0.0
-        # Top-3 hit overlap fraction (n_shared / n_query_lemmas) + waveform cosine + match breadth
         n_q = max(1, len(ana.content_lemma_ids))
-        top_overlap = sum((h[1] / n_q) + 0.5 * h[2] + 0.4 * max(0.0, h[3]) for h in hits[:3]) / min(3, len(hits))
-        # Reward shards that have rich postings for the prompt's content lemmas
-        import math
-        postings_depth = sum(math.log1p(len(idx.lemma_to_sents.get(lid, ()))) for lid in ana.content_lemma_ids) / n_q
-        q_bonus = 0.6 if (ana.question_intent in ("WHAT_IS", "WHERE", "WHO", "WHY", "WHEN") and len(idx.lexicon) > 20000) else 0.0
-        return 3.0 * top_overlap + 0.25 * postings_depth + q_bonus
+        top_overlap = sum((h[1] / n_q) + 0.45 * h[2] + 0.35 * max(0.0, h[3]) for h in hits[:3]) / min(3, len(hits))
+        postings_depth = sum(min(math.log1p(len(idx.lemma_to_sents.get(lid, ()))), 6.0) for lid in ana.content_lemma_ids) / n_q
+        q_bonus = 0.8 if (ana.question_intent in ("WHAT_IS", "WHERE", "WHO", "WHY", "WHEN") and len(idx.lexicon) > 20000) else 0.0
+        return (
+            4.0 * matched_raw_frac
+            + 2.2 * propn_hits
+            + 0.35 * rare_idf_sum
+            + 2.4 * top_overlap
+            + 0.15 * postings_depth
+            + q_bonus
+        )
 
     def route(self, prompt: str) -> ShardEntry:
         if len(self.shards) == 1:

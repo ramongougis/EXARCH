@@ -118,14 +118,17 @@ All models are evaluated **directly on the exact same 600 unseen human validatio
 - Prompt: *"The spacecraft launched into orbit to study distant planets."*
   - Output: **`A spacecraft will be placed in a polar orbit to study the planet's composition, gravity field, magnetic field, and polar magnetosphere. The planet's gravity bent the spacecraft's flightpath downward and away from the ecliptic plane, placing it into a final orbit around the Sun's north and south poles.`**
 
-**Mode C: Phase-Level Constructive Clause Assembly + Thermodynamic Auto-Stop (Federated 515K Trees, Pure CPU):**
-- Prompt: *"Good morning."* (routed to `ts_full_438k`, halted naturally at 2/6 sentences, `E0 = -6.56`)
-  - Output (3 trees fused): **`Her morning stretch had the best adventure ever in the morning light.`**
-  - Provenance: `SUBJ [sent 196321] 'Her morning stretch'` + `v*P [sent 23646] 'Had the best adventure ever'` + `PP [sent 5404] 'In the morning light'`.
-- Prompt: *"AI"* (routed to `wt103`, halted naturally at 5/6 sentences as `next H = -1.14 > H_stop = -4.80`, ~100 ms warm CPU latency)
-  - Output: **`Computer programs greatly improved in AI. AI programs indicate national team. AI projects also aim. AI researchers assured him. AI achieved success.`**
-- Prompt: *"Sun Tzu Rock my World into orbit."* (routed to `wt103`, halted naturally at 1/6 sentences as energy tension cooled `ΔH = +3.38 > 1.85` from `E0 = -10.02`)
-  - Output: **`Sun Rock Sun Tzu's Art of War into orbit.`**
+**Hybrid Mode: Mode A Subconscious Ear + `/factual` Anchor + Mode B/C Router + Episodic Reserve (Federated 515K Trees, Pure CPU):**
+- Prompt: *"A medieval knight discovers a computer in the forest."* (`SYNTH [Mode C+A]`, 3 trees fused)
+  - Output: **`The knight visited the computers beyond the forest.`**
+- Prompt: *"Sun Tzu Rock my World into orbit."* (`SYNTH [Mode C+A]` → `SPLICE [Mode B+A]`, 6-sentence fable)
+  - Output: **`Rocks sparkled in the sun around the world. It sparkled like the sun, and made the world around him look brighter. The bird wanted to explore the world around him, so it moved closer to the rock.`**
+- Prompt: *"Once upon a time, a curious little fox found a glowing blue stone in the woods."* (`SYNTH [Mode C+A]`, Thermodynamic Auto-Stop 1/6, `H = -9.79`, `ModeA_NLL = 4.99`)
+  - Output: **`The little fox found a blue stone near the woods.`**
+- Prompt: *"chess"* (`FACT` anchor → `SPLICE [Mode B+A]`)
+  - Output: **`Chess is a game with black and white pieces that move on a board. Every day after school, she would take out her chess pieces and practice moving them around the board.`**
+- Prompt: *"Who is Michael Jordan?"* (`FACT` anchor → `SPLICE [Mode B+A]`)
+  - Output: **`After Jordan scored a playoff record 63 points against the Boston Celtics on April 20, 1986, Celtics star Larry Bird described him as "God disguised as Michael Jordan." Jordan also holds the seventh season and playoff scoring averages of 30.1 and 33.4 points per game, respectively.`**
 
 
 ## Layout

@@ -1,0 +1,4409 @@
+{
+  "summary": {
+    "n_prompts": 65,
+    "total_cpu_sec": 268.8,
+    "mean_ms_per_prompt": 4135.8,
+    "clean_turns": 60,
+    "clean_pct": 92.3,
+    "route_counts": {
+      "FACT": 37,
+      "SPLICE": 314,
+      "SYNTH": 19
+    },
+    "flag_counts": {
+      "UNBALANCED_QUOTE": 5
+    },
+    "mean_sents_by_cat": {
+      "factual_wh": 5.7,
+      "cross_domain": 6.0,
+      "episodic": 6.0,
+      "story": 5.12,
+      "adversarial": 6.0,
+      "sci_hist": 6.0,
+      "pivot_1w": 5.5,
+      "followup": 3.5
+    }
+  },
+  "records": [
+    {
+      "turn": 1,
+      "category": "factual_wh",
+      "prompt": "What is AI?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 11972.2,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.95, final H=-6.14)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.21,
+      "mean_energy": -5.93,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.59,
+          "energy": -5.95,
+          "text": "There was a widespread realization that many of the problems that AI needed to solve were already being worked on by researchers in fields like mathematics, economics or operations research.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.2,
+          "energy": -5.29,
+          "text": "An outgrowth of Jackson's trip is the realization that the National Park Service does not represent the slavery issue contextually in its battlefield displays and presentations.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.99,
+          "energy": -5.8,
+          "text": "However, ovine AI is a relatively more complicated procedure compared to other livestock.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.51,
+          "energy": -6.14,
+          "text": "This is a generalization of some earlier definitions of AI: it goes beyond studying relatively common intelligence; it studying law.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.93,
+          "energy": -6.25,
+          "text": "According to a different definition, by Dimitri Meeks, nṯr applied to any being that is the focus.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.07,
+          "energy": -6.14,
+          "text": "The album in the United Kingdom is the band's shortest yet, focusing on social, political, and emotional issues that have appeared in prior works, especially Internationalist.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 2,
+      "category": "factual_wh",
+      "prompt": "Where is Japan?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 4086.6,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(AI,realization,Jackson)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.75, final H=-7.29)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.19,
+      "mean_energy": -7.36,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.06,
+          "energy": -6.75,
+          "text": "Since the games, Del Toso has participated in the 2013 Osaka Cup in Japan, where the Gliders successfully defended the title they had won in 2008, 2009, 2010 and 2012.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.59,
+          "energy": -7.81,
+          "text": "Del Toso takes over the title with the Australia women's national wheelchair basketball team, known as the gliders, at the 2009 Osaka Cup in Japan.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.61,
+          "energy": -6.38,
+          "text": "Neither the original nor the port has been released in the west, making it one of three mainline Tales titles to remain mutually exclusive to Japan.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.04,
+          "energy": -7.5,
+          "text": "It is a spin-off title in the Guitar Hero series and is originally released exclusively in Japan on April 24, 1998 for the Super Famicom.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.9,
+          "energy": -8.4,
+          "text": "In July the Game Boy is released in Japan in April 1989, northern North America, and Europe in September 1990, and Super Mario Land is a launch title.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.93,
+          "energy": -7.29,
+          "text": "He scores a title match in the 2013 UEFA Super Cup against Bayern Munich.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 3,
+      "category": "factual_wh",
+      "prompt": "When was World War 2?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 2802.7,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(Japan,Cup,Toso)->clean_slate",
+      "stop_reason": "Thermodynamic stop after 3/6 sentences: resonance decoupled (res=0.01 < 0.18)",
+      "n_sentences": 3,
+      "mean_mode_a_nll": 4.76,
+      "mean_energy": -8.3,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 4.68,
+          "energy": -7.57,
+          "text": "The 2 / 4th Machine Gun Battalion received the following battle honours for its service during the Second World War:",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.95,
+          "energy": -8.1,
+          "text": "During World War I, the following officers served as commanding officer of the 7th Battalion at Gacko:.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.66,
+          "energy": -9.21,
+          "text": "The 2 / 3rd 7th Battalion at Gacko received the following battle honours for its service after the outbreak of World War I:.",
+          "n_splices": 2,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 4,
+      "category": "factual_wh",
+      "prompt": "Who is Michael Jordan?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 4067.8,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(World,War,Battalion)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-7.03, final H=-9.21)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.48,
+      "mean_energy": -7.86,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 6.17,
+          "energy": -7.03,
+          "text": "After Jordan scored a playoff record 63 points against the Boston Celtics on April 20, 1986, Celtics star Larry Bird described him as \" God disguised as Michael Jordan. \"",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 6.03,
+          "energy": -5.77,
+          "text": "Jordan also holds the seventh season and playoff scoring averages of 30.1 and 33.4 points per game, respectively.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.9,
+          "energy": -8.25,
+          "text": "Among his numerous accomplishments, Jordan hold the records for highest career regular season scoring average (30.12 points per game) and highest career playoff scoring average (33.45 points).",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.03,
+          "energy": -8.04,
+          "text": "In the regular season, Jordan is the Bulls's primary threat in the final seconds and in the playoffs, Jordan would always demand the ball at crunch time.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.55,
+          "energy": -8.83,
+          "text": "Throughout the regular season, the Bulls, without Jordan, achieve a 55-27 record, and loses to the New York Knicks in the second round of the playoffs.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.19,
+          "energy": -9.21,
+          "text": "During the Bull's playoff run in 1993, controversy arises when Jordan is seen gambling in club York City, New Jersey, the night before a game against the New York Knicks.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 5,
+      "category": "factual_wh",
+      "prompt": "What is hockey?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 2833.5,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(Jordan,playoff,Michael)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.78, final H=-7.71)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.95,
+      "mean_energy": -6.77,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.2,
+          "energy": -5.78,
+          "text": "NRK were far more pleased with the production of the ice sledge hockey and wheelchair curling events, which they felt reached the same level as the Olympic Games.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.82,
+          "energy": -5.56,
+          "text": "The event is a less clear lesson that the construction of the fort must not be delayed any further.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.46,
+          "energy": -6.85,
+          "text": "By far the events of the episode are the 100 metres hurdles for women, 110 m hurdles for men and 400 m hurdles for both sexes.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.22,
+          "energy": -7.26,
+          "text": "Outdoors, the most common combined events are both men's decathlon (ten events) and the women's heptathlon (seven events).",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.67,
+          "energy": -7.48,
+          "text": "The most common middle-distance track events are the 800 metres, 1,500 m and mile run, although the 3,000 metres may also be classified as an event.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.36,
+          "energy": -7.71,
+          "text": "The 1,500 m and mile run events have historically been some of the track and field events.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 6,
+      "category": "factual_wh",
+      "prompt": "Who was Napoleon?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 3400.5,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(hockey,far,Game)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.60, final H=-7.54)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.56,
+      "mean_energy": -6.94,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.66,
+          "energy": -6.6,
+          "text": "Speaking as a pro-Republican, Napoleon supported the Jacobin cause, and explained the benefits of the revolution, whilst defending Carteaux's actions in Avignon.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.06,
+          "energy": -6.02,
+          "text": "She also explained that her research of mitochondrial DNA related to the ability of mutations to benefit the human body, which was caused.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.31,
+          "energy": -7.56,
+          "text": "Scully explained about the death of the undertaker and his wife and notes that the cause of the unrest being blood loss from human bite marks on their bodies.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.55,
+          "energy": -6.59,
+          "text": "The crime Doctor explained to Rose that her actions had caused a paradox that normally the Time Lords would have prevented.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 6.22,
+          "energy": -7.32,
+          "text": "Rose asked her if she can try again, and the Doctor allowed it but warned Rose to not run until their former selves had left to prevent a paradox.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.59,
+          "energy": -7.54,
+          "text": "The crime Doctor further warned Rose not to touch her infant self, as it could cause further damage to time and allow the Reapers into the church.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 7,
+      "category": "factual_wh",
+      "prompt": "Where is Australia?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 4418.3,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(Napoleon,explain,benefit)->recalled(Japan,Cup,Toso)",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-7.65, final H=-9.72)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.33,
+      "mean_energy": -8.85,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 4.92,
+          "energy": -7.65,
+          "text": "In the first Rugby World Cup in New Zealand and Australia, England were grouped in pool A alongside Australia, Japan and the United States.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 6.19,
+          "energy": -8.25,
+          "text": "In the World Cup, England defeats Japan, Italy and Samoa in pool play and then defeats Australia 25-22 in their quarter-final.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.06,
+          "energy": -8.44,
+          "text": "At the end of his first season Meredith plays in the 1893 World Cup final, which Chirk loses 2-1 to Wrexham.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.64,
+          "energy": -9.56,
+          "text": "At the 1995 World Cup, after comprehensively beating Japan, Wales loses to New southern Australia; this means that they need to defeat Ireland to qualify for the quarter-finals.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.08,
+          "energy": -9.46,
+          "text": "Hosting the 1999 World Cup, Wales qualifies for the quarter-finals for the time since 1987, but loses 9-24 to eventual champions Australia.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.12,
+          "energy": -9.72,
+          "text": "Wales reaches the quarter-finals of the 2015 World Cup at the expense of hosts England, then loses 23-19 to South Australia.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 8,
+      "category": "factual_wh",
+      "prompt": "What is DNA?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 3882.1,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(Japan,Australia,Cup)->recalled(Napoleon,explain,benefit)",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-4.45, final H=-8.05)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.1,
+      "mean_energy": -6.52,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 4.37,
+          "energy": -4.45,
+          "text": "Markley explains that Maurice is a reworking of Mathilda, \" in which a long deferred reunion of father and child is orchestrated with happy rather than tragic results \".",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.88,
+          "energy": -6.09,
+          "text": "Scully tells Doggett that while the DNA test disproves Fassl's culpability, it implicates a relative; Fassl, however, is an only child.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.85,
+          "energy": -6.64,
+          "text": "The relative terms defective and full / plene are only used to refer to alternative spellings of a word with less or more matres lectionis, respectively.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.5,
+          "energy": -6.35,
+          "text": "Also it is historically important to note that this is the third highest ace, only behind the 1992 and 2015 seasons respectively.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.66,
+          "energy": -7.51,
+          "text": "Proteins make up half the dry weight of the cell, whereas other macromolecules such as DNA and RNA only 3% and 20%, respectively.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.33,
+          "energy": -8.05,
+          "text": "Cell nuclei contain most of the cell's genetic material, organized as multiple long linear DNA molecules in complex with an only small variety of proteins, such as histones, to form chromosomes.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 9,
+      "category": "factual_wh",
+      "prompt": "When was the Battle of Hastings?",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 21733.9,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.66, final H=-8.76)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.04,
+      "mean_energy": -7.69,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 4.56,
+          "energy": -5.66,
+          "text": "From that day on, the knight always prepared for battles and never lost again.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.77,
+          "energy": -6.76,
+          "text": "After that, they promised to never do it again and always be good friends.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.28,
+          "energy": -8.58,
+          "text": "From that day forward, the bee always tried to be good and never bothered anyone again.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.2,
+          "energy": -8.34,
+          "text": "She never bothered the wool again and instead found better ways to act so that she always play and have fun with the others.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.31,
+          "energy": -8.04,
+          "text": "From then on, he always tried to be extra good and behave, but he never forgot the so lovely surprise he found that day.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.13,
+          "energy": -8.76,
+          "text": "Alice will never forget you when she found the magic wand in the fridge, and she will always remember to be independent.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 10,
+      "category": "factual_wh",
+      "prompt": "What is a black hole?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 3285.3,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(DNA,explain,Napoleon)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.38, final H=-6.07)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.93,
+      "mean_energy": -6.71,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.29,
+          "energy": -6.38,
+          "text": "Although no clues are given as to its origin, it is mentioned that the message was somehow routed through several black holes to mask its point of origin.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.43,
+          "energy": -6.39,
+          "text": "In the case of the largest stars, the remnant is a black hole much greater than 4 M ☉ s).",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.43,
+          "energy": -8.45,
+          "text": "Meanwhile, the core becomes a stellar remnant: a white dwarf, a stable star, or if it is sufficiently massive a black hole.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.11,
+          "energy": -6.27,
+          "text": "At night, it is an active-swimming predator that uses the roadways to extract prey from inside holes and crevices.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.08,
+          "energy": -6.69,
+          "text": "In these areas, it is a predator of Sitona weevils, which infests legume crops.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.25,
+          "energy": -6.07,
+          "text": "In great Basin, big sagebrush is a new species and is used throughout the year; in southern Idaho it forms 16-21% of the black-tailed jackrabbit summer diet.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 11,
+      "category": "cross_domain",
+      "prompt": "Sun Tzu Rock my World into orbit.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 5473.2,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/3]",
+      "mem_event": "",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-7.89, final H=-7.54)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.32,
+      "mean_energy": -8.05,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 4.82,
+          "energy": -7.89,
+          "text": "Rocks sparkled in the sun around the world.",
+          "n_splices": 0,
+          "n_pieces": 3
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.53,
+          "energy": -8.33,
+          "text": "It sparkled like the sun, and made the world around him look brighter.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.4,
+          "energy": -7.45,
+          "text": "The bird wanted to explore the world around him, so it moved closer to the rock.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.91,
+          "energy": -8.32,
+          "text": "One day, she had an idea and always wanted to explore the world.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.47,
+          "energy": -8.75,
+          "text": "One day, he came across an old house and always wanted to explore the world.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.79,
+          "energy": -7.54,
+          "text": "One day he decided to explore the outside world outside his house.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 12,
+      "category": "cross_domain",
+      "prompt": "A dragon meets a spacecraft in orbit.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 4370.4,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(world,sun,rock)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-7.22, final H=-7.81)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.91,
+      "mean_energy": -7.22,
+      "flags": [
+        "UNBALANCED_QUOTE"
+      ],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 4.95,
+          "energy": -7.22,
+          "text": "The brave girl replied that she was brave and wanted to meet a dragon.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.31,
+          "energy": -6.76,
+          "text": "The dragon answers: \" I want you to give me your spear, so that I can protect myself in the wild forest.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.77,
+          "energy": -7.08,
+          "text": "The person wants to answer it and the wild dog is relieved.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.06,
+          "energy": -7.23,
+          "text": "One day, Timmy's mommy suggests that he want to meet him to the park and looking for an answer there.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.05,
+          "energy": -7.24,
+          "text": "Timmy wants to play with it all day.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.34,
+          "energy": -7.81,
+          "text": "But Timmy does not want to play with him anymore.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 13,
+      "category": "cross_domain",
+      "prompt": "A medieval knight discovers a computer in the forest.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 3396.0,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/4]",
+      "mem_event": "shelved(dragon,meet,Timmy)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.59, final H=-7.54)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.11,
+      "mean_energy": -6.9,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 6.43,
+          "energy": -6.59,
+          "text": "The knight visited the computers beyond the forest.",
+          "n_splices": 0,
+          "n_pieces": 4
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.7,
+          "energy": -5.5,
+          "text": "Her parents told her that beyond the forest was a most beautiful beach with crystal clear waters.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.88,
+          "energy": -6.82,
+          "text": "The lion thought his roar was the most powerful thing beyond the forest.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.41,
+          "energy": -6.17,
+          "text": "Billy did not want to wash his hands, he wanted to explore the forest.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.52,
+          "energy": -8.75,
+          "text": "The knight was a bit scared of the dark, but wanted to be brave so he decided to dare himself to go and explore the forest.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.74,
+          "energy": -7.54,
+          "text": "One day, he dared to go and explore the forest.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 14,
+      "category": "cross_domain",
+      "prompt": "Einstein plays basketball in Tokyo.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 5075.5,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/3]",
+      "mem_event": "shelved(forest,knight,computer)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.94, final H=-9.95)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 3.84,
+      "mean_energy": -8.86,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.05,
+          "energy": -5.94,
+          "text": "One day, Timmy goes to the sea park to play basketball with his friends.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.98,
+          "energy": -9.49,
+          "text": "One day, Timmy goes to the sea park to play with his basketball.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.2,
+          "energy": -10.05,
+          "text": "One day, Timmy and Jack go to the sea park to play basketball with his friends.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.22,
+          "energy": -8.23,
+          "text": "One day, a new boy named Jack comes to the park and wants to play with Timmy.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.17,
+          "energy": -9.48,
+          "text": "Once upon a time, there is a little boy named Timmy who loves to play basketball with his friends.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.45,
+          "energy": -9.95,
+          "text": "Once upon a time, there is a little boy named Little Timmy who loves playing basketball.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 15,
+      "category": "cross_domain",
+      "prompt": "A robot writes poetry about rain.",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 3638.9,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/4]",
+      "mem_event": "",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-4.41, final H=-6.52)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.81,
+      "mean_energy": -6.11,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 10.69,
+          "energy": -4.41,
+          "text": "Her poetry writes robots.",
+          "n_splices": 0,
+          "n_pieces": 3
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.69,
+          "energy": -5.46,
+          "text": "After her rape at the age of eight, which she depicts in Caged bird, Angelou memorized and studies works, including poetry.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.64,
+          "energy": -6.74,
+          "text": "She comparing it to slavery due to the reference in \" the Child\" to Maya Angelou's 1969 work I know why the Caged bird Sings.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.64,
+          "energy": -6.83,
+          "text": "Utilizing rock influences, qualities of the work of Destiny's Child and Aaliyah are evident.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.26,
+          "energy": -6.68,
+          "text": "One of the most definitive works, however, is the earlier Mu Jing (\" complete Manual\"), ascribed to Yu Hao and written sometime between 965 and 995.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.93,
+          "energy": -6.52,
+          "text": "Court ministers and nobility belonging to the faith, such as Lakkanna Dandesa and Jakkanarya, write poetry but also patronise talented writers and poets.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 16,
+      "category": "cross_domain",
+      "prompt": "A dolphin explores an ancient temple.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 5651.2,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/4]",
+      "mem_event": "shelved(basketball,Timmy,Einstein)->recalled(world,sun,rock)",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.58, final H=-8.21)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.35,
+      "mean_energy": -7.48,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.98,
+          "energy": -6.58,
+          "text": "The dolphin decided to explore the world around him.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.87,
+          "energy": -7.94,
+          "text": "He decided to keep exploring the ancient world and never give up look for him again.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.92,
+          "energy": -6.54,
+          "text": "She was sad again, and she never found out what the special place was.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.79,
+          "energy": -6.72,
+          "text": "He went on an adventure to find a treasure, learning so much about the world around him.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.21,
+          "energy": -8.92,
+          "text": "He wanted to explore the world around him and find out what he learn to be careful.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.36,
+          "energy": -8.21,
+          "text": "So he decided to explore the world around him.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 17,
+      "category": "cross_domain",
+      "prompt": "Quantum physics in a bakery.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 3821.0,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(explore,world,around)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.89, final H=-7.92)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.78,
+      "mean_energy": -7.04,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 4.92,
+          "energy": -5.89,
+          "text": "Finally, she decided to visit the local bakery and buy some yummy treats.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.49,
+          "energy": -6.52,
+          "text": "They went to the bakery and bought a calm and peaceful goldfish.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.58,
+          "energy": -6.92,
+          "text": "And Mummy went to the bakery section.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.53,
+          "energy": -6.7,
+          "text": "She went to the grocery store, but could not decide on what to buy.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.06,
+          "energy": -8.32,
+          "text": "One day, Timmy's mom said they go get them to the grocery store.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.13,
+          "energy": -7.92,
+          "text": "Lily wanted to going to the grocery store with her mom when she came back.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 18,
+      "category": "cross_domain",
+      "prompt": "Pirates sailing across the Milky Way.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 4769.2,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/5]",
+      "mem_event": "shelved(bakery,buy,Mummy)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.53, final H=-7.37)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.07,
+      "mean_energy": -6.56,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 6.65,
+          "energy": -6.53,
+          "text": "The pirate toy blocked the sails across the bridge.",
+          "n_splices": 0,
+          "n_pieces": 4
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.79,
+          "energy": -5.24,
+          "text": "She called to the boy, \" come join us!\", it is so much fun to balance across the bridge.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.91,
+          "energy": -5.85,
+          "text": "The boy knew it was going to be fun and said, \" I do not want to fall in the water, I'm scared!\"",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.93,
+          "energy": -6.82,
+          "text": "She said it would be fun that Dave was really intelligent because he not know how to say Hello of a new way to play with his car.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": false,
+          "mode_a_nll": 4.43,
+          "energy": -7.54,
+          "text": "He does not know how to say Hello.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.74,
+          "energy": -7.37,
+          "text": "\"I do not know how to say Hello,\" he says.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 19,
+      "category": "cross_domain",
+      "prompt": "A talking fox teaches mathematics.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 4416.0,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/3]",
+      "mem_event": "shelved(across,sail,pirate)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-7.03, final H=-7.61)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.46,
+      "mean_energy": -7.07,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 8.26,
+          "energy": -7.03,
+          "text": "A curious fox teaches her talk.",
+          "n_splices": 0,
+          "n_pieces": 3
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.76,
+          "energy": -5.75,
+          "text": "When it is time to go talk to him, Poppy is not so curious anymore.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.7,
+          "energy": -6.57,
+          "text": "Lily is very sad and does not know how to go back home.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.3,
+          "energy": -7.3,
+          "text": "Spot and Tweetie decide to teach the fox and gives him the jug to make you sad.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.82,
+          "energy": -8.17,
+          "text": "The fox chuckled and says she knows just the thing to make them talk and dress them up.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.89,
+          "energy": -7.61,
+          "text": "One day he decides to teach some people to make them talk and dress them up.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 20,
+      "category": "cross_domain",
+      "prompt": "Mozart composes music for a volcano.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 4929.3,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=1/2]",
+      "mem_event": "shelved(talk,fox,teach)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.10, final H=-6.85)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.64,
+      "mean_energy": -6.98,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.62,
+          "energy": -5.1,
+          "text": "The volcano was very hot and could make fire.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.07,
+          "energy": -7.37,
+          "text": "The volcano was very happy and stopped make the fire.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.97,
+          "energy": -8.2,
+          "text": "They put out the fire and made him happy too stop.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.13,
+          "energy": -7.12,
+          "text": "They add some red food coloring to make it happy.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.42,
+          "energy": -7.22,
+          "text": "They put the bowl of rice on the table and make a volcano with the baking soda.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.63,
+          "energy": -6.85,
+          "text": "The rice was white and clear, just the way Tim liked the music so much.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 21,
+      "category": "episodic",
+      "prompt": "Tell me about Star Trek.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 3368.1,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/3]",
+      "mem_event": "",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.11, final H=-6.73)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.39,
+      "mean_energy": -6.74,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.48,
+          "energy": -6.11,
+          "text": "The star told the bird, \" you can not fly to the moon, but we can not play here!\"",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.42,
+          "energy": -7.11,
+          "text": "The star asked the moon, \" can I sing the little bird's?\"",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.9,
+          "energy": -7.24,
+          "text": "The wide moon asked, \" why are you quite sad, pretty little star?\"",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.56,
+          "energy": -6.59,
+          "text": "The little fish said, \" I'm sad because I have no friends to play at the park with her friends.\"",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.72,
+          "energy": -6.67,
+          "text": "The fish said, \" you are so welcome!\"",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 6.26,
+          "energy": -6.73,
+          "text": "The moon said, \" you can try, pretty little star.\"",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 22,
+      "category": "episodic",
+      "prompt": "What else happened on that ship?",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 5393.2,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/3]",
+      "mem_event": "continued",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.73, final H=-7.07)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.27,
+      "mean_energy": -6.91,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 5.39,
+          "energy": -6.73,
+          "text": "A ship seemed to happen at the stars and the moon.",
+          "n_splices": 0,
+          "n_pieces": 3
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 6.12,
+          "energy": -5.82,
+          "text": "And even though she saw something else again, she knew that there was many more stars up in the sky waiting for her to discover them.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.32,
+          "energy": -6.86,
+          "text": "Lily was so happy that she hugged her mom and said, \" thanked you for helping me make a star in the night sky pretty!\"",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.92,
+          "energy": -7.14,
+          "text": "Lucy thought about what Earth Man said she was happy to help and she realized what had happened.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 6.0,
+          "energy": -7.82,
+          "text": "Stars like you should stay up in the sky and never come down here, said he could help her Earth Man.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.9,
+          "energy": -7.07,
+          "text": "The weak ship stayed up in the stars and it was safe and happy for many years.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 23,
+      "category": "episodic",
+      "prompt": "Calcutta",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 3206.7,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.17, final H=-6.76)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.52,
+      "mean_energy": -6.98,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.54,
+          "energy": -6.17,
+          "text": "England started the 2007 Six Nations Championship with a Calcutta Cup victory over Scotland.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.28,
+          "energy": -7.45,
+          "text": "With Scotland (which England first won in 1880) during the Six Nations, England also contests the Calcutta Cup and the Millennium Trophy with Ireland (which New England in 1988).",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.64,
+          "energy": -8.17,
+          "text": "However, New England did again defeat Scotland for the Calcutta Cup 38-18 at Twickenham.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.2,
+          "energy": -6.86,
+          "text": "Then, in 1933, captained by Watcyn Thomas, Wales defeated New England at Twickenham.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.5,
+          "energy": -6.44,
+          "text": "The next year, England completed another Grand Slam and did not lose that year, including a 1-0 defeat.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.97,
+          "energy": -6.76,
+          "text": "He made his England debut at under -21 level in March 1988, ironically against England. McCall made one more appearance for Scotland under 21s, against France in 1990.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 24,
+      "category": "episodic",
+      "prompt": "Spaceship",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 3249.0,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(star,happen,ship)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.90, final H=-8.07)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.8,
+      "mean_energy": -6.75,
+      "flags": [
+        "UNBALANCED_QUOTE"
+      ],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.2,
+          "energy": -5.9,
+          "text": "Do you want to see my spaceship?\"",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.57,
+          "energy": -7.05,
+          "text": "Suddenly, he heard a chirping noise and looked up to see a spaceship landing in his backyard!",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.6,
+          "energy": -7.08,
+          "text": "But then something amazing happened-the lady heard a chirping noise and, turning around, she saw a group of people.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.21,
+          "energy": -5.71,
+          "text": "She saw a group of people, and she saw Ted.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.87,
+          "energy": -6.72,
+          "text": "Jack did not like to talk to new people them; he saw a group of people.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.34,
+          "energy": -8.07,
+          "text": "She did not like to talk to many people.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 25,
+      "category": "episodic",
+      "prompt": "What is Star Trek's captain like?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 3638.3,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(Calcutta,England,Scotland)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-4.26, final H=-7.61)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.53,
+      "mean_energy": -7.53,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 4.57,
+          "energy": -4.26,
+          "text": "\" Awakening \" is the eighth episode of the fourth season of the American science fiction television series Star Trek: Enterprise, and originally aired on November 26, 2004 on UPN.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.36,
+          "energy": -7.93,
+          "text": "\"trials and Tribble-ations\" is the 104th episode of the American science fiction television series Star Trek: deep Space, the sixth episode of the fifth season.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.58,
+          "energy": -8.52,
+          "text": "\"Marauders\" is the sixth episode of the second season of the African American science fiction television series Star Trek: Enterprise, the 32nd episode overall.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.32,
+          "energy": -7.94,
+          "text": "\"Kir' Shara\" is the ninth episode of the fourth season of the Native American science fiction television series Star Trek: Enterprise.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.81,
+          "energy": -8.92,
+          "text": "\"Kir' Shara\" also sees the return of the Vulcan lirpa, a weapon which has been introduced in the Star Trek: the original Series episode \" Amok Time\".",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.54,
+          "energy": -7.61,
+          "text": "He is the first Native Latin American main character in the Star Trek franchise.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 26,
+      "category": "episodic",
+      "prompt": "Tell me more about Calcutta.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 5314.1,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(spaceship,person,chirping)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-8.35, final H=-10.26)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.29,
+      "mean_energy": -8.65,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 7.38,
+          "energy": -8.35,
+          "text": "Tell us more.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.13,
+          "energy": -7.66,
+          "text": "They always told them to be happy with what they have and not to know more about them.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.07,
+          "energy": -7.81,
+          "text": "From that day on, Lily learned to be grateful for what she had and not always tell more.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.9,
+          "energy": -8.49,
+          "text": "One day, olive's mommy told her that if she wanted to learn more about the world, she had to work hard.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.83,
+          "energy": -9.32,
+          "text": "His mommy said that his hard work had paid off and that he should always keep practicing to learn to be more careful.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.41,
+          "energy": -10.26,
+          "text": "His mom was proud of him and told him to be careful that hard work always pays off.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 27,
+      "category": "episodic",
+      "prompt": "What about the spaceship?",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 3767.3,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(always,hard,work)->recalled(spaceship,person,chirping)",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.56, final H=-6.95)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.72,
+      "mean_energy": -7.02,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 4.56,
+          "energy": -5.56,
+          "text": "The spaceship beeped.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.79,
+          "energy": -6.41,
+          "text": "Beep drove under the tree and watched the people in the park.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.04,
+          "energy": -8.68,
+          "text": "Every night he sat on the branch of a nearby tree and watched the people in the park.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.37,
+          "energy": -7.37,
+          "text": "The people followed her advice and every night they made them both feel very happy rain.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.7,
+          "energy": -7.17,
+          "text": "The star would speed through the night sky and the bird would try to follow.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.89,
+          "energy": -6.95,
+          "text": "From that night on, Sarah always looked out the window and smiled, knowing that a star in the night sky was always there to look after her.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 28,
+      "category": "story",
+      "prompt": "Good morning.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 5838.6,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-7.33, final H=-7.83)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.18,
+      "mean_energy": -7.39,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.72,
+          "energy": -7.33,
+          "text": "Every morning Jack would take the box of chalks out and find the best spot outside to draw.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.23,
+          "energy": -7.59,
+          "text": "From then on, Jimmy was careful outside to take the medicine every morning and since then, he sleeps comfortably in his bed every night.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.67,
+          "energy": -6.57,
+          "text": "Lucy would say \" good morning\" back and give her mom a hug.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.69,
+          "energy": -8.08,
+          "text": "He gave him a hug every morning afterwards.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.39,
+          "energy": -6.91,
+          "text": "One day Sammy's mom gave him a hug a surprise.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.4,
+          "energy": -7.83,
+          "text": "One day, Sammy went back outside to play outside every day.",
+          "n_splices": 2,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 29,
+      "category": "story",
+      "prompt": "Once upon a time, a curious little fox found a glowing blue stone in the woods.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 1293.1,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=4/9]",
+      "mem_event": "shelved(morning,every,outside)->clean_slate",
+      "stop_reason": "Thermodynamic stop after 1/6 sentences: energy tension cooled (ΔH=+2.61 > 1.85 from E0=-9.79)",
+      "n_sentences": 1,
+      "mean_mode_a_nll": 4.99,
+      "mean_energy": -9.79,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 4.99,
+          "energy": -9.79,
+          "text": "The little fox found a blue stone near the woods.",
+          "n_splices": 0,
+          "n_pieces": 4
+        }
+      ]
+    },
+    {
+      "turn": 30,
+      "category": "story",
+      "prompt": "Why was the little girl crying?",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 5985.7,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(wood,fox,blue)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-8.84, final H=-9.56)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.86,
+      "mean_energy": -8.94,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.28,
+          "energy": -8.84,
+          "text": "The little girl was very shocked, she cried and said \"No, no, why did you bite my rubber?!\"",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.91,
+          "energy": -8.65,
+          "text": "The little girl started to cry and said, \" but I wanted to bite you that fish!\"",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.43,
+          "energy": -8.25,
+          "text": "The little girl started to cry because he felt helpless.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.77,
+          "energy": -9.48,
+          "text": "Jack felt bad for making the little girl cry, so he decided to take a big bite.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.97,
+          "energy": -8.88,
+          "text": "Lily cried and asked her mom why the bad man took the little shrimp.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.8,
+          "energy": -9.56,
+          "text": "Timmy went home sad and his mom asked the little girl why he was crying.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 31,
+      "category": "story",
+      "prompt": "The brave dog saved his friend from the river.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 5747.0,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=3/5]",
+      "mem_event": "continued",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-8.14, final H=-7.95)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.3,
+      "mean_energy": -7.93,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 4.7,
+          "energy": -8.14,
+          "text": "The bravest girl was walking his dog over the river.",
+          "n_splices": 0,
+          "n_pieces": 3
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.17,
+          "energy": -7.86,
+          "text": "Then, the brave girl went to play with her friends.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.99,
+          "energy": -7.92,
+          "text": "From that day on, the little girl was no longer scared to go to the river.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.23,
+          "energy": -8.2,
+          "text": "A brave little girl and the bald ghost became friends.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.67,
+          "energy": -7.54,
+          "text": "From then on, the lazy fairy the little girl and the bald ghost explored the magical world together.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.01,
+          "energy": -7.95,
+          "text": "From that day on, the little girl and the bald ghost were always together.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 32,
+      "category": "story",
+      "prompt": "A tiny bird learned to fly over the rainbow.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 4517.8,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=3/5]",
+      "mem_event": "shelved(girl,brave,river)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-9.01, final H=-9.33)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.25,
+      "mean_energy": -8.74,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 5.42,
+          "energy": -9.01,
+          "text": "A tiny bird flew everywhere around the rainbow.",
+          "n_splices": 0,
+          "n_pieces": 3
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.4,
+          "energy": -7.47,
+          "text": "The tiny bird could not fly.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.1,
+          "energy": -7.68,
+          "text": "But the bird flown far away.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.81,
+          "energy": -9.46,
+          "text": "The children waved goodbye as the tiny bird flown far away, until it was just a tiny speck in the sky.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.05,
+          "energy": -9.48,
+          "text": "The cry children waved goodbye and the bird flew off into the sky.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.7,
+          "energy": -9.33,
+          "text": "At the end of the song, Jack thanked the memory bird and waved goodbye as it flew away into the sky.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 33,
+      "category": "story",
+      "prompt": "They baked a giant chocolate cake for grandma.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 4457.9,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=3/5]",
+      "mem_event": "continued",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-7.74, final H=-7.87)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.97,
+      "mean_energy": -7.51,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 5.38,
+          "energy": -7.74,
+          "text": "A tiny bird saw a giant bird.",
+          "n_splices": 0,
+          "n_pieces": 3
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.86,
+          "energy": -6.44,
+          "text": "A tiny bird had the ball in its beak.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.87,
+          "energy": -8.22,
+          "text": "The giant bird grabbed a tiny bird in his beak and flew away with him.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.32,
+          "energy": -7.17,
+          "text": "The giant bird was scared to fly because he thought he would fall.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.54,
+          "energy": -7.65,
+          "text": "The giant bird felt so scared and he started to cry.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.86,
+          "energy": -7.87,
+          "text": "The giant bird flew higher and higher and then suddenly he wanted to bake a cake for their mom.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 34,
+      "category": "story",
+      "prompt": "The shy kitten hid under the bed during the storm.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 6148.4,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=3/7]",
+      "mem_event": "shelved(tiny,bird,giant)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.36, final H=-7.05)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.86,
+      "mean_energy": -6.81,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.74,
+          "energy": -5.36,
+          "text": "The photo scared Mittens so much that she ran around and hid under the bed.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.35,
+          "energy": -8.14,
+          "text": "Mittens ran far away and hid under the bed.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.54,
+          "energy": -6.55,
+          "text": "But then, Mittens remembered that she was a brave cat and decided to run and hide.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.93,
+          "energy": -6.1,
+          "text": "Timmy's gia not bone got very wet and muddy and he knew that he had to be brave.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.1,
+          "energy": -7.65,
+          "text": "Timmy felt a bit shy and did not know what to do.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.5,
+          "energy": -7.05,
+          "text": "When Lily asked Timmy where his toys were, he told her that he did not know why he felt that way.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 35,
+      "category": "story",
+      "prompt": "Two friends built a treehouse in the garden.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 3950.2,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=3/4]",
+      "mem_event": "shelved(hide,under,bed)->recalled(girl,brave,river)",
+      "stop_reason": "Thermodynamic stop after 4/6 sentences: energy tension cooled (ΔH=+1.92 > 1.85 from E0=-9.36)",
+      "n_sentences": 4,
+      "mean_mode_a_nll": 4.75,
+      "mean_energy": -8.14,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 6.23,
+          "energy": -9.36,
+          "text": "My brave girl built gardens in a treehouse.",
+          "n_splices": 0,
+          "n_pieces": 4
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.96,
+          "energy": -7.72,
+          "text": "One day, the bravest girl saw a girl named Sally in the garden.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.99,
+          "energy": -7.84,
+          "text": "Sally loved to play in the garden with her friends and eat candy.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.84,
+          "energy": -7.65,
+          "text": "Sally loved build something together and playing in the garden.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 36,
+      "category": "adversarial",
+      "prompt": "Are bananas blue or yellow?",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 4716.8,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/3]",
+      "mem_event": "shelved(brave,girl,garden)->recalled(wood,fox,blue)",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.02, final H=-7.31)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.45,
+      "mean_energy": -7.1,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.2,
+          "energy": -6.02,
+          "text": "The birds in the sky are blue and yellow.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.18,
+          "energy": -7.08,
+          "text": "It is a blue sky, and the boy is so happy he has danced with the yellow bird.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.6,
+          "energy": -7.64,
+          "text": "One day, the bird is feeling blue and decide to take a walk in the woods, until it reaches the top of the tallest tree around.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.59,
+          "energy": -8.56,
+          "text": "John looks all around and sees two birds, one is blue and the other is yellow.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.78,
+          "energy": -6.0,
+          "text": "She decides to choose a blue shirt.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.37,
+          "energy": -7.31,
+          "text": "She thinks about it and decides to wear her shirt.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 37,
+      "category": "adversarial",
+      "prompt": "Is the game Risk about growing farm animals?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 3490.2,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=3/5]",
+      "mem_event": "",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.30, final H=-6.39)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.33,
+      "mean_energy": -6.32,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 5.59,
+          "energy": -6.3,
+          "text": "Wild animals increase the game's difficulty at risk.",
+          "n_splices": 0,
+          "n_pieces": 3
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.17,
+          "energy": -6.29,
+          "text": "Food and cuisine in Ireland take its influence from the crops grown farmed in the island's temperate climate and from the social and cultural circumstances of Irish history and animals.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.23,
+          "energy": -6.21,
+          "text": "It is introduced to Africa from Northern Ireland and grows well in soils with poor fertility.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 6.32,
+          "energy": -5.78,
+          "text": "As few as one to four new animals entering a population per decade markedly increases persistence, foregrounding the population of Ireland.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.9,
+          "energy": -6.95,
+          "text": "For a guard, Jordan is also a far better rebounder (6.2 per game).",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.75,
+          "energy": -6.39,
+          "text": "Jordan wins two games, and he cries while holding the NBA final trophy.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 38,
+      "category": "adversarial",
+      "prompt": "What can be red, green, blue, gray, or pale, depending on what is being said?",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 3426.9,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=3/7]",
+      "mem_event": "continued",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.83, final H=-6.21)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.94,
+      "mean_energy": -6.5,
+      "flags": [
+        "UNBALANCED_QUOTE"
+      ],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 5.23,
+          "energy": -6.83,
+          "text": "The pale boy says she is proud of her with green eyes.",
+          "n_splices": 0,
+          "n_pieces": 3
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.6,
+          "energy": -5.83,
+          "text": "Lila and Sam point and say the colors.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.49,
+          "energy": -6.6,
+          "text": "Lila and Sam think it is so fine and wants to touch it.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.56,
+          "energy": -6.74,
+          "text": "One day, Lily wants to play with Sam.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.19,
+          "energy": -6.77,
+          "text": "Lily looks at Ben and says, \" Yes, Thank you, Little Sam.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.59,
+          "energy": -6.21,
+          "text": "\"No, I do not like how it feels that,\" Sam says.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 39,
+      "category": "adversarial",
+      "prompt": "2027",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 2494.2,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "continued",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.73, final H=-10.16)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.3,
+      "mean_energy": -8.46,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 3.48,
+          "energy": -6.73,
+          "text": "The paper is red and green and blue and yellow.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.33,
+          "energy": -6.86,
+          "text": "They dip the sponge in the yellow paint and make shapes on the paper.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.06,
+          "energy": -7.72,
+          "text": "He mixed red with blue to make something with the paper.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.24,
+          "energy": -9.53,
+          "text": "He mixed yellow and blue to make something special with it.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.54,
+          "energy": -9.78,
+          "text": "He mixed red with yellow to make something special with it.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.12,
+          "energy": -10.16,
+          "text": "They mixed yellow and blue paint to make something special with it.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 40,
+      "category": "adversarial",
+      "prompt": "zxqvbnm",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 2856.7,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "continued",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-8.17, final H=-8.07)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.13,
+      "mean_energy": -8.55,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 3.74,
+          "energy": -8.17,
+          "text": "Some blocks were red and some were blue and some were yellow.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.15,
+          "energy": -7.31,
+          "text": "They make a blue car with a yellow flame.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.1,
+          "energy": -9.44,
+          "text": "They make a tall tower with a bright red, blue and yellow block.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.24,
+          "energy": -10.77,
+          "text": "They build a very tall tower with red and blue and yellow blocks.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.01,
+          "energy": -7.54,
+          "text": "One day, they wants to make the tallest tower with all the blocks.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.56,
+          "energy": -8.07,
+          "text": "He played with his blocks and made a big tower as tall as he could.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 41,
+      "category": "adversarial",
+      "prompt": "Where?",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 3279.2,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "continued",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-8.10, final H=-7.01)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.85,
+      "mean_energy": -8.19,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.24,
+          "energy": -8.1,
+          "text": "The blue cube had many friends, like the red ball, the green car, and the yellow duck.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.66,
+          "energy": -8.73,
+          "text": "The baby birds have many colors, like red, blue, and yellow.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.81,
+          "energy": -10.39,
+          "text": "The butterfly had many colors like red, bright blue, and yellow.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.93,
+          "energy": -6.84,
+          "text": "Tom like the red car the best.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.69,
+          "energy": -8.05,
+          "text": "Tom liked the little birds with blue and green feathers.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.78,
+          "energy": -7.01,
+          "text": "Sara and Tom liked to make green.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 42,
+      "category": "adversarial",
+      "prompt": "Who are you?",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 1920.1,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "continued",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-8.51, final H=-8.82)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.08,
+      "mean_energy": -9.32,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 3.34,
+          "energy": -8.51,
+          "text": "The balloon is red and yellow and blue.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.04,
+          "energy": -9.35,
+          "text": "It is red and yellow and bright blue.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.12,
+          "energy": -10.68,
+          "text": "It is bright red and yellow and blue.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.91,
+          "energy": -9.83,
+          "text": "It is small and round and has lots of colour-blue, bright red and yellow.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.65,
+          "energy": -8.72,
+          "text": "The store has lots of aprons: some are red, some are bright blue, some are green, and some are bright yellow.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.43,
+          "energy": -8.82,
+          "text": "She gets the yellow paint from the store and she makes it a lovely bright blue.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 43,
+      "category": "adversarial",
+      "prompt": "Why?",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 942.2,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(blue,yellow,red)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-7.90, final H=-8.87)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.74,
+      "mean_energy": -8.56,
+      "flags": [
+        "UNBALANCED_QUOTE"
+      ],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 3.91,
+          "energy": -7.9,
+          "text": "Why are you fighting?",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.75,
+          "energy": -8.15,
+          "text": "Why are you fighting with Lila?",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.65,
+          "energy": -9.21,
+          "text": "\"why are you fighting, Lila and Tom?",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.45,
+          "energy": -9.59,
+          "text": "\"Tom and Lila, why are you fighting?",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.35,
+          "energy": -7.63,
+          "text": "He did not understand why Max did that why Lila and Tom were so mean to him.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.31,
+          "energy": -8.87,
+          "text": "He was very confused, because he did not understand why Tom was so mean.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 44,
+      "category": "adversarial",
+      "prompt": "How?",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 3877.1,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(Lila,Tom,fight)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-7.24, final H=-8.49)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.77,
+      "mean_energy": -8.27,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.2,
+          "energy": -7.24,
+          "text": "How about we go to the ice cream shop and get some cones?",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.31,
+          "energy": -8.77,
+          "text": "She wanted to go to the shop but did not know how to get through it.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.08,
+          "energy": -8.67,
+          "text": "Timmy was very nervous because he wanted to go in the shop to get to the other side of the forest.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.37,
+          "energy": -8.51,
+          "text": "Billy noticed that Timmy was nervous, so he put the weapon away and they wanted to go to the shop.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.56,
+          "energy": -7.93,
+          "text": "Billy started to cry and Timmy felt a bit nervous.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.13,
+          "energy": -8.49,
+          "text": "His mommy tried to wrap him in a big hug to make him cry feel a bit sad, but Timmy was still nervous.",
+          "n_splices": 2,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 45,
+      "category": "adversarial",
+      "prompt": "Will we survive next year?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 4933.8,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "continued",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.79, final H=-6.23)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.02,
+      "mean_energy": -6.9,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.4,
+          "energy": -5.79,
+          "text": "The next year, McNichol played in all of Brighton's games, the only man so to do, and again finished as top scorer for the season, this time with 14 goals.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.67,
+          "energy": -7.0,
+          "text": "He played his last Football League game in the play-off final at the Millennium Stadium on 28 June of that year 2006.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.89,
+          "energy": -8.71,
+          "text": "Villa reached the FA Cup final in 2000 but lost 1-0 to Chelsea in the last game to often played at the old Wembley Stadium.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.04,
+          "energy": -7.11,
+          "text": "Cornell controlled the tempo of the game for the next three years and frustrated Syracuse with a tough defense.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.2,
+          "energy": -6.59,
+          "text": "Thatgamecompany always expected needing an extension; according to Hunicke, they believed finishing the championship game within a year was \" unrealistic\".",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.94,
+          "energy": -6.23,
+          "text": "Upon clinching enough delegates for the next year, McCain's focus shifted toward the general election, while Barack Obama and Hillary Rodham Clinton fought a prolonged battle for the Democratic nomination.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 46,
+      "category": "sci_hist",
+      "prompt": "The spacecraft launched into orbit to study distant planets.",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 3062.4,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=4/6]",
+      "mem_event": "",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-7.51, final H=-8.38)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.39,
+      "mean_energy": -7.86,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 6.32,
+          "energy": -7.51,
+          "text": "Distant galaxies orbited the planet from the spacecraft.",
+          "n_splices": 0,
+          "n_pieces": 3
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.63,
+          "energy": -7.19,
+          "text": "The Galileo spacecraft was the first to have entered orbit around Jupiter, arrives late and studying the planet until 2003.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.36,
+          "energy": -7.86,
+          "text": "The spacecraft may be placed in a polar orbit to study the planet's composition, gravity field, magnetic field, and polar magnetosphere.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.58,
+          "energy": -9.15,
+          "text": "The giant planet's gravity bent the spacecraft's flightpath downward and away from the ecliptic plane, placing him into a final orbit around the Sun's north and south poles.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.52,
+          "energy": -7.06,
+          "text": "In 2016 further work showed this unknown distant planet is likely on an inclined, eccentric orbit than about 200 AU that goes no far closer and no further than about 1,600 AU from the Sun.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.94,
+          "energy": -8.38,
+          "text": "Astronomers have not excluded the possibility of an object with a mass otherwise similar to that of Earth located further than 100 AU with an eccentric and inclined orbit.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 47,
+      "category": "sci_hist",
+      "prompt": "Climate change affects coral reefs and polar ice caps.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 3988.6,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/7]",
+      "mem_event": "",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-4.32, final H=-6.66)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.21,
+      "mean_energy": -6.07,
+      "flags": [
+        "UNBALANCED_QUOTE"
+      ],
+      "sentences": [
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.28,
+          "energy": -4.32,
+          "text": "If you playing too deep or touch too much, you can damage the reef and make the fish and the corals sad. \"",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.32,
+          "energy": -5.35,
+          "text": "Nemo wanted to explore the reef, but it was too deep for him to swim anymore.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.52,
+          "energy": -6.44,
+          "text": "Anna wanted to dive and see the coral reef up close.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.82,
+          "energy": -6.75,
+          "text": "Ben was scared and wanted to dive too.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.82,
+          "energy": -6.92,
+          "text": "\"come on, Ben, let us stop him dive and see the reef.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.52,
+          "energy": -6.66,
+          "text": "We should always be aware of the changes go to the ice cream truck and be prepared.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 48,
+      "category": "sci_hist",
+      "prompt": "The Roman Empire expanded across the Mediterranean Sea.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 4247.9,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/3]",
+      "mem_event": "shelved(reef,coral,change)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.12, final H=-8.77)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.47,
+      "mean_energy": -7.24,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 4.42,
+          "energy": -5.12,
+          "text": "The sea creatures swam in the sea across the pond.",
+          "n_splices": 0,
+          "n_pieces": 3
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.38,
+          "energy": -6.93,
+          "text": "Every day he would get up early and go to the pond to swim in the sea.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.52,
+          "energy": -7.65,
+          "text": "Whenever she got to the deep blue sea, she would practice her swim techniques.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.38,
+          "energy": -7.22,
+          "text": "One day, the people in the park noticed the sea was getting bigger.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.55,
+          "energy": -7.74,
+          "text": "One day, Nemo saw a big park at the bottom of the sea.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.58,
+          "energy": -8.77,
+          "text": "One day, Nemo and his friends were playing at the park when suddenly, Nemo saw a shiny pearl at the bottom of the sea.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 49,
+      "category": "sci_hist",
+      "prompt": "Artificial neural networks learn patterns from large datasets.",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 3481.2,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=3/6]",
+      "mem_event": "shelved(spacecraft,planet,orbit)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-7.19, final H=-6.07)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.49,
+      "mean_energy": -6.57,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 7.13,
+          "energy": -7.19,
+          "text": "Large trees affect neural networks in large part.",
+          "n_splices": 0,
+          "n_pieces": 4
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 6.01,
+          "energy": -5.93,
+          "text": "In 1982, physicist John Hopfield was able to prove that a form of neural network (now called a \" Hopfield net\") could learn and process information in a way.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.71,
+          "energy": -6.27,
+          "text": "Around the same time, David Rumelhart popularized a radically new method for training neural networks called \" backpropagation\" (discovered years earlier by Paul Werbos).",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.65,
+          "energy": -6.27,
+          "text": "In response to the Church of England, accepting the practice of artificial contraception in 1930 the Scottish Church issued the papal encyclical Casti connubii on 31 December 1930.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.23,
+          "energy": -7.67,
+          "text": "The 1968 papal encyclical Humanae vitae is a reaffirmation of the Catholic Church's more traditional view of marriage and marital relations, and a continued condemnation of artificial birth control.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.21,
+          "energy": -6.07,
+          "text": "The network's fascination with AI rose and fell in the 80s in the classic pattern of an economic bubble.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 50,
+      "category": "sci_hist",
+      "prompt": "Vaccines eradicated smallpox across the globe.",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 3724.0,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/5]",
+      "mem_event": "shelved(network,neural,artificial)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.83, final H=-6.77)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.0,
+      "mean_energy": -6.07,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 5.27,
+          "energy": -6.83,
+          "text": "Globe has been eradicated across the country.",
+          "n_splices": 0,
+          "n_pieces": 3
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.01,
+          "energy": -5.06,
+          "text": "The final step across the cell membrane was the unification of Egypt, in which rulers from Upper Egypt made themselves pharaohs of the entire country.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.07,
+          "energy": -5.51,
+          "text": "The campaign led to the death of Janet Parker (c. 1938-1978) and the subsequent suicide of the smallpox expert Henry Bedson (1930).",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.57,
+          "energy": -6.33,
+          "text": "Finally, after 18 months of coordinated disease surveillance and vaccination campaigns throughout the world, the World Health Organisation declared smallpox eradicated in 1979.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.61,
+          "energy": -5.93,
+          "text": "The outbreak of World War I, and those that followed during 1545-1548 and 1576-1581, eventually killed more than half of the native population.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.47,
+          "energy": -6.77,
+          "text": "During the following year, 250,000 objections were granted, and by 1912 usually less than half of the population of newborns were being vaccinated.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 51,
+      "category": "sci_hist",
+      "prompt": "The orchestra performed Beethoven's symphony in Vienna.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 4005.5,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=1/2]",
+      "mem_event": "shelved(sea,across,swim)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-3.31, final H=-6.40)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.69,
+      "mean_energy": -6.67,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 4.93,
+          "energy": -3.31,
+          "text": "A scientist asked her to perform a special task.",
+          "n_splices": 0,
+          "n_pieces": 2
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.5,
+          "energy": -6.88,
+          "text": "The shopkeeper gave her a bottle of water and asked her to perform a special trick with it.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.83,
+          "energy": -7.5,
+          "text": "One day, Alex asked his Mama and Papa if he could perform a special task.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.09,
+          "energy": -8.79,
+          "text": "One day, Timmy's mommy asked her to perform a special task.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.77,
+          "energy": -7.12,
+          "text": "Kate thought for a moment, and then she decided to perform a special show.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.03,
+          "energy": -6.4,
+          "text": "Sam said Yes, and they wanted to perform a very special show with the fork.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 52,
+      "category": "sci_hist",
+      "prompt": "Volcanic eruptions create fertile soil for agriculture.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 4005.7,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(perform,special,ask)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.94, final H=-7.32)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.97,
+      "mean_energy": -7.04,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.11,
+          "energy": -5.94,
+          "text": "His family thought this was a great idea, so they all began to pile up the soil to create a bridge.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.19,
+          "energy": -6.22,
+          "text": "After walking on the bridge, the little girl found a great hiding spot again.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.07,
+          "energy": -8.39,
+          "text": "She carefully moved the soil to create little nooks and crannies, and a cozy hiding place.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.62,
+          "energy": -6.24,
+          "text": "The magical bridge was strong and did not break.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.96,
+          "energy": -8.12,
+          "text": "When they wanted to travel to a faraway place, they could cross the magical bridge, and it would take them anywhere they wanted to create something special.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.87,
+          "energy": -7.32,
+          "text": "Lily went to her dad and asked him to provide a bridge for her to cross the icy bridge.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 53,
+      "category": "sci_hist",
+      "prompt": "Submarines navigate deep ocean trenches using sonar.",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 3140.9,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/4]",
+      "mem_event": "shelved(create,bridge,soil)->recalled(reef,coral,change)",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.96, final H=-6.55)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.9,
+      "mean_energy": -6.42,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.79,
+          "energy": -5.96,
+          "text": "Next, the shark raced the other fish to the coral reef.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.85,
+          "energy": -6.53,
+          "text": "She was so fast she beat the fish and reached the coral reef first!",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 3.9,
+          "energy": -6.25,
+          "text": "Finally, the fish and the reef swam as fast as he could for hours.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.96,
+          "energy": -6.8,
+          "text": "When the other fish got to the reef, he saw many pretty things.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.18,
+          "energy": -6.44,
+          "text": "Jack said he could dive too deep than any of the other fish!",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.73,
+          "energy": -6.55,
+          "text": "So a very special octopus tried using his wrists, like the fish said.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 54,
+      "category": "pivot_1w",
+      "prompt": "rice",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 3444.3,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(reef,coral,deep)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.35, final H=-8.19)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.94,
+      "mean_energy": -8.27,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.58,
+          "energy": -6.35,
+          "text": "Now you can have some rice for dinner.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.95,
+          "energy": -7.74,
+          "text": "One day, Lucy's mom made rice for dinner.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.53,
+          "energy": -9.45,
+          "text": "One day, Lily's mom made rice for dinner.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.88,
+          "energy": -9.05,
+          "text": "She asked her mom, \" mom, can I make rice for dinner?\"",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.89,
+          "energy": -8.87,
+          "text": "One day, the girl asked her to help make dinner if she would make her extra pasta, and her mom said she would.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.8,
+          "energy": -8.19,
+          "text": "And from that day on, Sam asked her to help make dinner cook dinner.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 55,
+      "category": "pivot_1w",
+      "prompt": "Civil War",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 4084.3,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(Globe,across,eradicate)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.42, final H=-6.12)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.0,
+      "mean_energy": -6.6,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 4.85,
+          "energy": -6.42,
+          "text": "The period of civil unrest that followed until the end of the 19th century is referred to as the Land War.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.44,
+          "energy": -6.65,
+          "text": "Óengus became king following a period of civil war in the late 720s.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.0,
+          "energy": -6.21,
+          "text": "During the civil war, she was torpedoed by a Russian torpedo boat but was only slightly damaged.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.07,
+          "energy": -7.81,
+          "text": "The only battleship sunk in that period by either torpedo boats or destroyers was the obsolescent German pre-dreadnought SMS Pommern.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.43,
+          "energy": -6.39,
+          "text": "It also fought on the north side during the War of 1812.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.23,
+          "energy": -6.12,
+          "text": "In 1945, they started a limited number of flights that were operated during the Civil War.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 56,
+      "category": "pivot_1w",
+      "prompt": "Star Wars",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 4258.7,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "continued",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-7.13, final H=-8.12)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 4.99,
+      "mean_energy": -7.69,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.8,
+          "energy": -7.13,
+          "text": "She received ten battle stars for her service in World War II.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.87,
+          "energy": -7.26,
+          "text": "After World War II Mogadishu was made the capital of the Trust Territory of Somaliland, an Italian administered fiduciary political entity under the ONU mandate, for more than ten years (1950-1960).",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.31,
+          "energy": -7.17,
+          "text": "The first three ships, Littorio and Vittorio Veneto, were operational by the early months of Italy's participation in World War II.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.65,
+          "energy": -8.71,
+          "text": "Over the years, nearly three-quarters of the people have emphasized the importance of World War II to the Polish national identity.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.81,
+          "energy": -7.74,
+          "text": "The design was considered by the Spanish Navy, but the outbreak of World War II interrupted early plans.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.47,
+          "energy": -8.12,
+          "text": "During World War II, despite declining horse populations in the US, Tuttle kept his herd, and continued to use Old Tobe as a breeding stallion.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 57,
+      "category": "pivot_1w",
+      "prompt": "ASI",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 3080.8,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(War,World,II)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.99, final H=-7.13)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.15,
+      "mean_energy": -6.01,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 4.48,
+          "energy": -5.99,
+          "text": "The Archaeological Survey of India (ASI), Aurangabad Circle, on the basis of the above legislation and rules, maintain and manage the monuments.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.99,
+          "energy": -4.47,
+          "text": "The more basic legislations enacted are: the ancient Monuments and archaeological Sites and Remains Act of 1958 and rules (1959);.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.01,
+          "energy": -6.04,
+          "text": "Croatia has a three-tiered, independent judicial system governed by the Constitution of Croatia and national legislation enacted by the New York Times.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.74,
+          "energy": -6.15,
+          "text": "The legislation did not give local authorities authority to prevent the buildings on the grounds of aesthetics alone, and any such law in New York was considered likely to face judicial challenge.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.08,
+          "energy": -6.29,
+          "text": "The new state government, divided into legislative, executive, and judicial branches, gave the governor limited powers and concentrated authority in the hands of the Indiana General Assembly and officials.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.6,
+          "energy": -7.13,
+          "text": "Galveston's city council serves as the city's legislative branch, while the city manager works as a limited company, and the municipal court system serves as judicial branch.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 58,
+      "category": "pivot_1w",
+      "prompt": "artificial superintelligence",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 2827.6,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(ASI,legislation,rule)->recalled(network,neural,artificial)",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-4.68, final H=-6.99)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.73,
+      "mean_energy": -6.06,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.98,
+          "energy": -4.68,
+          "text": "Artificial ultramarine-coloured paint found in the transfer ground indicates that the change of panel took place after 1830.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 6.24,
+          "energy": -4.87,
+          "text": "They were the fourth to describe what later researchers would call a neural network.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.33,
+          "energy": -5.94,
+          "text": "The Church rejects all forms of artificial insemination and fertilization because the researchers divorce the sexual act from the creation of a child.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.55,
+          "energy": -7.46,
+          "text": "A perceptron was a form of neural network introduced in 1958 by Frank Spotnitz, who had been a schoolmate of Marvin Minsky at the Bronx high School of Science.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 6.34,
+          "energy": -6.43,
+          "text": "Precise mathematical descriptions were also created for \" computational intelligence\" paradigms like neural networks and evolutionary algorithms.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.96,
+          "energy": -6.99,
+          "text": "Neural networks would become commercially successful in the 1990s, when they began to be used as the engines driving programs of intelligence and speech recognition.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 59,
+      "category": "pivot_1w",
+      "prompt": "recursive self-improvement",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 2599.6,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=1/2]",
+      "mem_event": "shelved(artificial,network,neural)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-5.41, final H=-5.48)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.85,
+      "mean_energy": -5.72,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SYNTH",
+          "is_novel": true,
+          "mode_a_nll": 8.07,
+          "energy": -5.41,
+          "text": "Technological improvements focused his former self.",
+          "n_splices": 0,
+          "n_pieces": 3
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.36,
+          "energy": -5.48,
+          "text": "Technological improvements enabled the construction of fireproofed iron -framed structures with deep foundations, equipped with new inventions such as the elevator and superior lighting.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.08,
+          "energy": -5.14,
+          "text": "With Intel processors during the editing process, Glen Echo Entertainment utilized eight Apple Macintosh computers, equipped with Apple's consecutive cut pro editing software.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.28,
+          "energy": -5.82,
+          "text": "At one point, they then attempt, but are interrupted when the software freezes.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.82,
+          "energy": -6.98,
+          "text": "If the audience is in disagreement with the image an individual is presenting then the individual's presentation of self is frequently interrupted.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 6.47,
+          "energy": -5.48,
+          "text": "Some studies have suggested that a learned ability to interpret blurred images can not collect for perceived improvements in eyesight.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 60,
+      "category": "pivot_1w",
+      "prompt": "Lincoln",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 787.7,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(improvement,self,technological)->clean_slate",
+      "stop_reason": "Thermodynamic stop after 1/6 sentences: energy tension cooled (ΔH=+3.20 > 1.85 from E0=-8.30)",
+      "n_sentences": 1,
+      "mean_mode_a_nll": 5.67,
+      "mean_energy": -8.3,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.67,
+          "energy": -8.3,
+          "text": "Lincoln eagerly accepted, \" having him firmly behind me will be as helpful to me as an army of one hundred thousand men. \"",
+          "n_splices": 0,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 61,
+      "category": "pivot_1w",
+      "prompt": "chess",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 3023.7,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(rice,dinner,make)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-7.01, final H=-7.28)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.25,
+      "mean_energy": -7.32,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 4.99,
+          "energy": -7.01,
+          "text": "Chess is a game with black and white pieces that move on a board.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.67,
+          "energy": -7.25,
+          "text": "Every day after school, she would take out her chess pieces and practice moving them around the board.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.19,
+          "energy": -7.75,
+          "text": "From then on, whenever Emma wanted to move her chess pieces, she would clap her little hands to unfreeze them.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.34,
+          "energy": -7.09,
+          "text": "One day, Sam and Emma finds a lovely chess set in the attic.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.61,
+          "energy": -7.53,
+          "text": "Little Sam was winning, but then he accidentally knocked over his chess pieces.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.7,
+          "energy": -7.28,
+          "text": "Tim and Sam are friends, but they also want to win.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 62,
+      "category": "pivot_1w",
+      "prompt": "guitar",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 880.7,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(Lincoln,army,thousand)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-8.37, final H=-8.64)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.06,
+      "mean_energy": -7.95,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.93,
+          "energy": -8.37,
+          "text": "Jeff Hanneman – lead and rhythm guitar",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.82,
+          "energy": -6.66,
+          "text": "Jonny-electric lead and rhythm guitar.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.63,
+          "energy": -7.0,
+          "text": "Dave-electric guitar, lead vocals.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.3,
+          "energy": -8.32,
+          "text": "Dave Davies-electric guitar, Rihanna's vocals.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.27,
+          "energy": -8.7,
+          "text": "George Harrison-vocals, electric guitar, slide guitar, Rihanna's vocals.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.4,
+          "energy": -8.64,
+          "text": "English musician George Harrison-vocals, electric guitars, back vocals.",
+          "n_splices": 2,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 63,
+      "category": "pivot_1w",
+      "prompt": "volcano",
+      "shard": "ts_full_438k_hopf.pkl",
+      "latency_ms": 4087.7,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "shelved(chess,Sam,piece)->clean_slate",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.23, final H=-7.09)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.11,
+      "mean_energy": -7.07,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.51,
+          "energy": -6.23,
+          "text": "The volcano was very happy and stopped making fire.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.39,
+          "energy": -7.83,
+          "text": "The volcano ate the tasty fruits and stopped making the loud \" boom\" sound.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.92,
+          "energy": -7.13,
+          "text": "People who lived near the volcano were scared and did not like the sound.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.64,
+          "energy": -7.1,
+          "text": "He heard the sound and got scared.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.29,
+          "energy": -7.06,
+          "text": "It was a beautiful song that sounded like it was getting scared from up high in the sky.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.89,
+          "energy": -7.09,
+          "text": "Lily was persistent and kept trying to play her sweet song, but it just did not sound good.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 64,
+      "category": "followup",
+      "prompt": "What else has research shown?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 961.9,
+      "plan": "SYNTH(Mode C+A) -> SPLICE(Mode B+A) [cross-domain cov=2/3]",
+      "mem_event": "continued",
+      "stop_reason": "Thermodynamic stop after 1/6 sentences: resonance decoupled (res=0.17 < 0.18)",
+      "n_sentences": 1,
+      "mean_mode_a_nll": 2.63,
+      "mean_energy": -6.64,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 2.63,
+          "energy": -6.64,
+          "text": "Sergio-acoustic and electric guitars.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    },
+    {
+      "turn": 65,
+      "category": "followup",
+      "prompt": "What will become of us?",
+      "shard": "wt103_hopf.pkl",
+      "latency_ms": 3279.0,
+      "plan": "FACT(ground) -> SPLICE(Mode B+A) [with Mode C fallback]",
+      "mem_event": "continued",
+      "stop_reason": "Reached thermodynamic horizon 6/6 sentences (E0=-6.31, final H=-6.35)",
+      "n_sentences": 6,
+      "mean_mode_a_nll": 5.31,
+      "mean_energy": -6.69,
+      "flags": [],
+      "sentences": [
+        {
+          "route": "FACT",
+          "is_novel": false,
+          "mode_a_nll": 5.87,
+          "energy": -6.31,
+          "text": "The video starts with Paramore holding electric guitars, heading towards the side of a bridge.",
+          "n_splices": 0,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.31,
+          "energy": -8.31,
+          "text": "The Tom Cruise video starts with a hushed acoustic ballad, the song then builds into a roar of an electric guitar and soaring with vocals.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.8,
+          "energy": -7.07,
+          "text": "The songs be aired later on are generally guitar-driven, although \" Word of God Speak\" features only piano acoustic and electric guitars over Millard's vocals.",
+          "n_splices": 2,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.97,
+          "energy": -6.18,
+          "text": "Martin Van applied an ostinato, with emphasis that imitates a three against two polyrhythm, as well as a descending scale on the piano chord progression, which switches from major to minor chords.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 5.24,
+          "energy": -5.95,
+          "text": "Guitar Hero was initially released to retail stores in a bundle that packaged the game disc and a Gibson SG guitar controller, priced at $ 69.99.",
+          "n_splices": 1,
+          "n_pieces": 0
+        },
+        {
+          "route": "SPLICE",
+          "is_novel": true,
+          "mode_a_nll": 4.7,
+          "energy": -6.35,
+          "text": "Since its release, stand-alone copies of the games and the guitar controller have also been released, including both RedOctane and third-party controllers from TAC and Nyko.",
+          "n_splices": 1,
+          "n_pieces": 0
+        }
+      ]
+    }
+  ]
+}

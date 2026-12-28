@@ -158,6 +158,11 @@ class HybridCognitiveRouter:
         text = re.sub(r"\s+([,.;:!?%)\]])", r"\1", text)
         text = re.sub(r"([(\[])\s+", r"\1", text)
         text = re.sub(r"\s+('s|n't|'re|'ve|'ll|'d|'m)\b", r"\1", text)
+        if text.count('"') % 2 == 1:
+            if text.endswith('"'):
+                text = text[:-1].rstrip()
+            else:
+                text = text + '"'
         return text
 
     def _propose_mode_c_reranked(
@@ -259,6 +264,7 @@ class HybridCognitiveRouter:
 
         results: List[HybridSentence] = []
         ground_energy: Optional[float] = None
+        topic_anchors: Set[int] = set(analysis.content_lemma_ids)
         orig_factual = self.engine.cfg.factual_mode
 
         try:
@@ -321,9 +327,15 @@ class HybridCognitiveRouter:
                         best_next_energy = reranked[0][0]
                         best_next_res = reranked[0][2].waveform_resonance
 
-                        # Thermodynamic Auto-Stop check before emitting sentence >= 1
+                        # Thermodynamic Auto-Stop + Anti-Drift Anchor Guard before emitting sentence >= 1
                         if auto_stop and step_idx >= 1 and ground_energy is not None:
                             dh = best_next_energy - ground_energy
+                            if topic_anchors and not (set(reranked[0][2].result_tree.lemma_bag) & topic_anchors):
+                                self.last_stop_reason = (
+                                    f"Thermodynamic stop after {len(results)}/{max_steps} sentences: "
+                                    f"topic anchor exhausted (prevented off-topic drift)"
+                                )
+                                break
                             if best_next_energy > h_stop:
                                 self.last_stop_reason = (
                                     f"Thermodynamic stop after {len(results)}/{max_steps} sentences: "
@@ -424,6 +436,12 @@ class HybridCognitiveRouter:
 
                 # Update discourse state & EntityStateRegister cleanly
                 new_content = [lid for lid in chosen.tree.lemma_bag if self.index.is_content_lemma(lid)]
+                # On Sentence 1, also anchor any rare/PROPN entity introduced directly alongside the prompt
+                if step_idx == 0:
+                    for lid in new_content:
+                        lem_s = self.index.lexicon.lemma_string(lid)
+                        if (lem_s and lem_s[0].isupper()) or self.index.lemma_idf.get(lid, 0.0) >= 6.5:
+                            topic_anchors.add(lid)
                 if use_memory:
                     reg.observe_lemmas(new_content, chosen.tree.waveform, boost=0.6)
                     active_lemmas = (

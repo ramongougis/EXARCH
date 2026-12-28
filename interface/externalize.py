@@ -372,4 +372,12 @@ class ResidueBridge:
         text = re.sub(r"\s+\)", ")", text)
         if ensure_terminal_punct and text and text[-1] not in ".!?\"":
             text += "."
+        # Balance orphan double-quotes from split dialogue sentences (guarantees clean standalone quotes)
+        if text.count('"') % 2 == 1:
+            if text.endswith('"'):
+                text = text[:-1].rstrip()
+            elif text.startswith('"'):
+                text = text + '"'
+            else:
+                text = text + '"'
         return text
