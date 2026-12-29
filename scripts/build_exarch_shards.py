@@ -178,12 +178,13 @@ def parse_to_conllu_zst(sentences: List[str], out_path: Path, batch_size: int = 
     print(f"[Stanza] Saved {written:,} UD trees -> {out_path} ({out_path.stat().st_size / 1e6:.1f} MB)", flush=True)
 
 
-def build_hopf_shard(conllu_path: Path, out_pkl_zst: Path, max_sentences: int = 0) -> None:
+def build_hopf_shard(conllu_path: Path, out_pkl_zst: Path, max_sentences: Optional[int] = None) -> None:
     from engine.subtree_index import HopfSubtreeIndex
 
     t0 = time.perf_counter()
-    print(f"[EXARCH CPU Indexer] Building 0-parameter HopfSubtreeIndex from {conllu_path.name}...", flush=True)
-    index = HopfSubtreeIndex.build_from_conllu(conllu_path, max_sentences=max_sentences)
+    limit = max_sentences if (max_sentences is not None and max_sentences > 0) else None
+    print(f"[EXARCH CPU Indexer] Building 0-parameter HopfSubtreeIndex from {conllu_path.name} (limit={limit})...", flush=True)
+    index = HopfSubtreeIndex.build_from_conllu(conllu_path, max_sentences=limit)
     index.save(out_pkl_zst)
     print(
         f"[EXARCH CPU Indexer] Saved {out_pkl_zst} ({out_pkl_zst.stat().st_size / 1e6:.1f} MB) | "
@@ -219,7 +220,7 @@ def main() -> None:
                 else collect_dialogue_sentences(max_sents=n_tgt)
             )
             parse_to_conllu_zst(sents, conllu_p, use_gpu=not args.cpu_parse)
-        build_hopf_shard(conllu_p, out_p, max_sentences=0)
+        build_hopf_shard(conllu_p, out_p, max_sentences=None)
     else:
         n_tgt = args.max_sents or 500000
         raw_txt = EXARCH_ROOT / "data" / "wikitext103_500k" / "raw_sents.txt"
@@ -238,7 +239,7 @@ def main() -> None:
                 else collect_wt103_sentences(max_sents=n_tgt)
             )
             parse_to_conllu_zst(sents, conllu_p, use_gpu=not args.cpu_parse)
-        build_hopf_shard(conllu_p, out_p, max_sentences=0)
+        build_hopf_shard(conllu_p, out_p, max_sentences=None)
     print(f"SHARD_BUILD_OK:{args.shard}", flush=True)
 
 
