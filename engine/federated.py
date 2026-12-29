@@ -224,9 +224,9 @@ class FederatedHopfEngine:
         elif len(phase_shards) == 1:
             chosen = phase_shards[0]
         else:
-            scored = [(self._score_shard(sh, prompt), sh) for sh in phase_shards]
-            scored.sort(key=lambda x: -x[0])
-            chosen = scored[0][1]
+            phase_names = {sh.name for sh in phase_shards}
+            scored = [(sc, sh) for sc, sh in self._score_shards(prompt) if sh.name in phase_names]
+            chosen = scored[0][1] if scored else phase_shards[0]
             self.last_shard_name = chosen.name
         analysis, sents = chosen.engine.synthesize_clauses(
             prompt, n_sentences=n_sentences, seed=seed, use_memory=use_memory

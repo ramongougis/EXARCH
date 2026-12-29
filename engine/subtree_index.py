@@ -25,7 +25,7 @@ import re
 import sys
 import time
 from collections import Counter, OrderedDict, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
 
@@ -229,6 +229,7 @@ class PromptAnalysis:
     target_tense: Optional[str]
     waveform: np.ndarray
     question_intent: Optional[str] = None  # "WHAT_IS" | "WHERE" | "WHO" | "WHY" | "WHEN" | "HOW" | None
+    bridged_lemmas: Dict[str, List[str]] = field(default_factory=dict)
 
 
 _Q_WHAT_IS_RE = re.compile(r"^\s*what(?:'s|\s+is|\s+are|\s+was|\s+were)\b", re.IGNORECASE)
@@ -328,6 +329,7 @@ class HopfSubtreeIndex:
         self._donor_tree_cache: OrderedDict[int, SyntacticObject] = OrderedDict()
         self._exact_surface_set: Optional[Set[str]] = None
         self._slot_sets: Dict[SlotSignature, Set[int]] = {}
+        self._semantic_bridge = None
 
     def __getstate__(self):
         state = self.__dict__.copy()
@@ -335,6 +337,7 @@ class HopfSubtreeIndex:
         state["_donor_tree_cache"] = OrderedDict()
         state["_exact_surface_set"] = None
         state["_slot_sets"] = {}
+        state["_semantic_bridge"] = None
         return state
 
     def __setstate__(self, state):
@@ -343,6 +346,14 @@ class HopfSubtreeIndex:
         self._donor_tree_cache = OrderedDict()
         self._exact_surface_set = None
         self._slot_sets = {}
+        self._semantic_bridge = None
+
+    @property
+    def semantic_bridge(self):
+        if getattr(self, "_semantic_bridge", None) is None:
+            from engine.semantic_bridge import SemanticSynonymBridge
+            self._semantic_bridge = SemanticSynonymBridge(self)
+        return self._semantic_bridge
 
     def get_sentence_tree(self, sent_id: int) -> SyntacticObject:
         """Hydrate full SyntacticObject (with centered Renyi-2 waveforms) for a sentence on demand."""
@@ -437,6 +448,7 @@ class HopfSubtreeIndex:
         content_ids: Set[int] = set()
         tense_counts: Counter = Counter()
         content_wfs: List[np.ndarray] = []
+        bridged_lemmas: Dict[str, List[str]] = {}
 
         for idx_t, tok in enumerate(tokens):
             t_low = tok.lower()
@@ -445,11 +457,31 @@ class HopfSubtreeIndex:
             lid = self.lexicon.lemma_rank(lemma)
             if lid == self.lexicon.UNK_LEMMA:
                 lid = self.lexicon.lemma_rank(tok)
+
+            needs_bridge = False
             if lid != self.lexicon.UNK_LEMMA:
                 all_ids.add(lid)
                 if self.is_content_lemma(lid):
                     content_ids.add(lid)
                     content_wfs.append(self.wavelet_bank.get_lemma_waveform(lid))
+                    postings = self.lemma_to_sents.get(lid)
+                    df = len(postings) if postings is not None else 0
+                    if df <= 2:
+                        needs_bridge = True
+            elif len(t_low) >= 3 and t_low not in _CONTENT_STOPWORDS and any(ch.isalpha() for ch in t_low):
+                needs_bridge = True
+
+            # Lightweight Zero-Parameter Semantic/Synonym + Spectral SVD Bridge for OOV or ultra-rare words
+            if needs_bridge:
+                bridges = self.semantic_bridge.resolve_oov_or_rare(tok, lemma, min_df=3, max_bridges=2)
+                if bridges:
+                    bridged_lemmas[t_low] = [f"{bls}({via})" for _, bls, via in bridges]
+                    for blid, _, _ in bridges:
+                        all_ids.add(blid)
+                        if blid not in content_ids:
+                            content_ids.add(blid)
+                            content_wfs.append(self.wavelet_bank.get_lemma_waveform(blid))
+
             # Accurate finite tense detection (handles contractions like what's, I'm, do you like)
             if t_low in _PAST_CUES:
                 tense_counts["Past"] += 2
@@ -482,6 +514,7 @@ class HopfSubtreeIndex:
             target_tense=target_tense,
             waveform=prompt_wf,
             question_intent=detect_question_intent(text),
+            bridged_lemmas=bridged_lemmas,
         )
 
     def retrieve_similar_sentences(
@@ -659,6 +692,9 @@ class HopfSubtreeIndex:
     @classmethod
     def load(cls, path: str | Path) -> "HopfSubtreeIndex":
         p = Path(path)
+        if p.is_dir() and (p / "hopf.sqlite").exists():
+            from engine.disk_store import DiskHopfSubtreeIndex
+            return DiskHopfSubtreeIndex.open(p)
         if str(p).endswith(".zst"):
             import zstandard
 

@@ -132,6 +132,9 @@ def main() -> None:
         out_lines.append(
             f"\n[Turn {turn:02d} | {tag:3s} | {dt_ms:6.1f} ms | {shard_name[:6]} | n={len(sents)} | ent={top_e}] {raw}"
         )
+        if getattr(analysis, "bridged_lemmas", None):
+            br_s = ", ".join(f"{k}->{'/'.join(v)}" for k, v in analysis.bridged_lemmas.items())
+            out_lines.append(f"  [bridge: {br_s}]")
         out_lines.append(f"  {joined}")
         if stop_note:
             out_lines.append(f"  [{stop_note}]")

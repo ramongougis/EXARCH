@@ -55,6 +55,26 @@ class ModeASyntacticCritic:
         self._fit_from_index()
 
     def _fit_from_index(self) -> None:
+        # Fast path: load precomputed critic tables from a disk-backed .exarch store (<150 ms!)
+        critic_path = getattr(self.index, "_precomputed_critic_path", None)
+        if critic_path is not None and critic_path.exists():
+            import pickle
+            import zstandard
+            dctx = zstandard.ZstdDecompressor()
+            with open(critic_path, "rb") as raw_fh:
+                with dctx.stream_reader(raw_fh) as zfh:
+                    st = pickle.load(zfh)
+            self.upos_to_id = st["upos_to_id"]
+            self.edge_lem = defaultdict(Counter, st["edge_lem"])
+            self.edge_lem_tot = st["edge_lem_tot"]
+            self.edge_lu = defaultdict(Counter, st["edge_lu"])
+            self.edge_lu_tot = st["edge_lu_tot"]
+            self.edge_uu = defaultdict(Counter, st["edge_uu"])
+            self.edge_uu_tot = st["edge_uu_tot"]
+            self.uni_dep = st["uni_dep"]
+            self.uni_tot = st["uni_tot"]
+            return
+
         def walk(comp: Tuple) -> Tuple[int, int]:
             if isinstance(comp[0], int):
                 return comp[0], comp[2]  # (lid, uid)

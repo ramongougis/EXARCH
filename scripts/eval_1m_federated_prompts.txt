@@ -1,0 +1,42 @@
+# EXARCH 1M-Tree 3-Shard Federated Hybrid Mode Evaluation Sweep
+# Shards: wt103_500k (476K encyclopedic) + dialogue (148K OASST1) + ts_full_438k (407K TinyStories)
+/modeH
+/autostop
+
+# --- 1. Encyclopedic QA & Factual Anchoring (expected: wt103_500k) ---
+Who is Michael Jordan?
+Explain how volcanic eruptions form igneous rocks.
+What caused the fall of the Roman Empire?
+The spacecraft launched into orbit to study distant planets.
+Tell me about the history of chess championships.
+
+# --- 2. Conversational Dialogue & Helpful Explanations (expected: dialogue) ---
+Hi, can you explain how Python dictionaries work in simple terms?
+What are some good habits for managing stress at work?
+Can you recommend a healthy breakfast recipe with eggs and spinach?
+How do I stay motivated while learning a new programming language?
+Please write a short polite email declining a meeting invitation.
+
+# --- 3. Narrative & Fable Generation (expected: ts_full_438k) ---
+/reset
+Once upon a time, a curious little fox found a glowing blue stone in the woods.
+The little fox carried the blue stone back to his mother.
+A brave princess befriended a small dragon near the silver river.
+
+# --- 4. Topic Switching + Episodic Working Memory Reserve Test ---
+/reset
+Once upon a time, a little rabbit lost his shiny red kite in the meadow.
+What is quantum entanglement in physics?
+Back in the meadow, did the little rabbit ever find his red kite?
+
+# --- 5. Cross-Domain Creative Synthesis (Mode C escalation inside Hybrid) ---
+/reset
+A medieval knight discovers a laptop computer inside an ancient castle.
+Sun Tzu teaches a curious little robot how to play violin on Mars.
+A jazz saxophonist debates philosophy with an octopus under the sea.
+
+# --- 6. Out-of-Vocabulary / Rare Synonym Stress Test (for Semantic Bridge before/after!) ---
+/reset
+An intrepid paleontologist unearthed colossal dinosaur fossils in the arid canyon.
+The whimsical automaton brewed chamomile elixir for weary wayfarers.
+A benevolent sovereign pardoned the remorseful insurgent before dawn.
