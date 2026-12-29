@@ -54,8 +54,8 @@ python scripts/run_hopf_demo.py \
   --max-sentences 0 \
   --save-index artifacts/wt103_hopf.pkl.zst
 
-# 2. Launch interactive pure-CPU chat (single shard or comma-separated federated multi-corpus shards!)
-python scripts/exarch_hopf_chat.py --index artifacts/wt103_hopf.pkl.zst,artifacts/ts_full_438k_hopf.pkl.zst --mode hybrid --trees --provenance
+# 2. Launch interactive pure-CPU chat (single shard or comma-separated federated multi-corpus shards — >1M trees!)
+python scripts/exarch_hopf_chat.py --index artifacts/wt103_500k_hopf.pkl.zst,artifacts/dialogue_hopf.pkl.zst,artifacts/ts_full_438k_hopf.pkl.zst --mode hybrid --trees --provenance
 
 # Chat commands inside the REPL:
 #   /modeH               Hybrid Cognitive Loop (Mode A subconscious ear + /factual + Mode B/C router)
@@ -83,19 +83,21 @@ python scripts/exarch_hopf_chat.py --index artifacts/wt103_hopf.pkl.zst,artifact
 | HRR unitary role binding (`nsubj` vs. `obj`) | `unbind_err = 3.33e-16`, asymmetry 2.9323 |
 | TinyStories 1% CPU index (`ts_full_438k_hopf.pkl.zst`) | **407,326** Merge trees (20.7 MB raw / 24.0 MB parsed) · **104,514** donors · **2,889** verb-role prototypes · **150.9 MB** (8m 18s CPU) |
 | WikiText-103 ~3.7% CPU index (`wt103_hopf.pkl.zst`) | **107,598** Merge trees (19.2 MB raw / 27.3 MB parsed) · **103,645** donors · **70,593** lemmas · **7,623** verb-role prototypes · **106.2 MB** (16m 39s CPU) |
+| WikiText-103 ~16% CPU index (`wt103_500k_hopf.pkl.zst`) | **476,649** Merge trees (83.2 MB parsed) · **392,861** donors · **162,636** lemmas · **11,895** verb-role prototypes · **393.2 MB** (20m 42s CPU) |
+| OASST1 Dialogue CPU index (`dialogue_hopf.pkl.zst`) | **148,414** Merge trees (19.4 MB parsed) · **104,171** donors · **51,192** lemmas · **6,194** verb-role prototypes · **111.8 MB** (4m 27s CPU) |
 
 ### 2. Direct Held-Out Density (`bpc`) & 0-Parameter Scaling Curve (`scripts/eval_hopf_ppl.py`, Pure CPU)
 
 All models are evaluated **directly on the exact same 600 unseen human validation sentences** per corpus using strictly normalized ($\sum P(T, \text{text}) \le 1$), tokenization-independent **Bits Per Character (`bpc`, ↓ better)**—with zero tuned mixture constants (Leave-One-Out 3-Level Adaptive Witten-Bell: `Exact Subtree + P_form` $\to$ `Lemma Skeleton + P_surface` $\to$ `Mode A Bilexical Merge`):
 
-| Model / Mode | Params / Training Slice | TinyStories 1% (`bpc` ↓) | WikiText-103 ~3.7% (`bpc` ↓) |
-| :--- | :--- | :---: | :---: |
-| **EXARCH Hybrid *(LOO-WB-3 Mode A+B+C)*** | 0 neural / 19–21 MB | **1.6500** *(PPL 103.0)* | **2.5897** |
-| **EXARCH Mode C *(LOO-WB-3 Phase Bank)*** | 0 neural / 19–21 MB | **1.6595** *(PPL 105.8)* | **2.5763** *(Best EXARCH)* |
-| **EXARCH Mode B *(LOO-WB-3 Hopf $\Delta^c$)*** | 0 neural / 19–21 MB | **1.6638** *(PPL 107.1)* | **2.5895** |
-| **EXARCH Mode A *(Leaf-by-Leaf Merge)*** | 0 neural / 19–21 MB | **1.7241** *(PPL 126.8)* | **2.5816** |
-| **Flat Word 3-gram *(Data-Matched Control)*** | 0 neural / exact same 19–21 MB | 1.1653 | 1.8843 |
-| **`GPT-2 124M` *(Pre-Trained Reference)*** | 124M / 40 GB WebText | 1.3092 | 1.3037 |
+| Model / Mode | Params / Training Slice | TinyStories 1% (`bpc` ↓) | WikiText-103 ~3.7% (`107K`) | WikiText-103 ~16% (`476K`) |
+| :--- | :--- | :---: | :---: | :---: |
+| **EXARCH Hybrid *(LOO-WB-3 Mode A+B+C)*** | 0 neural / pure CPU | **1.6500** *(PPL 103.0)* | **2.5897** | **2.3560** *(PPL 5,775)* |
+| **EXARCH Mode C *(LOO-WB-3 Phase Bank)*** | 0 neural / pure CPU | **1.6595** *(PPL 105.8)* | **2.5763** *(Best EXARCH)* | **2.3408** *(Best EXARCH, PPL 5,461)* |
+| **EXARCH Mode B *(LOO-WB-3 Hopf $\Delta^c$)*** | 0 neural / pure CPU | **1.6638** *(PPL 107.1)* | **2.5895** | **2.3582** *(PPL 5,823)* |
+| **EXARCH Mode A *(Leaf-by-Leaf Merge)*** | 0 neural / pure CPU | **1.7241** *(PPL 126.8)* | **2.5816** | **2.3548** *(PPL 5,750)* |
+| **Flat Word 3-gram *(Data-Matched Control)*** | 0 neural / exact same slice | 1.1653 | 1.8843 | — *(detok spacing diff)* |
+| **`GPT-2 124M` *(Pre-Trained Reference)*** | 124M / 40 GB WebText | 1.3092 | 1.3037 | 1.3037 |
 
 **Zero-Parameter Scaling Curve (`artifacts/exarch_scaling_curve.json`, Pure CPU):**
 

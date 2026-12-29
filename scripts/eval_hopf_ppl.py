@@ -802,13 +802,14 @@ def run_gpt2_stage(stage_files: List[Path], final_out: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stage", choices=["all", "ts", "wt", "gpt2", "scaling"], default="all")
+    parser.add_argument("--stage", choices=["all", "ts", "wt", "wt500k", "gpt2", "scaling"], default="all")
     parser.add_argument("--n-intrinsic", type=int, default=600)
     args = parser.parse_args()
 
     art_dir = EXARCH_ROOT / "artifacts"
     ts_tmp = art_dir / "_bpc_stage_ts.json"
     wt_tmp = art_dir / "_bpc_stage_wt.json"
+    wt500k_tmp = art_dir / "_bpc_stage_wt500k.json"
     final_out = art_dir / "hopf_ppl_eval.json"
     scaling_out = art_dir / "exarch_scaling_curve.json"
 
@@ -824,6 +825,8 @@ def main() -> None:
         run_exarch_stage("TinyStories 1%", art_dir / "ts_full_438k_hopf.pkl.zst", DATA_DIR / "tinystories" / "valid.conllu.zst", args.n_intrinsic, ts_tmp)
     elif args.stage == "wt":
         run_exarch_stage("WikiText-103 (~3.7%)", art_dir / "wt103_hopf.pkl.zst", DATA_DIR / "wikitext103_detok" / "valid.conllu.zst", args.n_intrinsic, wt_tmp)
+    elif args.stage == "wt500k":
+        run_exarch_stage("WikiText-103 (~16%, 476k trees)", art_dir / "wt103_500k_hopf.pkl.zst", DATA_DIR / "wikitext103_detok" / "valid.conllu.zst", args.n_intrinsic, wt500k_tmp)
     elif args.stage == "gpt2":
         run_gpt2_stage([ts_tmp, wt_tmp], final_out)
     elif args.stage == "scaling":

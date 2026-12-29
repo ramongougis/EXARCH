@@ -76,65 +76,123 @@ class FederatedHopfEngine:
         for sh in self.shards:
             sh.engine.entity_register.reset()
 
-    def _score_shard(self, sh: ShardEntry, prompt: str) -> float:
-        import math, re
-        idx = sh.engine.index
-        ana = idx.analyze_prompt(prompt)
-        if not ana.content_lemma_ids:
-            return 1.0 if sh.name == self.last_shard_name else 0.0
+    @staticmethod
+    def _shard_doc_freq(idx: HopfSubtreeIndex, token: str) -> int:
+        """Return document frequency of a raw prompt token (via exact/lowercased/fallback lemma) in a shard."""
+        best = 0
+        cands = [token, token.lower()]
+        if hasattr(idx, "_fallback_lemmatize"):
+            lem, _, _ = idx._fallback_lemmatize(token.lower())
+            if lem and lem not in cands:
+                cands.append(lem)
+        for cand in cands:
+            lid = idx.lexicon.lemma_rank(cand)
+            if lid != idx.lexicon.UNK_LEMMA:
+                df = len(idx.lemma_to_sents.get(lid, ()))
+                if df > best:
+                    best = df
+        return best
 
-        # Raw non-stopword prompt coverage: prevents TinyStories from stealing 'Tell me about Calcutta'
-        # or 'Roman Empire Mediterranean Sea' just because 'tell' or 'sea' has huge postings!
-        raw_words = [
-            w for w in re.findall(r"[A-Za-z][A-Za-z0-9'-]*", prompt)
-            if len(w) >= 2 and w.lower() not in {
-                "the", "and", "for", "with", "that", "this", "from", "about", "what", "when",
-                "where", "who", "why", "how", "tell", "more", "into", "over", "under", "across",
-                "was", "were", "are", "is", "has", "have", "had", "can", "will", "did", "does",
-                "you", "your", "me", "my", "our", "their", "they", "his", "her", "its",
-            }
+    def _score_shards(self, prompt: str) -> List[Tuple[float, ShardEntry]]:
+        """Size-invariant Cross-Shard Log-Likelihood Domain Lift + Multi-Lemma Co-Occurrence Router.
+
+        Avoids the inverted-IDF trap where a rare word in an unrelated large corpus (e.g. 'shiny' or
+        'fox' in Wikipedia) outscores the corpus where that domain is native (TinyStories), and keeps
+        conversational cues ('hi', 'you', 'explain', 'help') so dialogue shards win chat prompts.
+        """
+        import math
+        import re
+
+        all_tokens = [w for w in re.findall(r"[A-Za-z][A-Za-z0-9'-]*", prompt) if len(w) >= 2]
+        content_stop = {
+            "the", "and", "for", "with", "that", "this", "from", "about", "what", "when",
+            "where", "who", "why", "how", "tell", "more", "into", "over", "under", "across",
+            "was", "were", "are", "is", "has", "have", "had", "can", "will", "did", "does",
+            "you", "your", "me", "my", "our", "their", "they", "his", "her", "its", "of", "in", "on", "to", "at",
+        }
+        raw_content = [w for w in all_tokens if w.lower() not in content_stop]
+        # Proper-noun candidates: capitalized tokens not solely at sentence start
+        propn_tokens = [w for i, w in enumerate(all_tokens) if w[0].isupper() and (i > 0 or w.lower() not in content_stop)]
+
+        # 1. Cross-shard empirical document probability P(w | shard) for every prompt word (smoothed)
+        #    Note: keeps conversational/style cues ('hi', 'you', 'explain', 'once', 'upon')!
+        style_stop = {"the", "and", "of", "in", "to", "is", "was", "for", "with", "that", "this", "on", "at", "by", "from", "as"}
+        llr_tokens = [w for w in all_tokens if w.lower() not in style_stop] or all_tokens
+        eps = 1e-6
+        shard_probs: List[List[float]] = []
+        for sh in self.shards:
+            idx = sh.engine.index
+            n_sents = max(1, len(idx.sentences))
+            probs = [(self._shard_doc_freq(idx, w) + 0.25) / (n_sents + 250.0) for w in llr_tokens]
+            shard_probs.append(probs)
+
+        mean_probs = [
+            max(eps, sum(shard_probs[k][j] for k in range(len(self.shards))) / len(self.shards))
+            for j in range(len(llr_tokens))
         ]
-        n_raw = max(1, len(raw_words))
-        matched_raw_frac = min(1.0, len(ana.content_lemma_ids) / n_raw)
 
-        # Bonus for actually knowing capitalized/rare proper entities in the prompt!
-        propn_hits = 0
-        rare_idf_sum = 0.0
-        for lid in ana.content_lemma_ids:
-            lem_s = idx.lexicon.lemma_string(lid)
-            idf_v = idx.lemma_idf.get(lid, 1.0)
-            if lem_s and lem_s[0].isupper() and lid in idx.lemma_to_sents:
-                propn_hits += 1
-            if idf_v >= 5.5 and lid in idx.lemma_to_sents:
-                rare_idf_sum += min(idf_v, 9.0)
+        scored: List[Tuple[float, ShardEntry]] = []
+        n_raw = max(1, len(raw_content))
+        for k, sh in enumerate(self.shards):
+            idx = sh.engine.index
+            ana = idx.analyze_prompt(prompt)
 
-        hits = idx.retrieve_similar_sentences(
-            ana.content_lemma_ids,
-            ana.waveform,
-            top_k=5,
-            prefer_followups=False,
-            question_intent=ana.question_intent,
-        )
-        if not hits:
-            return 0.0
-        n_q = max(1, len(ana.content_lemma_ids))
-        top_overlap = sum((h[1] / n_q) + 0.45 * h[2] + 0.35 * max(0.0, h[3]) for h in hits[:3]) / min(3, len(hits))
-        postings_depth = sum(min(math.log1p(len(idx.lemma_to_sents.get(lid, ()))), 6.0) for lid in ana.content_lemma_ids) / n_q
-        q_bonus = 0.8 if (ana.question_intent in ("WHAT_IS", "WHERE", "WHO", "WHY", "WHEN") and len(idx.lexicon) > 20000) else 0.0
-        return (
-            4.0 * matched_raw_frac
-            + 2.2 * propn_hits
-            + 0.35 * rare_idf_sum
-            + 2.4 * top_overlap
-            + 0.15 * postings_depth
-            + q_bonus
-        )
+            # Domain Log-Likelihood Lift (clamped per word so one ultra-rare token cannot hijack alone)
+            if llr_tokens:
+                llr = sum(
+                    max(-3.0, min(3.0, math.log(max(eps, shard_probs[k][j]) / mean_probs[j])))
+                    for j in range(len(llr_tokens))
+                ) / len(llr_tokens)
+            else:
+                llr = 0.0
+
+            if not ana.content_lemma_ids:
+                base = 1.0 if sh.name == self.last_shard_name else 0.0
+                scored.append((base + 1.5 * llr, sh))
+                continue
+
+            matched_raw_frac = min(1.0, len(ana.content_lemma_ids) / n_raw)
+
+            # Exact capitalized entity coverage (helps encyclopedic shards win proper-noun QA cleanly)
+            propn_hits = 0
+            for pw in propn_tokens:
+                if self._shard_doc_freq(idx, pw) > 0:
+                    # Only count capitalized entities actually present as proper/rare terms (not generic first word)
+                    if pw[0].isupper() and (pw != all_tokens[0] or pw.lower() not in {"hi", "hello", "once", "explain", "can", "please"}):
+                        propn_hits += 1
+
+            hits = idx.retrieve_similar_sentences(
+                ana.content_lemma_ids,
+                ana.waveform,
+                top_k=5,
+                prefer_followups=False,
+                question_intent=ana.question_intent,
+            )
+            if not hits:
+                scored.append((0.5 * llr, sh))
+                continue
+
+            n_q = max(1, len(ana.content_lemma_ids))
+            # Multi-lemma co-occurrence in top retrieved trees (rewards shards where prompt concepts actually co-occur!)
+            top_overlap = sum((h[1] / n_q) + 0.45 * h[2] + 0.35 * max(0.0, h[3]) for h in hits[:3]) / min(3, len(hits))
+            best_exact_frac = hits[0][1] / n_q
+
+            score = (
+                3.2 * matched_raw_frac
+                + 2.8 * llr
+                + 1.6 * propn_hits
+                + 2.6 * top_overlap
+                + 1.8 * best_exact_frac
+            )
+            scored.append((score, sh))
+
+        scored.sort(key=lambda x: -x[0])
+        return scored
 
     def route(self, prompt: str) -> ShardEntry:
         if len(self.shards) == 1:
             return self.shards[0]
-        scored = [(self._score_shard(sh, prompt), sh) for sh in self.shards]
-        scored.sort(key=lambda x: -x[0])
+        scored = self._score_shards(prompt)
         best = scored[0][1]
         self.last_shard_name = best.name
         return best
