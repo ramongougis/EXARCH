@@ -52,6 +52,7 @@ corpora/
 *.sqlite
 *.sqlite3
 *.db
+*.exarch/
 *.jsonl
 *.sdsl
 # JSON stores written by Lexicon / RealizationTable / FragmentInventory .save()
