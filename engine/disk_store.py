@@ -23,6 +23,7 @@ from collections import OrderedDict
 import pickle
 import re
 import sqlite3
+import threading
 import time
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Sequence, Tuple
@@ -50,13 +51,14 @@ def _connect_readonly(db_path: Path) -> sqlite3.Connection:
 
 
 class _SQLiteSentenceList:
-    """Drop-in read-only sequence view over SQLite `sentences` table with bounded LRU cache."""
+    """Drop-in read-only sequence view over SQLite `sentences` table with bounded LRU cache (thread-safe)."""
 
-    def __init__(self, conn: sqlite3.Connection, n_rows: int, cache_size: int = 2048):
+    def __init__(self, conn: sqlite3.Connection, n_rows: int, cache_size: int = 2048, lock: Optional[threading.RLock] = None):
         self._conn = conn
         self._n = int(n_rows)
         self._cache: OrderedDict[int, IndexedSentence] = OrderedDict()
         self._cache_size = int(cache_size)
+        self._lock = lock or threading.RLock()
 
     def __len__(self) -> int:
         return self._n
@@ -64,31 +66,32 @@ class _SQLiteSentenceList:
     def __getitem__(self, sid: int) -> IndexedSentence:
         if sid < 0:
             sid += self._n
-        cached = self._cache.get(sid)
-        if cached is not None:
-            self._cache.move_to_end(sid)
-            return cached
-        row = self._conn.execute(
-            "SELECT sent_id, doc_id, pos_in_doc, surface_text, compact_tree, n_leaves, content_lemmas, tense "
-            "FROM sentences WHERE sent_id = ?",
-            (int(sid),),
-        ).fetchone()
-        if row is None:
-            raise IndexError(f"sent_id out of range: {sid}")
-        s = IndexedSentence(
-            sent_id=row[0],
-            doc_id=row[1],
-            pos_in_doc=row[2],
-            surface_text=row[3],
-            compact_tree=pickle.loads(row[4]),
-            n_leaves=row[5],
-            content_lemmas=tuple(np.frombuffer(row[6], dtype=np.int32).tolist()) if row[6] else (),
-            tense=row[7],
-        )
-        self._cache[sid] = s
-        if len(self._cache) > self._cache_size:
-            self._cache.popitem(last=False)
-        return s
+        with self._lock:
+            cached = self._cache.get(sid)
+            if cached is not None:
+                self._cache.move_to_end(sid)
+                return cached
+            row = self._conn.execute(
+                "SELECT sent_id, doc_id, pos_in_doc, surface_text, compact_tree, n_leaves, content_lemmas, tense "
+                "FROM sentences WHERE sent_id = ?",
+                (int(sid),),
+            ).fetchone()
+            if row is None:
+                raise IndexError(f"sent_id out of range: {sid}")
+            s = IndexedSentence(
+                sent_id=row[0],
+                doc_id=row[1],
+                pos_in_doc=row[2],
+                surface_text=row[3],
+                compact_tree=pickle.loads(row[4]),
+                n_leaves=row[5],
+                content_lemmas=tuple(np.frombuffer(row[6], dtype=np.int32).tolist()) if row[6] else (),
+                tense=row[7],
+            )
+            self._cache[sid] = s
+            if len(self._cache) > self._cache_size:
+                self._cache.popitem(last=False)
+            return s
 
     def __iter__(self) -> Iterator[IndexedSentence]:
         cur = self._conn.execute(
@@ -109,14 +112,15 @@ class _SQLiteSentenceList:
 
 
 class _SQLiteDonorList:
-    """Drop-in read-only sequence view over SQLite `donors` table with bounded LRU cache."""
+    """Drop-in read-only sequence view over SQLite `donors` table with bounded LRU cache (thread-safe)."""
 
-    def __init__(self, conn: sqlite3.Connection, n_rows: int, id_to_sig: Dict[int, SlotSignature], cache_size: int = 4096):
+    def __init__(self, conn: sqlite3.Connection, n_rows: int, id_to_sig: Dict[int, SlotSignature], cache_size: int = 4096, lock: Optional[threading.RLock] = None):
         self._conn = conn
         self._n = int(n_rows)
         self._id_to_sig = id_to_sig
         self._cache: OrderedDict[int, DonorConstituent] = OrderedDict()
         self._cache_size = int(cache_size)
+        self._lock = lock or threading.RLock()
 
     def __len__(self) -> int:
         return self._n
@@ -124,31 +128,32 @@ class _SQLiteDonorList:
     def __getitem__(self, did: int) -> DonorConstituent:
         if did < 0:
             did += self._n
-        cached = self._cache.get(did)
-        if cached is not None:
-            self._cache.move_to_end(did)
-            return cached
-        row = self._conn.execute(
-            "SELECT donor_id, compact_tree, slot_sig_id, head_lemma_id, content_lemmas, lemma_hash, source_sent_id, cnt "
-            "FROM donors WHERE donor_id = ?",
-            (int(did),),
-        ).fetchone()
-        if row is None:
-            raise IndexError(f"donor_id out of range: {did}")
-        d = DonorConstituent(
-            donor_id=row[0],
-            compact_tree=pickle.loads(row[1]),
-            slot_sig=self._id_to_sig[row[2]],
-            head_lemma_id=row[3],
-            content_lemmas=tuple(np.frombuffer(row[4], dtype=np.int32).tolist()) if row[4] else (),
-            lemma_hash=int.from_bytes(row[5], "little", signed=False) if isinstance(row[5], (bytes, bytearray)) else int(row[5]),
-            source_sent_id=row[6],
-            count=row[7],
-        )
-        self._cache[did] = d
-        if len(self._cache) > self._cache_size:
-            self._cache.popitem(last=False)
-        return d
+        with self._lock:
+            cached = self._cache.get(did)
+            if cached is not None:
+                self._cache.move_to_end(did)
+                return cached
+            row = self._conn.execute(
+                "SELECT donor_id, compact_tree, slot_sig_id, head_lemma_id, content_lemmas, lemma_hash, source_sent_id, cnt "
+                "FROM donors WHERE donor_id = ?",
+                (int(did),),
+            ).fetchone()
+            if row is None:
+                raise IndexError(f"donor_id out of range: {did}")
+            d = DonorConstituent(
+                donor_id=row[0],
+                compact_tree=pickle.loads(row[1]),
+                slot_sig=self._id_to_sig[row[2]],
+                head_lemma_id=row[3],
+                content_lemmas=tuple(np.frombuffer(row[4], dtype=np.int32).tolist()) if row[4] else (),
+                lemma_hash=int.from_bytes(row[5], "little", signed=False) if isinstance(row[5], (bytes, bytearray)) else int(row[5]),
+                source_sent_id=row[6],
+                count=row[7],
+            )
+            self._cache[did] = d
+            if len(self._cache) > self._cache_size:
+                self._cache.popitem(last=False)
+            return d
 
     def __iter__(self) -> Iterator[DonorConstituent]:
         cur = self._conn.execute(
@@ -169,25 +174,27 @@ class _SQLiteDonorList:
 
 
 class _SQLiteNextSentMap:
-    """Lazy O(1) lookup mapping sent_id -> next_sent_id in document."""
+    """Lazy O(1) lookup mapping sent_id -> next_sent_id in document (thread-safe)."""
 
-    def __init__(self, conn: sqlite3.Connection, cache_size: int = 4096):
+    def __init__(self, conn: sqlite3.Connection, cache_size: int = 4096, lock: Optional[threading.RLock] = None):
         self._conn = conn
         self._cache: OrderedDict[int, Optional[int]] = OrderedDict()
         self._cache_size = int(cache_size)
+        self._lock = lock or threading.RLock()
 
     def _lookup(self, sid: int) -> Optional[int]:
-        if sid in self._cache:
-            self._cache.move_to_end(sid)
-            return self._cache[sid]
-        row = self._conn.execute(
-            "SELECT next_sent_id FROM sentences WHERE sent_id = ?", (int(sid),)
-        ).fetchone()
-        val = row[0] if (row is not None and row[0] is not None) else None
-        self._cache[sid] = val
-        if len(self._cache) > self._cache_size:
-            self._cache.popitem(last=False)
-        return val
+        with self._lock:
+            if sid in self._cache:
+                self._cache.move_to_end(sid)
+                return self._cache[sid]
+            row = self._conn.execute(
+                "SELECT next_sent_id FROM sentences WHERE sent_id = ?", (int(sid),)
+            ).fetchone()
+            val = row[0] if (row is not None and row[0] is not None) else None
+            self._cache[sid] = val
+            if len(self._cache) > self._cache_size:
+                self._cache.popitem(last=False)
+            return val
 
     def __contains__(self, sid: object) -> bool:
         if not isinstance(sid, int):
@@ -206,28 +213,30 @@ class _SQLiteNextSentMap:
 
 
 class _SQLitePostingsDict:
-    """Lazy SQLite-backed dict: lemma_id -> int32 NumPy postings array (with LRU cache)."""
+    """Lazy SQLite-backed dict: lemma_id -> int32 NumPy postings array (with LRU cache, thread-safe)."""
 
-    def __init__(self, conn: sqlite3.Connection, table: str, cache_size: int = 2048):
+    def __init__(self, conn: sqlite3.Connection, table: str, cache_size: int = 2048, lock: Optional[threading.RLock] = None):
         self._conn = conn
         self._table = table
         self._cache: OrderedDict[int, Optional[np.ndarray]] = OrderedDict()
         self._cache_size = int(cache_size)
+        self._lock = lock or threading.RLock()
 
     def get(self, lid: int, default=None):
         lid_i = int(lid)
-        if lid_i in self._cache:
-            self._cache.move_to_end(lid_i)
-            val = self._cache[lid_i]
-            return default if val is None else val
-        row = self._conn.execute(
-            f"SELECT postings FROM {self._table} WHERE lid = ?", (lid_i,)
-        ).fetchone()
-        arr = np.frombuffer(row[0], dtype=np.int32).copy() if (row is not None and row[0]) else None
-        self._cache[lid_i] = arr
-        if len(self._cache) > self._cache_size:
-            self._cache.popitem(last=False)
-        return default if arr is None else arr
+        with self._lock:
+            if lid_i in self._cache:
+                self._cache.move_to_end(lid_i)
+                val = self._cache[lid_i]
+                return default if val is None else val
+            row = self._conn.execute(
+                f"SELECT postings FROM {self._table} WHERE lid = ?", (lid_i,)
+            ).fetchone()
+            arr = np.frombuffer(row[0], dtype=np.int32).copy() if (row is not None and row[0]) else None
+            self._cache[lid_i] = arr
+            if len(self._cache) > self._cache_size:
+                self._cache.popitem(last=False)
+            return default if arr is None else arr
 
     def __contains__(self, lid: object) -> bool:
         if not isinstance(lid, int):
@@ -236,30 +245,32 @@ class _SQLitePostingsDict:
 
 
 class _SQLiteSlotDict:
-    """Lazy SQLite-backed dict: SlotSignature -> int32 NumPy donor ID array."""
+    """Lazy SQLite-backed dict: SlotSignature -> int32 NumPy donor ID array (thread-safe)."""
 
-    def __init__(self, conn: sqlite3.Connection, sig_to_id: Dict[SlotSignature, int], cache_size: int = 512):
+    def __init__(self, conn: sqlite3.Connection, sig_to_id: Dict[SlotSignature, int], cache_size: int = 512, lock: Optional[threading.RLock] = None):
         self._conn = conn
         self._sig_to_id = sig_to_id
         self._cache: OrderedDict[SlotSignature, Optional[np.ndarray]] = OrderedDict()
         self._cache_size = int(cache_size)
+        self._lock = lock or threading.RLock()
 
     def get(self, sig: SlotSignature, default=None):
-        if sig in self._cache:
-            self._cache.move_to_end(sig)
-            val = self._cache[sig]
-            return default if val is None else val
-        sig_id = self._sig_to_id.get(sig)
-        if sig_id is None:
-            return default
-        row = self._conn.execute(
-            "SELECT postings FROM donors_by_slot WHERE slot_sig_id = ?", (int(sig_id),)
-        ).fetchone()
-        arr = np.frombuffer(row[0], dtype=np.int32).copy() if (row is not None and row[0]) else None
-        self._cache[sig] = arr
-        if len(self._cache) > self._cache_size:
-            self._cache.popitem(last=False)
-        return default if arr is None else arr
+        with self._lock:
+            if sig in self._cache:
+                self._cache.move_to_end(sig)
+                val = self._cache[sig]
+                return default if val is None else val
+            sig_id = self._sig_to_id.get(sig)
+            if sig_id is None:
+                return default
+            row = self._conn.execute(
+                "SELECT postings FROM donors_by_slot WHERE slot_sig_id = ?", (int(sig_id),)
+            ).fetchone()
+            arr = np.frombuffer(row[0], dtype=np.int32).copy() if (row is not None and row[0]) else None
+            self._cache[sig] = arr
+            if len(self._cache) > self._cache_size:
+                self._cache.popitem(last=False)
+            return default if arr is None else arr
 
     def keys(self):
         return self._sig_to_id.keys()
@@ -290,6 +301,7 @@ class DiskHopfSubtreeIndex(HopfSubtreeIndex):
     ):
         self._store_dir = Path(store_dir)
         self._conn = conn
+        self._lock = threading.RLock()
         self._precomputed_critic_path = self._store_dir / "critic.pkl.zst"
 
         sig_to_id: Dict[SlotSignature, int] = meta["slot_sig_to_id"]
@@ -304,12 +316,12 @@ class DiskHopfSubtreeIndex(HopfSubtreeIndex):
         self.lemma_idf = meta["lemma_idf"]
         self.form_to_meta = meta["form_to_meta"]
 
-        self.sentences = _SQLiteSentenceList(conn, meta["n_sentences"])
-        self.next_sent_map = _SQLiteNextSentMap(conn)
-        self.lemma_to_sents = _SQLitePostingsDict(conn, "lemma_to_sents")
-        self.donors = _SQLiteDonorList(conn, meta["n_donors"], id_to_sig)
-        self.donors_by_slot = _SQLiteSlotDict(conn, sig_to_id)
-        self.lemma_to_donors = _SQLitePostingsDict(conn, "lemma_to_donors")
+        self.sentences = _SQLiteSentenceList(conn, meta["n_sentences"], lock=self._lock)
+        self.next_sent_map = _SQLiteNextSentMap(conn, lock=self._lock)
+        self.lemma_to_sents = _SQLitePostingsDict(conn, "lemma_to_sents", lock=self._lock)
+        self.donors = _SQLiteDonorList(conn, meta["n_donors"], id_to_sig, lock=self._lock)
+        self.donors_by_slot = _SQLiteSlotDict(conn, sig_to_id, lock=self._lock)
+        self.lemma_to_donors = _SQLitePostingsDict(conn, "lemma_to_donors", lock=self._lock)
 
         self._sent_wf_unit = sent_wf_mmap
         self._donor_wf_unit = donor_wf_mmap
@@ -322,9 +334,10 @@ class DiskHopfSubtreeIndex(HopfSubtreeIndex):
 
     def is_verbatim_memorized(self, surface_text: str) -> bool:
         norm = _norm_surface(surface_text)
-        row = self._conn.execute(
-            "SELECT 1 FROM surface_index WHERE norm_text = ? LIMIT 1", (norm,)
-        ).fetchone()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT 1 FROM surface_index WHERE norm_text = ? LIMIT 1", (norm,)
+            ).fetchone()
         return row is not None
 
     def close(self) -> None:
